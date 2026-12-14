@@ -42,7 +42,12 @@ export function resolveBuildingCollision(
   if(!isBlocked(nextX,nextZ,radius))return [nextX,nextZ]
   const canMoveX=!isBlocked(nextX,currentZ,radius)
   const canMoveZ=!isBlocked(currentX,nextZ,radius)
-  if(canMoveX&&canMoveZ)return [nextX,nextZ]
+  // A blocked diagonal can still have both axis projections clear (corner cut).
+  // Choose the dominant axis instead of accepting the blocked diagonal target.
+  if(canMoveX&&canMoveZ){
+    const moveX=Math.abs(nextX-currentX),moveZ=Math.abs(nextZ-currentZ)
+    return moveX>=moveZ?[nextX,currentZ]:[currentX,nextZ]
+  }
   if(canMoveX)return [nextX,currentZ]
   if(canMoveZ)return [currentX,nextZ]
   return [currentX,currentZ]
