@@ -17,7 +17,7 @@ function Scene({ cameraMode, onPositionChange }: {
     <ambientLight intensity={1.15} />
     <directionalLight position={[120, 180, 80]} intensity={2.0} castShadow shadow-mapSize={[2048, 2048]} />
     <Suspense fallback={null}>
-      <WorldMap />
+      <WorldMap playerPosition={playerPosition} />
       <Player cameraMode={cameraMode} onPositionChange={onPositionChange} />
     </Suspense>
     {cameraMode === 'isometric'
