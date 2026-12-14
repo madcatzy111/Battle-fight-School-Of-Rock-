@@ -1,6 +1,8 @@
 import { useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
+import { PBRMaterial } from './assets/PBRMaterial'
+import { PBR_TEXTURES } from './assets/assetManifest'
 
 /** Deep canal cross-section with concrete sloped banks, submerged bed and animated reflective water. */
 export function Canal({ length=1800, width=22, depth=5.5, position=[0,0,0] as [number,number,number] }: {
@@ -23,10 +25,10 @@ export function Canal({ length=1800, width=22, depth=5.5, position=[0,0,0] as [n
     </mesh>
     {[-1,1].map(side=><group key={side} position={[side*(width/2+2),-depth/2,0]}>
       <mesh rotation={[0,0,side*.28]} castShadow receiveShadow>
-        <boxGeometry args={[5,depth+1,length]}/><meshStandardMaterial color="#858780" roughness={.9}/>
+        <boxGeometry args={[5,depth+1,length]}/><PBRMaterial maps={PBR_TEXTURES.canalConcrete} color="#858780" repeat={[2,32]} roughness={.9}/>
       </mesh>
       <mesh position={[side*1.1,depth/2+.1,0]} castShadow>
-        <boxGeometry args={[2.8,.65,length]}/><meshStandardMaterial color="#b9b5a8" roughness={.85}/>
+        <boxGeometry args={[2.8,.65,length]}/><PBRMaterial maps={PBR_TEXTURES.canalConcrete} color="#b9b5a8" repeat={[2,32]} roughness={.85}/>
       </mesh>
       <mesh position={[side*2.8,-depth/2,0]}>
         <boxGeometry args={[.18,.35,length]}/><meshStandardMaterial color="#303b3c" metalness={.25} roughness={.65}/>
