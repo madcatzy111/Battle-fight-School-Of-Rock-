@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
+import { WORLD_HALF_X, WORLD_HALF_Z } from './worldConfig'
 
 export function Player({ cameraMode, onPositionChange }: { cameraMode:'isometric'|'third-person'; onPositionChange:(position:[number,number,number])=>void }) {
   const group = useRef<THREE.Group>(null!)
@@ -21,6 +22,8 @@ export function Player({ cameraMode, onPositionChange }: { cameraMode:'isometric
     if(direction.current.lengthSq()>0){
       direction.current.normalize()
       group.current.position.addScaledVector(direction.current,Math.min(delta,.05)*18)
+      group.current.position.x=THREE.MathUtils.clamp(group.current.position.x,-WORLD_HALF_X+2,WORLD_HALF_X-2)
+      group.current.position.z=THREE.MathUtils.clamp(group.current.position.z,-WORLD_HALF_Z+2,WORLD_HALF_Z-2)
       group.current.rotation.y=Math.atan2(direction.current.x,direction.current.z)
     }
     const p=group.current.position
