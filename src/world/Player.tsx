@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
-import { WORLD_HALF_X, WORLD_HALF_Z } from './worldConfig'
+import { WORLD_DEPTH, WORLD_HALF_X, WORLD_HALF_Z, ZONE_SIZE } from './worldConfig'
 import { resolveBuildingCollision } from './worldCollision'
 
 export function Player({ cameraMode, onPositionChange }: { cameraMode:'isometric'|'third-person'; onPositionChange:(position:[number,number,number])=>void }) {
@@ -23,10 +23,15 @@ export function Player({ cameraMode, onPositionChange }: { cameraMode:'isometric
     if(direction.current.lengthSq()>0){
       direction.current.normalize()
       const currentX=group.current.position.x,currentZ=group.current.position.z
-      const nextX=THREE.MathUtils.clamp(currentX+direction.current.x*Math.min(delta,.05)*18,-WORLD_HALF_X+2,WORLD_HALF_X-2)
-      const nextZ=THREE.MathUtils.clamp(currentZ+direction.current.z*Math.min(delta,.05)*18,-WORLD_HALF_Z+2,WORLD_HALF_Z-2)
+      const canalCenterX=-WORLD_HALF_X+ZONE_SIZE*4.4
+      const currentlySwimming=Math.abs(currentX-canalCenterX)<12 && Math.abs(currentZ)<WORLD_DEPTH*.44
+      const movementSpeed=currentlySwimming?8:18
+      const nextX=THREE.MathUtils.clamp(currentX+direction.current.x*Math.min(delta,.05)*movementSpeed,-WORLD_HALF_X+2,WORLD_HALF_X-2)
+      const nextZ=THREE.MathUtils.clamp(currentZ+direction.current.z*Math.min(delta,.05)*movementSpeed,-WORLD_HALF_Z+2,WORLD_HALF_Z-2)
       const [resolvedX,resolvedZ]=resolveBuildingCollision(currentX,currentZ,nextX,nextZ)
-      group.current.position.set(resolvedX,group.current.position.y,resolvedZ)
+      const swimming=Math.abs(resolvedX-canalCenterX)<12 && Math.abs(resolvedZ)<WORLD_DEPTH*.44
+      const targetY=swimming?-.4:0
+      group.current.position.set(resolvedX,THREE.MathUtils.damp(group.current.position.y,targetY,swimming?5:8,delta),resolvedZ)
       group.current.rotation.y=Math.atan2(direction.current.x,direction.current.z)
     }
     const p=group.current.position
