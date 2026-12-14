@@ -68,7 +68,7 @@ function Zone({ gx, gz }: {gx:number;gz:number}) {
    <mesh position={[cx-112+i*28,.03,cz]} rotation={[-Math.PI/2,0,0]}><planeGeometry args={[5,.18]}/><meshBasicMaterial color="#e7dfc3"/></mesh>
   </group>)}
   {buildings.map((b,i)=><Building key={i} position={[b.x,.02,b.z]} width={b.w} depth={b.d} height={b.h} color={facadeColors[(b.seed)%facadeColors.length]} roof={roofColors[(b.seed)%roofColors.length]} seed={b.seed}/>)}
-  {Array.from({length:8}).map((_,i)=><Tree key={i} position={[cx+(i%4-1.5)*48,.02,cz+(i<4?-1:1)*91]} scale:.7+(i%3)*.13 variant={i%2}/>)}
+  {Array.from({length:8}).map((_,i)=><Tree key={i} position={[cx+(i%4-1.5)*48,.02,cz+(i<4?-1:1)*91]} scale={.7+(i%3)*.13} variant={i%2}/>)}
   {[-1,1].map(side=><group key={side}>
     <StreetLamp position={[cx+side*14,.02,cz-76]}/>
     <StreetLamp position={[cx+side*14,.02,cz+76]}/>
