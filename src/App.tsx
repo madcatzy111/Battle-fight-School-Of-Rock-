@@ -7,8 +7,9 @@ import { ZONE_SIZE, WORLD_WIDTH, WORLD_DEPTH, getZoneAt } from './world/worldCon
 
 type CameraMode = 'isometric' | 'third-person'
 
-function Scene({ cameraMode, onPositionChange }: {
+function Scene({ cameraMode, playerPosition, onPositionChange }: {
   cameraMode: CameraMode
+  playerPosition: [number, number, number]
   onPositionChange: (position: [number, number, number]) => void
 }) {
   return <>
@@ -35,7 +36,7 @@ export default function App() {
   return <main className="game-shell">
     <Canvas shadows dpr={[1, 1.75]}>
       <PerspectiveCamera makeDefault position={[145, 175, 190]} fov={48} />
-      <Scene cameraMode={cameraMode} onPositionChange={setPlayerPosition} />
+      <Scene cameraMode={cameraMode} playerPosition={playerPosition} onPositionChange={setPlayerPosition} />
       {showGrid && <Grid args={[WORLD_WIDTH, WORLD_DEPTH]} position={[0, 0.06, 0]} cellSize={ZONE_SIZE} cellThickness={1.2} sectionSize={ZONE_SIZE} sectionThickness={2} fadeDistance={1800} infiniteGrid={false} />}
     </Canvas>
     <header className="hud top-left">
