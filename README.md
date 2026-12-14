@@ -1,10 +1,6 @@
-# Battle Fight: School Of Rock — World Prototype 0.2
+# Battle Fight: School Of Rock — Realistic World Prototype 0.3
 
-A first web-based 3D world scaffold using React, Three.js and React Three Fiber.
-
-## Requirements
-- Node.js 20.19+ or 22.12+
-- npm
+Web-based 3D open-world foundation using React, Three.js and React Three Fiber.
 
 ## Run
 ```bash
@@ -12,21 +8,25 @@ npm install
 npm run dev
 ```
 
-## Current prototype
-- 9×16 zone layout (144 zones), 256m per zone.
-- Approximate world footprint: 2,304m × 4,096m (9 columns × 16 rows).
-- Placeholder procedural terrain, roads, buildings, trees and eastern coastline.
-- Basic placeholder player controlled with WASD / arrow keys.
-- Isometric orbit camera and third-person follow camera toggle.
-- Zone coordinate HUD and optional 9×16 grid overlay.
+## World
+- 9×16 zones (144 zones), each 256m.
+- World footprint 2,304m × 4,096m.
+- Thai-style road grid with raised sidewalk strips and a deep canal cross-section.
+- Animated water shader and canal bed/banks.
+- Hybrid isometric and third-person camera; WASD movement.
 
-## Important limitations
-This is a technical greybox, not the final art pass. Buildings, trees and the player are procedural placeholders. City boundaries, detailed Thai architecture, actual character models, mobile analog controls, collision, vehicle systems, networking, quests and persistence are not implemented yet.
+## Real asset pipeline
+The project now has a GLB model registry and a safe GLB loader. Put licensed binary models in `public/assets/models/` using the exact filenames listed in `src/world/assets/assetManifest.ts`. PBR texture folder conventions are documented in `public/assets/README.md`.
 
-## Suggested next modules
-1. Zone streaming and city/zone metadata.
-2. Road graph and intersections.
-3. Thai building kits and landmark placement.
-4. Player controller, collision and mobile analog.
-5. GLB asset pipeline and animation controller.
-6. Multiplayer server and persistence.
+Recommended CC0 sources:
+- Poly Haven: https://polyhaven.com/models
+- ambientCG: https://ambientcg.com/
+
+**Important:** the repository currently contains the loader, registry, canal geometry and world integration, but not the third-party binary GLB files or downloaded PBR texture maps yet. Missing GLBs use a wireframe fallback rather than pretending that a placeholder is a finished asset. The current city buildings and vegetation still include greybox meshes and need replacement by licensed, optimized GLB assets.
+
+## Performance requirements for the full 144-zone world
+- GLB + embedded PBR maps; target 1K/2K textures.
+- Meshopt/Draco compression, instancing and LOD for repeated props.
+- Stream assets by nearby zone; unload distant zone assets.
+- Keep unique landmark buildings and use facade/prop variants for ordinary blocks.
+- Swim collision/underwater controller and multiplayer synchronization are separate gameplay modules.
