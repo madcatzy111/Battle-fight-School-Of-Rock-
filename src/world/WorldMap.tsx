@@ -71,7 +71,7 @@ function Zone({ gx, gz, detail }: {gx:number;gz:number;detail:'full'|'mid'}) {
   </group>)}
   {buildings.slice(0,detail==='full'?9:3).map((b,i)=><Building key={i} position={[b.x,.02,b.z]} width={b.w} depth={b.d} height={b.h} color={facadeColors[(b.seed)%facadeColors.length]} roof={roofColors[(b.seed)%roofColors.length]} seed={b.seed}/>)}
   {Array.from({length:detail==='full'?8:3}).map((_,i)=><Tree key={i} position={[cx+(i%4-1.5)*48,.02,cz+(i<4?-1:1)*91]} scale={.7+(i%3)*.13} variant={i%2}/>)}
-  {[-1,1].map(side=><group key={side}>
+  {(detail==='full'?[-1,1]:[-1]).map(side=><group key={side}>
     <StreetLamp position={[cx+side*14,.02,cz-76]}/>
     <StreetLamp position={[cx+side*14,.02,cz+76]}/>
   </group>)}
