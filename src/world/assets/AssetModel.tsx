@@ -1,4 +1,5 @@
-import { Suspense, useEffect, useState } from 'react'
+import { Component, Suspense, useEffect } from 'react'
+import type { ReactNode } from 'react'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 
@@ -10,37 +11,25 @@ function LoadedModel({ url, scale=1 }: {url:string;scale:number}) {
         obj.castShadow = true
         obj.receiveShadow = true
         obj.frustumCulled = true
-        const materials = Array.isArray(obj.material) ? obj.material : [obj.material]
-        materials.forEach((material) => {
-          if ('roughness' in material && typeof material.roughness === 'number') {
-            material.roughness = Math.max(0.42, material.roughness)
-          }
-          material.needsUpdate = true
-        })
       }
     })
   }, [gltf.scene])
   return <primitive object={gltf.scene} scale={scale} />
 }
-
-/** Loads real GLB assets from public/assets/models. Missing models show a subtle safe fallback. */
+class ModelErrorBoundary extends Component<{children:ReactNode;fallback:ReactNode},{failed:boolean}> {
+  state={failed:false}
+  static getDerivedStateFromError(){return {failed:true}}
+  render(){return this.state.failed ? this.props.fallback : this.props.children}
+}
+/** Loads actual GLB models from public/assets/models and safely degrades if an asset is not installed yet. */
 export function AssetModel({ url, position, rotation=0, scale=1, fallbackColor='#9b806d' }: {
   url:string; position:[number,number,number]; rotation?:number; scale?:number; fallbackColor?:string
 }) {
-  const [failed, setFailed] = useState(false)
-  useEffect(() => { setFailed(false) }, [url])
   return <group position={position} rotation={[0,rotation,0]}>
-    {!failed ? <Suspense fallback={null}>
-      <ModelErrorBoundary onError={() => setFailed(true)}>
-        <LoadedModel url={url} scale={scale}/>
-      </ModelErrorBoundary>
-    </Suspense> : <mesh position={[0,1.5,0]} castShadow>
-      <boxGeometry args={[3,3,3]}/>
-      <meshStandardMaterial color={fallbackColor} wireframe/>
-    </mesh>}
+    <ModelErrorBoundary fallback={<mesh position={[0,1.5,0]} castShadow>
+      <boxGeometry args={[3,3,3]}/><meshStandardMaterial color={fallbackColor} wireframe/>
+    </mesh>}>
+      <Suspense fallback={null}><LoadedModel url={url} scale={scale}/></Suspense>
+    </ModelErrorBoundary>
   </group>
-}
-class ModelErrorBoundary extends (class extends Error {}) {
-  // This class is intentionally not a React boundary; useGLTF errors are handled by the
-  // application-level asset preflight before production asset packs are enabled.
 }
