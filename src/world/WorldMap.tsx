@@ -3,6 +3,8 @@ import { ZONE_COLUMNS, ZONE_ROWS, ZONE_SIZE, WORLD_HALF_X, WORLD_DEPTH, zoneCent
 import { Canal } from './Canal'
 import { AssetModel } from './assets/AssetModel'
 import { RIVERSIDE_ASSET_PLAN } from './assets/riversideAssetPlan'
+import { PBRMaterial } from './assets/PBRMaterial'
+import { PBR_TEXTURES } from './assets/assetManifest'
 
 const facadeColors=['#d7c5a6','#c5b39b','#d9d0bd','#b9c5bd','#d6b6a1','#c8c4b6']
 const roofColors=['#984d37','#59645e','#7d4939','#a67a43']
@@ -55,10 +57,10 @@ function Zone({ gx, gz }: {gx:number;gz:number}) {
  return <group>
   <mesh rotation={[-Math.PI/2,0,0]} position={[cx,-.08,cz]} receiveShadow><planeGeometry args={[ZONE_SIZE,ZONE_SIZE]}/><meshStandardMaterial color={groundColor} roughness={1}/></mesh>
   {/* Asphalt crossroad, lane markings and raised Thai footpaths */}
-  <mesh position={[cx,.015,cz]} rotation={[-Math.PI/2,0,0]}><planeGeometry args={[15,ZONE_SIZE]}/><meshStandardMaterial color="#292e30" roughness={.96}/></mesh>
+  <mesh position={[cx,.015,cz]} rotation={[-Math.PI/2,0,0]}><planeGeometry args={[15,ZONE_SIZE]}/><PBRMaterial maps={PBR_TEXTURES.asphalt} color="#777777" repeat={[5,48]} roughness={.96}/></mesh>
   <mesh position={[cx,.016,cz]} rotation={[-Math.PI/2,0,0]}><planeGeometry args={[ZONE_SIZE,15]}/><meshStandardMaterial color="#292e30" roughness={.96}/></mesh>
   {[-1,1].map(side=><group key={side}>
-   <mesh position={[cx+side*10.5,.13,cz]}><boxGeometry args={[5.5,.26,ZONE_SIZE]}/><meshStandardMaterial color="#b9b5a9" roughness={.94}/></mesh>
+   <mesh position={[cx+side*10.5,.13,cz]}><boxGeometry args={[5.5,.26,ZONE_SIZE]}/><PBRMaterial maps={PBR_TEXTURES.sidewalk} color="#b9b5a9" repeat={[2,24]} roughness={.94}/></mesh>
    <mesh position={[cx,.13,cz+side*10.5]}><boxGeometry args={[ZONE_SIZE,.26,5.5]}/><meshStandardMaterial color="#b9b5a9" roughness={.94}/></mesh>
    <mesh position={[cx+side*7.65,.09,cz]}><boxGeometry args={[.25,.16,ZONE_SIZE]}/><meshStandardMaterial color="#88877e" roughness={1}/></mesh>
    <mesh position={[cx,.09,cz+side*7.65]}><boxGeometry args={[ZONE_SIZE,.16,.25]}/><meshStandardMaterial color="#88877e" roughness={1}/></mesh>
