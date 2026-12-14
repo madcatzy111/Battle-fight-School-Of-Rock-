@@ -78,10 +78,22 @@ function Zone({ gx, gz }: {gx:number;gz:number}) {
   <mesh position={[cx,.11,cz]}><boxGeometry args={[ZONE_SIZE,.08,ZONE_SIZE]}/><meshBasicMaterial color="#ffffff" wireframe transparent opacity={.025}/></mesh>
  </group>
 }
-export function WorldMap() {
+export function WorldMap({ playerPosition=[0,0,0] }: {playerPosition?:[number,number,number]}) {
+ const playerGX=Math.max(0,Math.min(ZONE_COLUMNS-1,Math.floor((playerPosition[0]+WORLD_HALF_X)/ZONE_SIZE)))
+ const playerGZ=Math.max(0,Math.min(ZONE_ROWS-1,Math.floor((playerPosition[2]+WORLD_DEPTH/2)/ZONE_SIZE)))
+ const activeZones=useMemo(()=>{
+  const zones:number[]=[]
+  for(let gz=Math.max(0,playerGZ-2);gz<=Math.min(ZONE_ROWS-1,playerGZ+2);gz++)
+   for(let gx=Math.max(0,playerGX-2);gx<=Math.min(ZONE_COLUMNS-1,playerGX+2);gx++) zones.push(gz*ZONE_COLUMNS+gx)
+  return zones
+ },[playerGX,playerGZ])
+ const activeAssets=useMemo(()=>RIVERSIDE_ASSET_PLAN.filter(asset=>{
+  const dx=asset.position[0]-playerPosition[0],dz=asset.position[2]-playerPosition[2]
+  return dx*dx+dz*dz<=(ZONE_SIZE*2.8)**2
+ }),[playerPosition[0],playerPosition[2]])
  return <group>
-  {Array.from({length:ZONE_COLUMNS*ZONE_ROWS}).map((_,i)=><Zone key={i} gx={i%ZONE_COLUMNS} gz={Math.floor(i/ZONE_COLUMNS)}/>)}
-    {RIVERSIDE_ASSET_PLAN.map(asset=><AssetModel key={asset.id} url={asset.model} position={asset.position} rotation={asset.rotation} scale={asset.scale}/>)}
+  {activeZones.map(i=><Zone key={i} gx={i%ZONE_COLUMNS} gz={Math.floor(i/ZONE_COLUMNS)}/>)}
+  {activeAssets.map(asset=><AssetModel key={asset.id} url={asset.model} position={asset.position} rotation={asset.rotation} scale={asset.scale}/>)}
   <Canal length={WORLD_DEPTH*.88} width={24} depth={5.5} position={[-WORLD_HALF_X+ZONE_SIZE*4.4,0,0]}/>
   <mesh rotation={[-Math.PI/2,0,0]} position={[WORLD_HALF_X+65,-.15,0]}><planeGeometry args={[130,WORLD_DEPTH+130]}/><meshStandardMaterial color="#287f91" roughness={.28} metalness={.12}/></mesh>
  </group>
