@@ -59,7 +59,7 @@ function Zone({ gx, gz }: {gx:number;gz:number}) {
       <planeGeometry args={[.35,9]} /><meshBasicMaterial color="#e7d9a5"/>
     </mesh>)}
     {buildings.map((b,i)=><Building key={i} position={[b.x,.08,b.z]} width={b.w} depth={b.d} height={b.h} color={i%2?'#d8c7a8':'#c9b69a'} />)}
-    {Array.from({length:4}).map((_,i)=><Tree key={i} position={[cx+(i%2?1:-1)*94,.1,cz+(i<2?-1:1)*94} scale={.75+(i%3)*.12}/>)}
+    {Array.from({length:4}).map((_,i)=><Tree key={i} position={[cx+(i%2?1:-1)*94,.1,cz+(i<2?-1:1)*94]} scale={.75+(i%3)*.12}/>)}
     <mesh position={[cx,.12,cz]}><boxGeometry args={[ZONE_SIZE,.12,ZONE_SIZE]}/><meshBasicMaterial color="#ffffff" wireframe transparent opacity={0.08}/></mesh>
   </group>
 }
