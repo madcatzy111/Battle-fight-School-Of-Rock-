@@ -40,7 +40,7 @@ function StreetLamp({position}:{position:[number,number,number]}) {
   <mesh position={[.92,6.05,0]}><boxGeometry args={[.5,.18,.42]}/><meshStandardMaterial color="#f5e4ad" emissive="#e9c879" emissiveIntensity={.45}/></mesh>
  </group>
 }
-function Zone({ gx, gz }: {gx:number;gz:number}) {
+function Zone({ gx, gz, detail }: {gx:number;gz:number;detail:'full'|'mid'}) {
  const [cx,cz]=zoneCenter(gx,gz), info=getZoneInfo(cx,cz), seed=gx*31+gz*17+9
  const buildings=useMemo(()=>{
   const arr=[]
@@ -69,8 +69,8 @@ function Zone({ gx, gz }: {gx:number;gz:number}) {
    <mesh position={[cx,.03,cz-112+i*28]} rotation={[-Math.PI/2,0,0]}><planeGeometry args={[.18,5]}/><meshBasicMaterial color="#e7dfc3"/></mesh>
    <mesh position={[cx-112+i*28,.03,cz]} rotation={[-Math.PI/2,0,0]}><planeGeometry args={[5,.18]}/><meshBasicMaterial color="#e7dfc3"/></mesh>
   </group>)}
-  {buildings.map((b,i)=><Building key={i} position={[b.x,.02,b.z]} width={b.w} depth={b.d} height={b.h} color={facadeColors[(b.seed)%facadeColors.length]} roof={roofColors[(b.seed)%roofColors.length]} seed={b.seed}/>)}
-  {Array.from({length:8}).map((_,i)=><Tree key={i} position={[cx+(i%4-1.5)*48,.02,cz+(i<4?-1:1)*91]} scale={.7+(i%3)*.13} variant={i%2}/>)}
+  {buildings.slice(0,detail==='full'?9:3).map((b,i)=><Building key={i} position={[b.x,.02,b.z]} width={b.w} depth={b.d} height={b.h} color={facadeColors[(b.seed)%facadeColors.length]} roof={roofColors[(b.seed)%roofColors.length]} seed={b.seed}/>)}
+  {Array.from({length:detail==='full'?8:3}).map((_,i)=><Tree key={i} position={[cx+(i%4-1.5)*48,.02,cz+(i<4?-1:1)*91]} scale={.7+(i%3)*.13} variant={i%2}/>)}
   {[-1,1].map(side=><group key={side}>
     <StreetLamp position={[cx+side*14,.02,cz-76]}/>
     <StreetLamp position={[cx+side*14,.02,cz+76]}/>
@@ -92,7 +92,11 @@ export function WorldMap({ playerPosition=[0,0,0] }: {playerPosition?:[number,nu
   return dx*dx+dz*dz<=(ZONE_SIZE*2.8)**2
  }),[playerPosition[0],playerPosition[2]])
  return <group>
-  {activeZones.map(i=><Zone key={i} gx={i%ZONE_COLUMNS} gz={Math.floor(i/ZONE_COLUMNS)}/>)}
+  {activeZones.map(i=>{
+   const gx=i%ZONE_COLUMNS,gz=Math.floor(i/ZONE_COLUMNS)
+   const distance=Math.max(Math.abs(gx-playerGX),Math.abs(gz-playerGZ))
+   return <Zone key={i} gx={gx} gz={gz} detail={distance<=1?'full':'mid'}/>
+  })}
   {activeAssets.map(asset=><AssetModel key={asset.id} url={asset.model} position={asset.position} rotation={asset.rotation} scale={asset.scale}/>)}
   <Canal length={WORLD_DEPTH*.88} width={24} depth={5.5} position={[-WORLD_HALF_X+ZONE_SIZE*4.4,0,0]}/>
   <mesh rotation={[-Math.PI/2,0,0]} position={[WORLD_HALF_X+65,-.15,0]}><planeGeometry args={[130,WORLD_DEPTH+130]}/><meshStandardMaterial color="#287f91" roughness={.28} metalness={.12}/></mesh>
