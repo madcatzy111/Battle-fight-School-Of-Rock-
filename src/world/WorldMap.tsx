@@ -35,8 +35,8 @@ function Tree({ position, scale=1, variant=0 }: {position:[number,number,number]
 }
 function StreetLamp({position}:{position:[number,number,number]}) {
  return <group position={position}>
-  <mesh position={[0,3.2,0]}><cylinderGeometry args={[.09,.13,6.4,8]}/><meshStandardMaterial color="#454b4c" metalness:.65 roughness:.42/></mesh>
-  <mesh position={[.45,6.25,0]} rotation={[0,0,-.15]}><boxGeometry args={[1.1,.12,.18]}/><meshStandardMaterial color="#454b4c" metalness:.55/></mesh>
+  <mesh position={[0,3.2,0]}><cylinderGeometry args={[.09,.13,6.4,8]}/><meshStandardMaterial color="#454b4c" metalness={.65} roughness={.42}/></mesh>
+  <mesh position={[.45,6.25,0]} rotation={[0,0,-.15]}><boxGeometry args={[1.1,.12,.18]}/><meshStandardMaterial color="#454b4c" metalness={.55}/></mesh>
   <mesh position={[.92,6.05,0]}><boxGeometry args={[.5,.18,.42]}/><meshStandardMaterial color="#f5e4ad" emissive="#e9c879" emissiveIntensity={.45}/></mesh>
  </group>
 }
