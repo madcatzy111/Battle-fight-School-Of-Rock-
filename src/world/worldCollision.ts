@@ -1,4 +1,4 @@
-import { ZONE_COLUMNS, ZONE_ROWS, ZONE_SIZE, WORLD_HALF_X, WORLD_HALF_Z, zoneCenter, getZoneInfo } from './worldConfig'
+import { ZONE_COLUMNS, ZONE_ROWS, ZONE_SIZE, WORLD_HALF_X, WORLD_HALF_Z, zoneCenter } from './worldConfig'
 
 export type BuildingBounds = { x:number; z:number; halfWidth:number; halfDepth:number }
 
