@@ -58,10 +58,10 @@ function Zone({ gx, gz }: {gx:number;gz:number}) {
   <mesh rotation={[-Math.PI/2,0,0]} position={[cx,-.08,cz]} receiveShadow><planeGeometry args={[ZONE_SIZE,ZONE_SIZE]}/><meshStandardMaterial color={groundColor} roughness={1}/></mesh>
   {/* Asphalt crossroad, lane markings and raised Thai footpaths */}
   <mesh position={[cx,.015,cz]} rotation={[-Math.PI/2,0,0]}><planeGeometry args={[15,ZONE_SIZE]}/><PBRMaterial maps={PBR_TEXTURES.asphalt} color="#777777" repeat={[5,48]} roughness={.96}/></mesh>
-  <mesh position={[cx,.016,cz]} rotation={[-Math.PI/2,0,0]}><planeGeometry args={[ZONE_SIZE,15]}/><meshStandardMaterial color="#292e30" roughness={.96}/></mesh>
+  <mesh position={[cx,.016,cz]} rotation={[-Math.PI/2,0,0]}><planeGeometry args={[ZONE_SIZE,15]}/><PBRMaterial maps={PBR_TEXTURES.asphalt} color="#777777" repeat={[48,5]} roughness={.96}/></mesh>
   {[-1,1].map(side=><group key={side}>
    <mesh position={[cx+side*10.5,.13,cz]}><boxGeometry args={[5.5,.26,ZONE_SIZE]}/><PBRMaterial maps={PBR_TEXTURES.sidewalk} color="#b9b5a9" repeat={[2,24]} roughness={.94}/></mesh>
-   <mesh position={[cx,.13,cz+side*10.5]}><boxGeometry args={[ZONE_SIZE,.26,5.5]}/><meshStandardMaterial color="#b9b5a9" roughness={.94}/></mesh>
+   <mesh position={[cx,.13,cz+side*10.5]}><boxGeometry args={[ZONE_SIZE,.26,5.5]}/><PBRMaterial maps={PBR_TEXTURES.sidewalk} color="#b9b5a9" repeat={[24,2]} roughness={.94}/></mesh>
    <mesh position={[cx+side*7.65,.09,cz]}><boxGeometry args={[.25,.16,ZONE_SIZE]}/><meshStandardMaterial color="#88877e" roughness={1}/></mesh>
    <mesh position={[cx,.09,cz+side*7.65]}><boxGeometry args={[ZONE_SIZE,.16,.25]}/><meshStandardMaterial color="#88877e" roughness={1}/></mesh>
   </group>)}
