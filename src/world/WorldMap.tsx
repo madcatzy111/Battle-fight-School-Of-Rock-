@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { ZONE_COLUMNS, ZONE_ROWS, ZONE_SIZE, WORLD_HALF_X, WORLD_DEPTH, zoneCenter, getZoneInfo } from './worldConfig'
 import { Canal } from './Canal'
 import { AssetModel } from './assets/AssetModel'
-import { MODEL_ASSETS } from './assets/assetManifest'
+import { RIVERSIDE_ASSET_PLAN } from './assets/riversideAssetPlan'
 
 const facadeColors=['#d7c5a6','#c5b39b','#d9d0bd','#b9c5bd','#d6b6a1','#c8c4b6']
 const roofColors=['#984d37','#59645e','#7d4939','#a67a43']
@@ -73,17 +73,13 @@ function Zone({ gx, gz }: {gx:number;gz:number}) {
     <StreetLamp position={[cx+side*14,.02,cz-76]}/>
     <StreetLamp position={[cx+side*14,.02,cz+76]}/>
   </group>)}
-  {/* Real GLB landmark anchors. Install matching licensed files in public/assets/models. */}
-  {gx===1&&gz===1&&<AssetModel url={MODEL_ASSETS.thaiShop} position={[cx+65,.05,cz-65]} scale={1.1}/>}
-  {gx===2&&gz===1&&<AssetModel url={MODEL_ASSETS.workshop} position={[cx+70,.05,cz+68]} scale={1.2}/>}
-  {gx===4&&gz===8&&<AssetModel url={MODEL_ASSETS.school} position={[cx+68,.05,cz-70]} scale={1.3}/>}
-  {gx===7&&gz===12&&<AssetModel url={MODEL_ASSETS.marketStall} position={[cx-70,.05,cz+65]} scale={1}/>}
   <mesh position={[cx,.11,cz]}><boxGeometry args={[ZONE_SIZE,.08,ZONE_SIZE]}/><meshBasicMaterial color="#ffffff" wireframe transparent opacity={.025}/></mesh>
  </group>
 }
 export function WorldMap() {
  return <group>
   {Array.from({length:ZONE_COLUMNS*ZONE_ROWS}).map((_,i)=><Zone key={i} gx={i%ZONE_COLUMNS} gz={Math.floor(i/ZONE_COLUMNS)}/>)}
+    {RIVERSIDE_ASSET_PLAN.map(asset=><AssetModel key={asset.id} url={asset.model} position={asset.position} rotation={asset.rotation} scale={asset.scale}/>)}
   <Canal length={WORLD_DEPTH*.88} width={24} depth={5.5} position={[-WORLD_HALF_X+ZONE_SIZE*4.4,0,0]}/>
   <mesh rotation={[-Math.PI/2,0,0]} position={[WORLD_HALF_X+65,-.15,0]}><planeGeometry args={[130,WORLD_DEPTH+130]}/><meshStandardMaterial color="#287f91" roughness={.28} metalness={.12}/></mesh>
  </group>
