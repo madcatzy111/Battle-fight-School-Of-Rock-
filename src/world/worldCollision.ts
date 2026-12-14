@@ -33,24 +33,17 @@ export function resolveBuildingCollision(
   currentX:number,currentZ:number,nextX:number,nextZ:number,radius=.85
 ):[number,number] {
   const buildings=getNearbyBuildingBounds(nextX,nextZ,1)
-  let x=nextX,z=nextZ
-  for(const b of buildings){
+  const blocked=(x:number,z:number)=>buildings.some(b=>{
     const closestX=Math.max(b.x-b.halfWidth,Math.min(x,b.x+b.halfWidth))
     const closestZ=Math.max(b.z-b.halfDepth,Math.min(z,b.z+b.halfDepth))
     const dx=x-closestX,dz=z-closestZ
-    if(dx*dx+dz*dz>=radius*radius)continue
-    const testX=Math.max(b.x-b.halfWidth,Math.min(currentX,b.x+b.halfWidth))
-    const testZ=Math.max(b.z-b.halfDepth,Math.min(currentZ,b.z+b.halfDepth))
-    const xBlocked=(x-testX)!==0 && Math.abs(x-b.x)<b.halfWidth+radius
-    const zBlocked=(z-testZ)!==0 && Math.abs(z-b.z)<b.halfDepth+radius
-    if(xBlocked&& !zBlocked)x=currentX
-    else if(zBlocked&& !xBlocked)z=currentZ
-    else {
-      const overlapX=b.halfWidth+radius-Math.abs(x-b.x)
-      const overlapZ=b.halfDepth+radius-Math.abs(z-b.z)
-      if(overlapX<overlapZ)x=currentX
-      else z=currentZ
-    }
-  }
-  return [x,z]
+    return dx*dx+dz*dz<radius*radius
+  })
+  if(!blocked(nextX,nextZ))return [nextX,nextZ]
+  const canMoveX=!blocked(nextX,currentZ)
+  const canMoveZ=!blocked(currentX,nextZ)
+  if(canMoveX&&canMoveZ)return [nextX,nextZ]
+  if(canMoveX)return [nextX,currentZ]
+  if(canMoveZ)return [currentX,nextZ]
+  return [currentX,currentZ]
 }
