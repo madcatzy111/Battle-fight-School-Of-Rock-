@@ -192,6 +192,14 @@ def make_text(name, body, location, size, material, group):
     obj.location = location
     obj.rotation_euler = (math.pi * 0.5, 0.0, 0.0)
     assign_material(obj, material)
+    # Convert typography into a mesh so the Blender 2.79 GLB exporter can include it.
+    bpy.ops.object.select_all(action="DESELECT")
+    obj.select = True
+    bpy.context.scene.objects.active = obj
+    bpy.ops.object.convert(target="MESH")
+    obj = bpy.context.object
+    obj.name = name
+    obj.select = False
     register(obj, group)
     return obj
 
