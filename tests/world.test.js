@@ -20,7 +20,7 @@ test('50 × 50 linked zones, eight island destinations and four campuses', () =>
   assert.ok(db.zones.some(([key]) => key === 'water'))
   for (const [key, x, z] of db.zones) {
     assert.ok(db.tiles[key])
-    assert.ok(x - 160 >= -6400 && x + 96 <= 6400 && z - 160 >= -6400 && z + 96 <= 6400)
+    assert.ok(x - 160 >= -6432 && x + 96 <= 6368 && z - 160 >= -6432 && z + 96 <= 6368)
   }
 })
 test('every instance resolves to finite full-resolution indexed mesh data and PBR material', () => {
