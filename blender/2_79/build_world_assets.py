@@ -1492,6 +1492,10 @@ def world():
             'art':[x-27,z-48],
             'transport':[x+27,z-48],
             'garage':[x+58,z+48],
+            'jobBoard':[x+8,z+27],
+            'restaurantPoints':[
+                [x+18,z-13],[x-17,z-13],[x-17,z+15],[x+18,z+15]
+            ],
             'deliveryPoints':[
                 [x-190,z-150],[x+192,z-144],[x-184,z+176],[x+190,z+182]
             ],
