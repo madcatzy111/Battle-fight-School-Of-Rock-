@@ -354,18 +354,23 @@ export function pose(
   jump = 0,
   swim = false,
   drive = false,
+  aim = false,
+  style = 0,
 ) {
   const b = actor.bones,
     pace = t * 8.8,
     arc = sin(hit * PI),
-    side = combo % 2 ? 1 : -1
+    side = combo % 2 ? 1 : -1,
+    flourish = style===6 ? 1 : 0,
+    grapple = style===5 ? 1 : 0,
+    heavy = style===4 ? 1 : 0
   b.trunk.position.y = 0.81 + Math.abs(sin(pace)) * 0.049 * speed + sin(t * 2.3) * 0.01 + (drive ? 0.12 : 0)
   b.trunk.rotation.set(
-    swim ? 1.14 : drive ? 0.16 : 0.075 * speed - 0.09 * arc,
-    arc * 0.48 * side,
-    -0.09 * arc * side,
+    swim ? 1.14 : drive ? 0.16 : aim ? -0.12 : grapple ? -.45*arc : flourish ? -.2*arc : .075*speed-.09*arc,
+    aim ? 0 : arc*.48*side,
+    aim ? -.08 : grapple ? .22*arc : flourish ? .28*arc : -.09*arc*side,
   )
-  b.face.rotation.x = swim ? -0.8 : 0.025 * sin(t * 2.6)
+  b.face.rotation.x = swim ? -.8 : aim ? -.035 : .025*sin(t*2.6)
   for (const [suffix, s] of [
     ['L', -1],
     ['R', 1],
@@ -378,15 +383,16 @@ export function pose(
     b['shin' + suffix].rotation.x = drive
       ? 1.2
       : Math.max(0, -stride) * 0.74 + jump * 0.57 + (kick ? action * (1 - hit) * 0.58 : 0)
-    b['arm' + suffix].rotation.set(
-      drive
-        ? -0.96
-        : stride * 0.54 - (kick ? -0.36 * arc : action * (1.31 + combo * 0.12)) - 0.09 - jump * 0.3,
-      0,
-      s * (0.105 + 0.09 * speed + jump * 0.62 + (swim ? 0.81 : 0)),
-    )
-    b['wrist' + suffix].rotation.x = drive
-      ? -0.39
-      : -0.15 - speed * 0.36 - (s !== side ? arc * 1.12 : arc * 0.31)
+    let armX=drive?-0.96:stride*.54-(kick?-.36*arc:action*(1.31+combo*.12))-.09-jump*.3
+    let armZ=s*(.105+.09*speed+jump*.62+(swim?.81:0))
+    if(aim){armX=-.92-(s>0?.12:0);armZ=s*.18}
+    if(style===1&&!aim)armX-=action*(s===side?1.5:.35)
+    if(style===2&&!aim){armX-=action*1.75;armZ+=s*.22}
+    if(style===3&&!aim){armX-=action*2.05;armZ+=s*.32}
+    if(heavy&&!aim){armX-=action*1.8;armZ+=s*.34}
+    if(grapple&&!aim){armX-=action*1.25;armZ+=s*.6}
+    if(flourish&&!aim){armX-=action*(s===1?2.35:1.55);armZ+=s*.8}
+    b['arm'+suffix].rotation.set(armX,flourish?arc*s*.45:0,armZ)
+    b['wrist'+suffix].rotation.x=drive?-.39:aim?-.68:-.15-speed*.36-(s!==side?arc*1.12:arc*.31)
   }
 }
