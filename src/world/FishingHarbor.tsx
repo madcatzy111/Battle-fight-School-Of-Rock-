@@ -121,7 +121,57 @@ export function FishingHarbor() {
         group.add(box)
       }
     })
-    return group
+    // Net-drying frames and coiled fishing gear along the market-side shore.
+    stations.forEach((z,index)=>{
+      const frameX=2395
+      const frame=new THREE.Mesh(new THREE.BoxGeometry(7,.16,.16),darkTimber)
+      frame.position.set(frameX,2.7,z+18)
+      group.add(frame)
+      for(const dx of [-3.3,3.3]){
+        const leg=new THREE.Mesh(new THREE.BoxGeometry(.16,2.7,.16),darkTimber)
+        leg.position.set(frameX+dx,1.35,z+18)
+        group.add(leg)
+      }
+      const net=new THREE.Mesh(new THREE.PlaneGeometry(6.2,2.2,8,4),new THREE.MeshStandardMaterial({
+        color:'#7b8b7c',wireframe:true,transparent:true,opacity:.62,side:THREE.DoubleSide
+      }))
+      net.position.set(frameX,1.55,z+18)
+      group.add(net)
+      for(let basket=0;basket<3;basket++){
+        const tub=new THREE.Mesh(new THREE.CylinderGeometry(.48,.38,.62,12),crate)
+        tub.position.set(2400+basket*1.25,.42,z+24)
+        group.add(tub)
+      }
+      // Floating marker buoys identify the safe mooring side of each pier.
+      for(const side of [-1,1]){
+        const buoy=new THREE.Mesh(new THREE.SphereGeometry(.42,14,10),index%2===0?roofRed:roofBlue)
+        buoy.scale.set(1,.72,1)
+        buoy.position.set(2580, -.35, z+side*12)
+        group.add(buoy)
+        const stem=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,.65,8),darkTimber)
+        stem.position.set(2580,.12,z+side*12)
+        group.add(stem)
+      }
+    })
+
+    // Main fish-market sign and a small weighing / auction counter.
+    const signBoard=new THREE.Mesh(new THREE.BoxGeometry(25,3.2,.55),roofRed)
+    signBoard.position.set(2340,6.4,1320)
+    signBoard.castShadow=true
+    group.add(signBoard)
+    const signTrim=new THREE.Mesh(new THREE.BoxGeometry(25.8,.18,.7),timber)
+    signTrim.position.set(2340,8.05,1320)
+    group.add(signTrim)
+    const auctionBase=new THREE.Mesh(new THREE.BoxGeometry(7,1.1,1.6),darkTimber)
+    auctionBase.position.set(2280,.58,1850)
+    group.add(auctionBase)
+    const scalePlatform=new THREE.Mesh(new THREE.BoxGeometry(2.1,.16,1.5),fish)
+    scalePlatform.position.set(2280,1.22,1850)
+    group.add(scalePlatform)
+    const scaleDisplay=new THREE.Mesh(new THREE.BoxGeometry(.75,.48,.18),roofBlue)
+    scaleDisplay.position.set(2280,1.62,1850.72)
+    group.add(scaleDisplay)
+    harbor.position.x=-40\n    return group
   },[])
   return <primitive object={harbor}/>
 }
