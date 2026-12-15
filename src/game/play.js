@@ -450,9 +450,9 @@ export function play({ db, view, player, scooter, taxi, train, waterScooter, boa
       const itemModel=itemModels[name]
       const mesh=addModel(weapon||itemModel||'drop')
       const d={name,x:point.x,z:point.z,mesh}
-      mesh.position.set(d.x,weapon?.18:itemModel?.08:.12,d.z)
+      mesh.position.set(d.x,weapon ? 0.18 : itemModel ? 0.08 : 0.12,d.z)
       if(weapon){mesh.scale.setScalar(.56);mesh.rotation.set(.25,0,-.28)}
-      else if(itemModel){mesh.scale.setScalar(name==='เก้าอี้'?.62:.54);mesh.rotation.y=(j%4)*Math.PI/2}
+      else if(itemModel){mesh.scale.setScalar(name==='เก้าอี้' ? 0.62 : 0.54);mesh.rotation.y=(j%4)*Math.PI/2}
       drops.push(d)
     })
     if(near&&!quest&&!match){
