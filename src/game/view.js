@@ -269,7 +269,7 @@ export function createView(canvas, db) {
             const offset=anchor?anchor[2]:key==='lamp'?.082:key==='platform'?1.72:0
             const angle=key==='lamp'?PI/2:key==='platform'?PI/2:r
             const xx=a+sin(angle)*offset*s,zz=b+cos(angle)*offset*s
-            nearby.push({type:key,name:sign||'รถเข็น',x:xx,z:zz,city})
+            nearby.push({type:key,name:sign||'รถเข็น',x:xx,z:zz,city,angle:r})
             if(sign&&dist<49){
               const board=new T.Mesh(plaque,label(sign,key))
               board.scale.setScalar((key==='lamp'?.38:key==='college'?1.24:.87)*s)
@@ -277,6 +277,8 @@ export function createView(canvas, db) {
               board.rotation.y=angle;signs.add(board)
             }
           }
+          // Watercraft markers are rendered as interactive vehicle meshes in play.js.
+          if(key==='water_scooter'||key==='speedboat')continue
           if(!road&&dist>(small?176:240))continue
           const tr=new T.Matrix4().makeRotationY(r).scale(new V(s,s,s)).setPosition(a,0,b)
           if(!pools[key]){
