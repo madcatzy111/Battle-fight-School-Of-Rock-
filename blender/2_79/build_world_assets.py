@@ -843,6 +843,10 @@ def build_material_library():
 
 
 def main():
+    actual_version = bpy.app.version[:2]
+    if actual_version != (2, 79):
+        raise RuntimeError("This generator requires Blender 2.79 exactly; detected {0}.{1}".format(
+            actual_version[0], actual_version[1]))
     print("Building Battle Fight 20x20 world assets with Blender " + VERSION)
     clear_scene()
     build_material_library()
