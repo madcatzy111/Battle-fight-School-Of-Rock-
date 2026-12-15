@@ -88,6 +88,50 @@ export function Canal({ length=1800, width=22, depth=5.5, position=[0,0,0] as [n
     return group
   },[width])
 
+  // Timber landing piers alternate along both banks, away from road bridge spans.
+  const canalDocks = useMemo(() => {
+    const group = new THREE.Group()
+    const wood = new THREE.MeshStandardMaterial({color:'#806044',roughness:.86})
+    const darkWood = new THREE.MeshStandardMaterial({color:'#59432f',roughness:.92})
+    const metal = new THREE.MeshStandardMaterial({color:'#46565a',metalness:.62,roughness:.42})
+    const stations = [-1536,-512,512,1536]
+    for(let i=0;i<stations.length;i++){
+      for(const side of (i%2===0?[-1]:[1])){
+        const x=side*8.5,z=stations[i]
+        const deck=new THREE.Mesh(new THREE.BoxGeometry(13,.5,9),wood)
+        deck.position.set(x,.18,z)
+        deck.receiveShadow=true
+        deck.castShadow=true
+        group.add(deck)
+        for(let plank=-4;plank<=4;plank++){
+          const seam=new THREE.Mesh(new THREE.BoxGeometry(12.8,.035,.055),darkWood)
+          seam.position.set(x,.445,z+plank)
+          group.add(seam)
+        }
+        for(const postX of [-4.7,4.7]){
+          for(const postZ of [-3.1,3.1]){
+            const pile=new THREE.Mesh(new THREE.CylinderGeometry(.16,.2,depth+1.1,8),darkWood)
+            pile.position.set(x+postX,-depth/2-.25,z+postZ)
+            pile.castShadow=true
+            group.add(pile)
+          }
+        }
+        for(const bollardZ of [-3.5,3.5]){
+          const bollard=new THREE.Mesh(new THREE.CylinderGeometry(.13,.16,.65,8),metal)
+          bollard.position.set(x-side*5.4,.72,z+bollardZ)
+          group.add(bollard)
+        }
+        const signPost=new THREE.Mesh(new THREE.BoxGeometry(.12,1.65,.12),darkWood)
+        signPost.position.set(x-side*5.2,1.05,z-3.5)
+        group.add(signPost)
+        const sign=new THREE.Mesh(new THREE.BoxGeometry(.95,.48,.08),wood)
+        sign.position.set(x-side*5.2,1.72,z-3.5)
+        group.add(sign)
+      }
+    }
+    return group
+  },[depth])
+
   const canalLadders = useMemo(() => {
     const group = new THREE.Group()
     const ladderMaterial = new THREE.MeshStandardMaterial({color:'#d5d0bd',roughness:.78,metalness:.12})
@@ -143,6 +187,7 @@ export function Canal({ length=1800, width=22, depth=5.5, position=[0,0,0] as [n
       <boxGeometry args={[width-1,.16,length]}/><meshStandardMaterial color="#353d37" roughness={1}/>
     </mesh>
     <primitive object={canalBridges}/>
+    <primitive object={canalDocks}/>
     <primitive object={canalGuardrails}/>
     <primitive object={canalLadders}/>
   </group>
