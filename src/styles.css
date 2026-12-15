@@ -18,3 +18,70 @@ canvas {
   height: 100%;
   outline: none;
 }
+
+.game-hud {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  font-family: system-ui, sans-serif;
+}
+.move-pad {
+  position: absolute;
+  left: max(18px, env(safe-area-inset-left));
+  bottom: max(22px, env(safe-area-inset-bottom));
+  width: 156px;
+  height: 156px;
+  pointer-events: auto;
+}
+.move-btn, .turn-btn {
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(255,255,255,.55);
+  color: #fff;
+  background: rgba(14,24,35,.72);
+  box-shadow: 0 4px 14px rgba(0,0,0,.35), inset 0 1px rgba(255,255,255,.16);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  font-weight: 800;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.move-btn {
+  position: absolute;
+  width: 50px;
+  height: 50px;
+  border-radius: 15px;
+  font-size: 23px;
+}
+.move-btn:active, .turn-btn:active { background: rgba(26,126,170,.9); transform: scale(.96); }
+.move-up { left: 53px; top: 0; }
+.move-left { left: 0; top: 53px; }
+.move-down { left: 53px; top: 106px; }
+.move-right { left: 106px; top: 53px; }
+.camera-pad {
+  position: absolute;
+  right: max(18px, env(safe-area-inset-right));
+  bottom: max(28px, env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  pointer-events: auto;
+  padding: 8px 10px;
+  border: 1px solid rgba(255,255,255,.28);
+  border-radius: 18px;
+  color: #fff;
+  background: rgba(14,24,35,.68);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  font-size: 12px;
+}
+.turn-btn { width: 46px; height: 46px; border-radius: 14px; font-size: 25px; }
+@media (max-width: 480px) {
+  .move-pad { transform: scale(.88); transform-origin: bottom left; }
+  .camera-pad { gap: 6px; padding: 6px 8px; }
+  .turn-btn { width: 42px; height: 42px; }
+}
