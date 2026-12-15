@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { ZONE_COLUMNS, ZONE_ROWS, ZONE_SIZE, WORLD_HALF_X, WORLD_DEPTH, zoneCenter, getZoneInfo } from './worldConfig'
 import { Canal } from './Canal'
+import { FishingHarbor } from './FishingHarbor'
 import { AssetModel } from './assets/AssetModel'
 import { RIVERSIDE_ASSET_PLAN } from './assets/riversideAssetPlan'
 import { PBRMaterial } from './assets/PBRMaterial'
@@ -102,7 +103,7 @@ export function WorldMap({ playerPosition=[0,0,0] }: {playerPosition?:[number,nu
    return <Zone key={i} gx={gx} gz={gz} detail={distance<=1?'full':'mid'}/>
   })}
   {activeAssets.map(asset=><AssetModel key={asset.id} url={asset.model} position={asset.position} rotation={asset.rotation} scale={asset.scale}/>)}
-  <Canal length={WORLD_DEPTH*.88} width={24} depth={5.5} position={[-WORLD_HALF_X+ZONE_SIZE*4.4,0,0]}/>
+  <Canal length={WORLD_DEPTH*.88} width={24} depth={5.5} position={[-WORLD_HALF_X+ZONE_SIZE*4.4,0,0]}/>\n  {playerPosition[0] > 1750 && playerPosition[2] > 1050 && <FishingHarbor/>}
   <mesh rotation={[-Math.PI/2,0,0]} position={[WORLD_HALF_X+65,-.15,0]}><planeGeometry args={[130,WORLD_DEPTH+130]}/><meshStandardMaterial color="#287f91" roughness={.28} metalness={.12}/></mesh>
  </group>
 }
