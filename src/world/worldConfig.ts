@@ -1,5 +1,5 @@
-export const ZONE_COLUMNS = 50
-export const ZONE_ROWS = 50
+export const ZONE_COLUMNS = 80
+export const ZONE_ROWS = 80
 export const ZONE_SIZE = 256
 export const WORLD_WIDTH = ZONE_COLUMNS * ZONE_SIZE
 export const WORLD_DEPTH = ZONE_ROWS * ZONE_SIZE
@@ -11,11 +11,11 @@ export type CityName =
   | 'Riverside City'
   | 'Western City'
   | 'Chinatown City'
+  | 'Boyaland'
   | 'Country Tree'
   | 'Fishing Jerry'
-  | 'Boyaland'
-  | 'Industrial District'
   | 'School Of Rock'
+  | 'Industrial District'
 
 export type ZoneInfo = {
   id: string
@@ -25,8 +25,8 @@ export type ZoneInfo = {
   kind: 'urban' | 'suburban' | 'rural' | 'coastal' | 'campus'
 }
 
-// The technical college occupies a contiguous 4x4-zone landmark district
-// at the center of the 5.12km x 5.12km world.
+// The bounds preserve the eight existing school/city IDs and match the
+// irregular island centres authored by Blender 2.79b in build_world_assets.py.
 const cityRegions: {
   city: CityName
   x0: number
@@ -35,14 +35,14 @@ const cityRegions: {
   z1: number
   kind: ZoneInfo['kind']
 }[] = [
-  { city: 'Riverside City', x0: 1, x1: 11, z0: 1, z1: 23, kind: 'urban' },
-  { city: 'Western City', x0: 13, x1: 23, z0: 1, z1: 23, kind: 'urban' },
-  { city: 'Chinatown City', x0: 25, x1: 35, z0: 1, z1: 23, kind: 'urban' },
-  { city: 'Boyaland', x0: 37, x1: 48, z0: 1, z1: 23, kind: 'suburban' },
-  { city: 'Country Tree', x0: 1, x1: 11, z0: 26, z1: 48, kind: 'rural' },
-  { city: 'Fishing Jerry', x0: 13, x1: 23, z0: 26, z1: 48, kind: 'coastal' },
-  { city: 'School Of Rock', x0: 25, x1: 35, z0: 26, z1: 48, kind: 'campus' },
-  { city: 'Industrial District', x0: 37, x1: 48, z0: 26, z1: 48, kind: 'urban' }
+  { city: 'Riverside City', x0: 1, x1: 19, z0: 2, z1: 30, kind: 'urban' },
+  { city: 'Western City', x0: 20, x1: 41, z0: 2, z1: 29, kind: 'urban' },
+  { city: 'Chinatown City', x0: 41, x1: 59, z0: 4, z1: 27, kind: 'urban' },
+  { city: 'Boyaland', x0: 60, x1: 79, z0: 2, z1: 30, kind: 'suburban' },
+  { city: 'Country Tree', x0: 1, x1: 18, z0: 53, z1: 75, kind: 'rural' },
+  { city: 'Fishing Jerry', x0: 19, x1: 41, z0: 54, z1: 74, kind: 'coastal' },
+  { city: 'School Of Rock', x0: 41, x1: 60, z0: 52, z1: 77, kind: 'campus' },
+  { city: 'Industrial District', x0: 62, x1: 79, z0: 54, z1: 74, kind: 'urban' }
 ]
 
 export function getZoneInfo(x: number, z: number): ZoneInfo {
