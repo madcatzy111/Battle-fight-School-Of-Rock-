@@ -305,8 +305,9 @@ def create_building(group, name, x, y, width, depth, floors, facade, sign_text):
         base_z = 0.55 + floor * floor_h
         for index in range(window_count):
             wx = x - width * 0.5 + (index + 0.5) * width / float(window_count)
+            window_material = MATERIALS["Window_Warm_Lit"] if (floor + index + len(name)) % 5 == 0 else glass
             make_box(name + "_Window", (wx, y - depth * 0.5 - 0.08, base_z + 1.30),
-                     (width / window_count * 0.60, 1.0, 1.65), glass, group, 0.035)
+                     (width / window_count * 0.60, 1.0, 1.65), window_material, group, 0.035)
             make_box(name + "_Window_Frame", (wx, y - depth * 0.5 - 0.14, base_z + 1.30),
                      (width / window_count * 0.68, 0.18, 1.82), trim, group, 0.025)
             make_box(name + "_Sunshade", (wx, y - depth * 0.5 - 0.35, base_z + 2.26),
@@ -493,6 +494,15 @@ def add_street_lamp(group, x, y, scale=1.0):
     make_box("Lamp_Arm", (x + 0.72 * scale, y, 7.85 * scale), (1.6 * scale, 0.12 * scale, 0.12 * scale), pole, group, 0.03)
     make_box("LED_Lamp_Housing", (x + 1.42 * scale, y, 7.65 * scale), (0.8 * scale, 0.44 * scale, 0.22 * scale), pole, group, 0.08)
     make_box("LED_Light_Diffuser", (x + 1.42 * scale, y, 7.51 * scale), (0.66 * scale, 0.32 * scale, 0.045 * scale), glow, group, 0.02)
+    # Warm point light gives the lamp an actual pool of illumination, not only an emissive surface.
+    light_data = bpy.data.lamps.new("Street_LED_Point", type="POINT")
+    light_data.energy = 190.0
+    light_data.distance = 24.0 * scale
+    light_data.color = (1.0, 0.78, 0.48)
+    light_obj = bpy.data.objects.new("Street_LED_Point", light_data)
+    bpy.context.scene.objects.link(light_obj)
+    light_obj.location = (x + 1.42 * scale, y, 7.42 * scale)
+    register(light_obj, group)
 
 
 def create_convenience_store():
@@ -814,6 +824,7 @@ def build_material_library():
     make_material("Building_Concrete", (0.59, 0.59, 0.54), 0.86, "concrete")
     make_material("Building_Warm", (0.70, 0.58, 0.43), 0.88, "brick")
     make_material("Facade_Glass", (0.10, 0.22, 0.27), 0.2, "glass", 0.28)
+    make_material("Window_Warm_Lit", (1.0, 0.67, 0.32), 0.36, None, 0.0, 1.6)
     make_material("Facade_Trim", (0.78, 0.75, 0.66), 0.68, "concrete")
     make_material("Door_Metal", (0.12, 0.15, 0.16), 0.56, "metal", 0.45)
     make_material("Roof_Metal", (0.22, 0.27, 0.27), 0.5, "metal", 0.6)
