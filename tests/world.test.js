@@ -15,6 +15,14 @@ test('80 × 80 extended world preserves the eight original city destinations', a
   assert.equal(world.zoneSize, 256)
   assert.deepEqual([world.originX, world.originZ, world.maxX, world.maxZ], [-6400, -6400, 14080, 14080])
   assert.equal(db.sites.length, 8)
+  assert.equal(Object.keys(db.jobSites).length,8)
+  for(const site of Object.values(db.jobSites)){
+    assert.equal(site.restaurantPoints.length,4)
+    assert.equal(site.deliveryPoints.length,4)
+    assert.equal(site.jobBoard.length,2)
+    for(const point of [...site.restaurantPoints,...site.deliveryPoints,site.jobBoard])
+      assert.equal(point.length,2)
+  }
   assert.ok(db.zones.some((zone)=>zone.length>=5&&typeof zone[4]==='string'))
   assert.ok(Object.keys(db.tiles).some(name=>name.startsWith('shoreline')))
   assert.equal(db.world.revision, 4)
@@ -144,6 +152,11 @@ test('game coordinates and navigation use Blender world metadata rather than sta
   assert.ok(!play.includes('travel(...places[nearest])'))
   assert.ok(play.includes('safePedPosition'))
   assert.ok(play.includes('function shoot'))
+  assert.ok(play.includes('function startJob'))
+  assert.ok(play.includes('job.stage===\'delivery\''))
+  assert.ok(play.includes('function pauseJob'))
+  assert.ok(play.includes('function resumeQuest'))
+  assert.ok(play.includes('savedJob'))
   assert.ok(play.includes('wheelieUntil'))
 })
 
