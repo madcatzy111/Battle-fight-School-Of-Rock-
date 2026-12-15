@@ -34,3 +34,5 @@ Recommended CC0 sources:
 
 ## Live preview
 A Cloudflare Pages preview deployment is configured from the `preview` branch. Gameplay features and external asset integration remain under active development.
+
+Preview build trigger: 2026-12-15T02:16:28.733Z
