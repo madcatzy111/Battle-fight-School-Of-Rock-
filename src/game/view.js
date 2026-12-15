@@ -1,11 +1,12 @@
 import * as T from 'three'
 import { gunzipSync } from 'three/examples/jsm/libs/fflate.module.js'
+import { readWorldGrid, zoneAt } from './worldGrid.js'
 
 const { sin, cos, PI } = Math,
   V = T.Vector3
 export const uniforms = ['#1b76d6', '#ce3a2a', '#008474', '#834bb0']
 export async function loadPack() {
-  const response = await fetch('./world/sor279.bin?v=3')
+  const response = await fetch('./world/sor279.bin?v=4')
   if (!response.ok) throw Error('โหลดแผนที่ไม่สำเร็จ ' + response.status)
   return JSON.parse(new TextDecoder().decode(gunzipSync(new Uint8Array(await response.arrayBuffer()))))
 }
@@ -137,6 +138,7 @@ function surfaces(time, night) {
 
 export function createView(canvas, db) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
+  const world = readWorldGrid(db)
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(49, 1, 0.08, 155)
   const time = { value: 0 },
@@ -243,56 +245,47 @@ export function createView(canvas, db) {
   let lastX = 1e8,
     lastZ = 1e8
   function stream(x, z, force = false) {
-    if (!force && Math.hypot(lastX - x, lastZ - z) < 5) return
-    lastX = x
-    lastZ = z
-    instances.length = blockers.length = nearby.length = 0
-    signs.clear()
-    for (const [zone, cx, cz, city] of db.zones) {
-      if (Math.abs(cx - x) > 269 || Math.abs(cz - z) > 269) continue
-      for (const [key, dx, dz, r, s, sign, solid] of db.tiles[zone]) {
-        const a = cx + dx,
-          b = cz + dz,
-          dist = Math.hypot(a - x, b - z)
-        if (dist > 118) continue
-        const anchor = db.anchors[key],
-          road = ['road', 'junction', 'square', 'riverwalk', 'field', 'canal'].includes(key)
-        if (anchor || solid) {
-          const w = anchor ? anchor[1] * 0.5 : solid,
-            h = anchor ? anchor[0] * 0.5 : solid
-          blockers.push([a, b, w * s, h * s])
-        }
-        if (key === 'canal') nearby.push({ type: 'water', x: a, z: b })
-        if (sign || key === 'cart') {
-          const offset = anchor ? anchor[2] : key === 'lamp' ? 0.082 : key === 'platform' ? 1.72 : 0
-          const angle = key === 'lamp' ? PI / 2 : key === 'platform' ? PI / 2 : r
-          const xx = a + sin(angle) * offset * s,
-            zz = b + cos(angle) * offset * s
-          nearby.push({ type: key, name: sign || 'รถเข็น', x: xx, z: zz, city })
-          if (sign && dist < 49) {
-            const board = new T.Mesh(plaque, label(sign, key))
-            board.scale.setScalar((key === 'lamp' ? 0.38 : key === 'college' ? 1.24 : 0.87) * s)
-            board.position.set(xx, (anchor ? anchor[3] : key === 'platform' ? 10.5 : 2.826) * s, zz)
-            board.rotation.y = angle
-            signs.add(board)
+    if (!force && Math.hypot(lastX-x,lastZ-z)<5)return
+    lastX=x;lastZ=z
+    instances.length=blockers.length=nearby.length=0;signs.clear()
+    // Only stream nearby cells rather than scanning the entire 6,400-zone world.
+    const center=zoneAt(world,x,z)
+    for(let gz=Math.max(0,center.gz-1);gz<=Math.min(world.rows-1,center.gz+1);gz++){
+      for(let gx=Math.max(0,center.gx-1);gx<=Math.min(world.columns-1,center.gx+1);gx++){
+        const entry=db.zones[gz*world.columns+gx]
+        if(!entry)continue
+        const [zone,cx,cz,city]=entry
+        if(Math.abs(cx-x)>world.zoneSize*1.5||Math.abs(cz-z)>world.zoneSize*1.5)continue
+        for(const [key,dx,dz,r,s,sign,solid] of db.tiles[zone]){
+          const a=cx+dx,b=cz+dz,dist=Math.hypot(a-x,b-z)
+          const infrastructure=key==='bridge'||key==='rail_bridge'
+          if(dist>(infrastructure?160:118))continue
+          const anchor=db.anchors[key]
+          const road=['road','junction','square','riverwalk','field','canal','bridge','rail_bridge'].includes(key)
+          if(anchor||solid){const w=anchor?anchor[1]*.5:solid,h=anchor?anchor[0]*.5:solid;blockers.push([a,b,w*s,h*s])}
+          if(key==='canal')nearby.push({type:'water',x:a,z:b})
+          if(sign||key==='cart'){
+            const offset=anchor?anchor[2]:key==='lamp'?.082:key==='platform'?1.72:0
+            const angle=key==='lamp'?PI/2:key==='platform'?PI/2:r
+            const xx=a+sin(angle)*offset*s,zz=b+cos(angle)*offset*s
+            nearby.push({type:key,name:sign||'รถเข็น',x:xx,z:zz,city})
+            if(sign&&dist<49){
+              const board=new T.Mesh(plaque,label(sign,key))
+              board.scale.setScalar((key==='lamp'?.38:key==='college'?1.24:.87)*s)
+              board.position.set(xx,(anchor?anchor[3]:key==='platform'?10.5:2.826)*s,zz)
+              board.rotation.y=angle;signs.add(board)
+            }
           }
+          if(!road&&dist>(small?51:66))continue
+          const tr=new T.Matrix4().makeRotationY(r).scale(new V(s,s,s)).setPosition(a,0,b)
+          if(!pools[key]){
+            const group=new T.InstancedMesh(get(key),mat,512)
+            group.frustumCulled=false;group.castShadow=!road;group.receiveShadow=true
+            group.instanceMatrix.setUsage(T.DynamicDrawUsage);pools[key]=group;scene.add(group)
+          }
+          const bounds=pools[key].geometry.boundingSphere.clone().applyMatrix4(tr)
+          instances.push({key,tr,bounds,road,dist})
         }
-        if (!road && dist > (small ? 51 : 66)) continue
-        const tr = new T.Matrix4()
-          .makeRotationY(r)
-          .scale(new V(s, s, s))
-          .setPosition(a, 0, b)
-        if (!pools[key]) {
-          const group = new T.InstancedMesh(get(key), mat, 112)
-          group.frustumCulled = false
-          group.castShadow = !road
-          group.receiveShadow = true
-          group.instanceMatrix.setUsage(T.DynamicDrawUsage)
-          pools[key] = group
-          scene.add(group)
-        }
-        const bounds = pools[key].geometry.boundingSphere.clone().applyMatrix4(tr)
-        instances.push({ key, tr, bounds, road, dist })
       }
     }
   }
@@ -337,7 +330,7 @@ export function createView(canvas, db) {
       const group = pools[key]
       sphere.copy(bounds)
       if (dist < 18 && !road) sphere.radius += 4
-      if (group.count < 112 && frustum.intersectsSphere(sphere)) group.setMatrixAt(group.count++, tr)
+      if (group.count < group.instanceMatrix.count && frustum.intersectsSphere(sphere)) group.setMatrixAt(group.count++, tr)
     }
     for (const group of Object.values(pools)) {
       group.visible = !!group.count

@@ -378,6 +378,37 @@ def transit():
         for k in range(4):
             trim('navy',side*(.81+k*1.38),12.68-.091*k*k,0,1.512,.16,24,0,0,-side*k*.127)
         trim('tube',side*1.504,12.224,0,.12,.085,23.884)
+    # Wide, continuous elevated station access stairs on both platform ends.
+    model('station_stairs')
+    for direction in (-1,1):
+        for step in range(12):
+            y = 7.28 - step*.59
+            z = direction*(11.45 + step*.79)
+            trim('mortar',0,y,z,2.72,.28,.94)
+            trim('yellow',0,y+.155,z,2.72,.035,.94)
+        line('steel',(-1.18,7.55,direction*10.9),(-1.18,.44,direction*20.8),.105)
+        line('steel',(1.18,7.55,direction*10.9),(1.18,.44,direction*20.8),.105)
+        for j in range(5):
+            z = direction*(12.2+j*1.72)
+            y = 6.95-j*1.18
+            line('steel',(-1.18,y,z),(-1.18,y+.38,z),.075)
+            line('steel',(1.18,y,z),(1.18,y+.38,z),.075)
+        trim('mortar',0,.18,direction*21.45,3.4,.36,1.6)
+        trim('yellow',0,.39,direction*21.45,3.1,.08,1.42)
+    # Dedicated high-detail elevated railway viaduct for island-to-island links.
+    model('rail_bridge')
+    trim('mortar',0,7.18,0,5.35,.64,256.0)
+    trim('steel',-.84,7.65,0,.16,.22,256.0)
+    trim('steel',.84,7.65,0,.16,.22,256.0)
+    trim('cream',-2.0,7.78,0,.16,.60,256.0)
+    trim('cream',2.0,7.78,0,.16,.60,256.0)
+    for z in (-104,-52,0,52,104):
+        trim('steel',0,3.55,z,1.55,7.1,1.55)
+        trim('mortar',0,6.92,z,6.05,.44,5.9)
+        for side in (-1,1):
+            line('steel',(side*2.2,7.02,z-2.8),(side*2.2,7.02,z+2.8),.11)
+        for side in (-1,1):
+            line('mortar',(0,5.0,z),(side*2.25,7.0,z),.38)
 
 
 def facade(name, width, floors, wall, accent, kind):
@@ -541,6 +572,8 @@ def street():
         trim('sandstone',s*14.151,-1.6,0,.315,3.213,54)
     model('canal')
     part('swell','water',0,-.895,0,28.17,.451,64.017)
+    model('road_approach')
+    part('slab','asphalt',0,-.14,0,10.8,.34,27)
     model('bridge')
     part('slab','asphalt',0,-.14,0,10.8,.34,256)
     for side in [-1,1]:
@@ -835,18 +868,40 @@ def place_district_specials(place,town,x,z):
     place('gang_war_marker',x-10,z-28,0,1,'GANG WAR',.1)
 
 TOWNS = ['Riverside City','Western City','Chinatown City','Boyaland','Country Tree','Fishing Jerry','School Of Rock','Industrial District']
-# Eight large playable islands inside a 50 x 50 zone world.
-# Each island has its own road grid, neighbourhood style and central landmark.
+# Keep the original 50x50 city coordinates stable and extend the world east/south.
+WORLD_COLUMNS = 80
+WORLD_ROWS = 80
+WORLD_ZONE_SIZE = 256
+WORLD_ORIGIN_X = -6400
+WORLD_ORIGIN_Z = -6400
+RAIL_CITIES = (0, 1, 2, 3, 6, 7)
+# Each extension is attached to the existing district by a dedicated road bridge.
 ISLANDS = [
     (1, 11, 1, 23, 0), (13, 23, 1, 23, 1),
     (25, 35, 1, 23, 2), (37, 48, 1, 23, 3),
     (1, 11, 26, 48, 4), (13, 23, 26, 48, 5),
     (25, 35, 26, 48, 6), (37, 48, 26, 48, 7),
+    (1, 11, 51, 78, 4), (13, 23, 51, 78, 5),
+    (25, 35, 51, 78, 6), (37, 48, 51, 78, 7),
+    (51, 78, 1, 23, 3), (51, 78, 26, 48, 7),
+    (51, 78, 51, 78, 7),
 ]
 SITES = [(6, 12), (18, 12), (30, 12), (42, 12),
          (6, 37), (18, 37), (30, 37), (42, 37)]
 LABELS = ['ช่างกลริมน้ำ','เทคนิคตะวันตก','ช่างศิลป์เยาวราช','บูรพายานยนต์']
-data.update(towns=TOWNS, sites=[], schools=LABELS, unit=256)
+data.update(
+    towns=TOWNS, sites=[], schools=LABELS, unit=WORLD_ZONE_SIZE,
+    world={
+        'columns': WORLD_COLUMNS, 'rows': WORLD_ROWS,
+        'zoneSize': WORLD_ZONE_SIZE,
+        'originX': WORLD_ORIGIN_X, 'originZ': WORLD_ORIGIN_Z,
+        'minX': WORLD_ORIGIN_X, 'minZ': WORLD_ORIGIN_Z,
+        'maxX': WORLD_ORIGIN_X + WORLD_COLUMNS * WORLD_ZONE_SIZE,
+        'maxZ': WORLD_ORIGIN_Z + WORLD_ROWS * WORLD_ZONE_SIZE,
+        'roadGrid': {'spacing': 64, 'offsetX': 32, 'offsetZ': 32},
+        'railCities': list(RAIL_CITIES),
+    }
+)
 
 
 def district(x,z):
@@ -857,10 +912,12 @@ def district(x,z):
 
 
 def bridge_axis(x,z):
-    # Causeways connect the island pairs; each crossing is a checkpoint gate.
-    if z in (24, 25) and x in (6, 18, 30, 42):
+    # Two-cell causeways bridge each former water gap. The north/south bridges
+    # also carry the elevated railway, while east/west bridges carry road traffic.
+    vertical_x = (6, 18, 30, 42, 61, 72)
+    if z in (24, 25, 49, 50) and x in vertical_x:
         return 0
-    if x in (12, 24, 36) and z in (12, 37):
+    if x in (12, 24, 36, 49, 50) and z in (12, 37, 62):
         return pi / 2
     return None
 
@@ -890,11 +947,13 @@ def tile(name, town, center=False, rural=False):
                     place('quay',x-14.43,z+4*j,0,1,'',.24)
                 if town==5:
                     place('boat',x+6,z-10,0,.89)
-            if not rural and ix==0 and town in (0,1,2,6):
+            if not rural and ix==0 and town in RAIL_CITIES:
+                # Two exactly abutting 32m track segments form a continuous 64m rail span.
                 for dz in [-16,16]:
-                    place('track',x-32,z+dz,0,1,'',.76)
+                    place('track',x-32,z+dz,0,1,'',0)
                 if square:
                     place('platform',x-36,z,0,1,'สถานี  '+TOWNS[town])
+                    place('station_stairs',x-36,z,0,1,'ทางขึ้นสถานีรถไฟฟ้า')
             if not rural:
                 for dz in [-24,8]:
                     place('utility',x-26.41,z+dz,0,1,'',.22)
@@ -947,19 +1006,37 @@ def world():
         ['canal', offset, 0, 0, 4.25, '', 0]
         for offset in (-110, -55, 0, 55, 110)
     ]
-    data['tiles']['bridgeZ'] = [['bridge', 0, 0, 0, 1, 'สะพานตรวจเขต', 0]]
-    data['tiles']['bridgeX'] = [['bridge', 0, 0, pi / 2, 1, 'สะพานตรวจเขต', 0]]
+    data['tiles']['bridgeZ'] = [
+        ['bridge', -32, 0, 0, 1, 'สะพานตรวจเขต', 0],
+        ['rail_bridge', -32, 0, 0, 1, '', 0],
+    ]
+    data['tiles']['bridgeZApproach'] = data['tiles']['bridgeZ'] + [
+        ['junction', -32, -160, 0, 1, '', 0],
+        ['road_approach', -32, -141.5, 0, 1, '', 0],
+        ['track', -32, -144, 0, 1, '', 0],
+    ]
+    data['tiles']['bridgeX'] = [['bridge', 0, -32, pi / 2, 1, 'สะพานตรวจเขต', 0]]
+    data['tiles']['bridgeXApproach'] = data['tiles']['bridgeX'] + [
+        ['junction', -160, -32, pi / 2, 1, '', 0],
+        ['road_approach', -141.5, -32, pi / 2, 1, '', 0],
+    ]
     for ob in list(scene.objects):
         scene.objects.unlink(ob)
-    for gz in range(50):
-        for gx in range(50):
+    for gz in range(WORLD_ROWS):
+        for gx in range(WORLD_COLUMNS):
             t = district(gx,gz)
-            x,z = (gx-25)*256+128,(gz-25)*256+128
+            x = WORLD_ORIGIN_X + gx*WORLD_ZONE_SIZE + WORLD_ZONE_SIZE*.5
+            z = WORLD_ORIGIN_Z + gz*WORLD_ZONE_SIZE + WORLD_ZONE_SIZE*.5
             if t < 0:
                 angle = bridge_axis(gx,gz)
-                name = ('bridgeX' if angle == pi / 2 else 'bridgeZ') if angle is not None else 'water'
+                name = 'water'
                 if angle is not None:
-                    instance('bridge',None,x,0,z,angle)
+                    if angle == 0:
+                        name = 'bridgeZApproach' if district(gx,gz-1) >= 0 else 'bridgeZ'
+                    else:
+                        name = 'bridgeXApproach' if district(gx-1,gz) >= 0 else 'bridgeX'
+                    for key, dx, dz, rotation, scale, sign, solid in data['tiles'][name]:
+                        instance(key, None, x+dx, 0, z+dz, rotation, scale)
                 else:
                     for offset in (-110,-55,0,55,110):
                         instance('canal',None,x+offset,0,z,0,4.25)
@@ -1006,17 +1083,21 @@ def main():
     transit()
     street()
     world()
-    assert len(data['zones'])==2500
-    assert len(data['sites'])==8
+    assert len(data['zones']) == WORLD_COLUMNS * WORLD_ROWS
+    assert len(data['zones']) == 6400
+    assert len(data['sites']) == 8
     assert sum(1 for zone in data['zones'] if zone[0] in ('bridgeX','bridgeZ')) > 0
-    assert sum(1 for zone in data['zones'] if zone[0]=='water') > 0
+    assert sum(1 for zone in data['zones'] if zone[0] == 'bridgeZ') > 0
+    assert sum(1 for zone in data['zones'] if zone[0] == 'water') > 0
+    assert 'rail_bridge' in prefabs and 'station_stairs' in prefabs and 'road_approach' in prefabs
     assert all(len(k[2])%3==0 for k in data['meshes'].values())
     raw = json.dumps(data,separators=(',',':'),sort_keys=True,allow_nan=False).encode('utf8')
     with open(os.path.join(PUBLIC,'sor279.bin'),'wb') as f:
         f.write(gzip.compress(raw,6))
-    print('Models {} • meshes {} • zones {} • islands {} • bridges {}'.format(
-        len(prefabs),len(mesh_bank),len(data['zones']),len(ISLANDS),
-        sum(1 for zone in data['zones'] if zone[0] in ('bridgeX','bridgeZ'))),flush=True)
+    print('Models {} • meshes {} • zones {} ({}x{}) • islands {} • bridges {}'.format(
+        len(prefabs), len(mesh_bank), len(data['zones']), WORLD_COLUMNS, WORLD_ROWS,
+        len(ISLANDS), sum(1 for zone in data['zones'] if zone[0] in ('bridgeX','bridgeZ'))),
+        flush=True)
 
 
 if __name__=='__main__':

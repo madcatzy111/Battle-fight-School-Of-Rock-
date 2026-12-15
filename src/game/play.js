@@ -3,6 +3,7 @@ import { uniforms, pose } from './view.js'
 import { bind } from './controls.js'
 import { lobby } from './net.js'
 import { sound } from './sound.js'
+import { readWorldGrid, zoneAt, roadCenterAt, insideWorld } from './worldGrid.js'
 import {
   attend,
   awardCombatXp,
@@ -117,6 +118,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     cam = view.camera,
     scene = view.scene
   const hairTones = ['#382332', '#134c79', '#9a452a', '#342144', '#142326']
+  const world = readWorldGrid(db)
   const places = db.sites,
     home = () => places[p.school],
     v = new Vector3()
@@ -215,8 +217,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       notice('บันทึกไม่ได้ โปรดตรวจพื้นที่จัดเก็บ')
     }
   }
-  const city = () =>
-    db.zones[clamp(floor((p.z + 2560) / 256), 0, 19) * 20 + clamp(floor((p.x + 2560) / 256), 0, 19)][3]
+  const city = () => db.zones[zoneAt(world, p.x, p.z).index]?.[3] ?? 0
   const at = (site, r) => hypot(site[0] - p.x, site[1] - p.z) < r
   function collect(xp, cash) {
     const before = p.level
@@ -230,8 +231,10 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     scene.add(ob)
     return ob
   }
-  const ring = addModel('drop'),
-    traffic = addModel('taxi')
+  const ring = addModel('drop')
+  const traffic = [addModel('taxi'), addModel('thai_pickup'), addModel('thai_bus')]
+  traffic[2].scale.setScalar(0.82)
+  traffic.forEach((car) => (car.visible = false))
   ring.visible = false
   function actor(name, color, x, z, kind, hp = 100, level = 1) {
     const variant = kind === 'peer' ? 0 : name.charCodeAt(name.length - 1) % 5
@@ -406,8 +409,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
   function blocked(x, z) {
     const radius = ride === 2 ? 1.08 : ride ? 0.52 : 0.3
     return (
-      abs(x) > 2558 ||
-      abs(z) > 2558 ||
+      !insideWorld(world, x, z, 2) ||
       (ride && water(x, z)) ||
       gyms.some((gym) => gym.blocks(x, z)) ||
       view.blockers.some(([a, b, w, h]) => abs(a - x) < w + radius && abs(b - z) < h + radius)
@@ -751,9 +753,11 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       if (['water', 'lamp'].includes(o.type)) continue
       option(
         o,
-        o.type === 'platform' ? 'สถานีรถไฟฟ้า' : o.name,
-        () => menu(o.type === 'college' ? 2 : o.type === 'platform' ? 1 : 4),
-        o.type === 'platform' ? 4 : 3.3,
+        o.type === 'station_stairs' ? 'ขึ้นบันไดสถานีรถไฟฟ้า' :
+          o.type === 'platform' ? 'สถานีรถไฟฟ้า' : o.name,
+        () => menu(o.type === 'college' ? 2 :
+          o.type === 'platform' || o.type === 'station_stairs' ? 1 : 4),
+        o.type === 'platform' || o.type === 'station_stairs' ? 4.5 : 3.3,
       )
     }
     return opts.sort((a, b) => a.d - b.d)[0]
@@ -871,16 +875,41 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       p.z + cos(theta) * cos(tilt) * radius,
     )
     cam.lookAt(p.x, 0.91 + jumpY * 0.27, p.z)
-    const column = 128 + Math.round((p.x - 128) / 256) * 256
+    const location = zoneAt(world, p.x, p.z)
+    const column = world.originX + location.gx * world.zoneSize + world.zoneSize * 0.5 - 32
     train.position.set(column, 7.83, p.z + ((((t * 11 - p.z) % 174) + 174) % 174) - 87)
     train.visible =
       view.nearby.some((n) => n.type === 'platform' && abs(n.x - column) < 7) ||
-      ([0, 1, 2, 6].includes(city()) && abs(column - p.x) < 55)
-    traffic.position.set(
-      Math.round(p.x / 64) * 64 + 2.48,
-      0,
-      p.z + ((((t * 6 - p.z) % 100) + 100) % 100) - 50,
-    )
+      (world.railCities.includes(city()) && abs(column - p.x) < 55)
+
+    // Traffic follows the 64m road centres authored by the Blender generator.
+    const roadX = roadCenterAt(world, p.x, 'x')
+    const roadZ = roadCenterAt(world, p.z, 'z')
+    const currentRoadZone = db.zones[zoneAt(world, p.x, p.z).index]
+    const laneOffsets = [-3, 0, 3]
+    const onEastWestBridge = currentRoadZone?.[0].startsWith('bridgeX')
+    traffic.forEach((car, index) => {
+      const phase = (t * (4.1 + index * 0.45) + index * 32) % 96
+      const travelOffset = phase < 48 ? phase - 24 : 72 - phase
+      if (onEastWestBridge) {
+        // BridgeX is a horizontal road deck: rotate traffic onto its X axis.
+        const x = currentRoadZone[1] + travelOffset
+        const z = currentRoadZone[2] - 32 + laneOffsets[index]
+        car.visible = Math.abs(currentRoadZone[1] - p.x) < 132
+        car.position.set(x, 0, z)
+        car.rotation.y = phase < 48 ? PI / 2 : -PI / 2
+      } else {
+        // City streets and BridgeZ both carry traffic along their north/south axis.
+        const z = roadZ + travelOffset
+        const x = currentRoadZone?.[0].startsWith('bridgeZ')
+          ? currentRoadZone[1] - 32 + laneOffsets[index]
+          : roadX + laneOffsets[index]
+        const traversable = currentRoadZone && currentRoadZone[0] !== 'water'
+        car.visible = !!traversable && Math.abs(x - p.x) < 92
+        car.position.set(x, 0, z)
+        car.rotation.y = phase < 48 ? 0 : PI
+      }
+    })
     audio.update(p.mute, velocity, ride, swim || city() === 0 || city() === 5)
   }
 
@@ -900,17 +929,14 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       far,
       [x, z],
     ]
-    const goal = list[i]
-    if (i < 3) {
-      const sign = goal[1] < 0 ? -1 : 1
-      if (abs(goal[1]) > 2530) goal[1] = z - sign * 42
-      if (abs(goal[0]) > 2530) goal[0] -= Math.sign(goal[0]) * 64
-    }
+    const goal = [...list[i]]
+    goal[0] = clamp(goal[0], world.minX + 32, world.maxX - 32)
+    goal[1] = clamp(goal[1], world.minZ + 32, world.maxZ - 32)
     job = {
       name: jobs[i],
       id: i,
-      x: clamp(goal[0], -2540, 2540),
-      z: clamp(goal[1], -2540, 2540),
+      x: goal[0],
+      z: goal[1],
       duration: [0, 0, 0, 9, 15, 12, 0, 20][i],
       done: 0,
     }
@@ -1069,79 +1095,80 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     }
   }
   function map(canvas, full = false) {
-    const c = canvas.getContext('2d'),
-      w = canvas.width
-    c.fillStyle = '#233f42'
-    c.fillRect(0, 0, w, w)
-    const scale = full ? w / 5120 : w / 121
-    const mx = (x) => w / 2 + (x - (full ? 0 : p.x)) * scale,
-      mz = (z) => w / 2 + (z - (full ? 0 : p.z)) * scale
-    const dot = (x, z, color, r) => {
-      const a = clamp(mx(x), 7, w - 7),
-        b = clamp(mz(z), 7, w - 7)
-      c.fillStyle = color
-      c.beginPath()
-      c.arc(a, b, r, 0, PI * 2)
-      c.fill()
+    const c = canvas.getContext('2d'), w = canvas.width, h = canvas.height
+    c.clearRect(0, 0, w, h)
+    const centerX = full ? (world.minX + world.maxX) * .5 : p.x
+    const centerZ = full ? (world.minZ + world.maxZ) * .5 : p.z
+    const scale = full ? Math.min(w / (world.maxX-world.minX), h / (world.maxZ-world.minZ)) : Math.min(w,h)/121
+    const mx = x => w*.5 + (x-centerX)*scale, mz = z => h*.5 + (z-centerZ)*scale
+    const dot = (x,z,color,r) => {
+      c.fillStyle=color;c.beginPath();c.arc(clamp(mx(x),7,w-7),clamp(mz(z),7,h-7),r,0,PI*2);c.fill()
     }
     if (full) {
-      const colors = [
-        '#235f77',
-        '#6d5742',
-        '#8d4647',
-        '#4c4b77',
-        '#367455',
-        '#276578',
-        '#896e36',
-        '#536673',
-      ]
-      for (const [, cx, cz, id] of db.zones) {
-        c.fillStyle = colors[id]
-        c.fillRect(mx(cx - 160), mz(cz - 160), w / 20 - 1, w / 20 - 1)
+      const colors=['#315e73','#806047','#984c52','#58537c','#4d7654','#327181','#a07c3c','#5d707a']
+      const size=world.zoneSize
+      for (const [key,cx,cz,id] of db.zones) {
+        c.fillStyle=key==='water'?'#174963':(key.startsWith('bridgeZ')||key.startsWith('bridgeX'))?'#8b8d89':(colors[id]||'#365e70')
+        c.fillRect(mx(cx-size*.5),mz(cz-size*.5),size*scale+.35,size*scale+.35)
       }
-      places.forEach(([x, z], i) => {
-        c.fillStyle = 'white'
-        c.font = '500 18px Kanit'
-        c.textAlign = 'center'
-        c.fillText(db.towns[i], mx(x), mz(z))
-      })
-    } else {
-      c.fillStyle = '#299d9f'
-      for (const o of view.nearby)
-        if (o.type === 'water') c.fillRect(mx(o.x - 14), mz(o.z - 32), 28 * scale, 64 * scale)
-      c.fillStyle = '#938670'
-      for (let j = -1; j <= 1; j++) {
-        c.fillRect(mx((Math.round(p.x / 64) + j) * 64 - 5), 0, 10 * scale, w)
-        c.fillRect(0, mz((Math.round(p.z / 64) + j) * 64 - 5), w, 10 * scale)
-      }
-      for (const [x, z, a, b] of view.blockers)
-        if (a > 3) {
-          c.fillStyle = '#c6b390'
-          c.fillRect(mx(x - a), mz(z - b), a * 2 * scale, b * 2 * scale)
+      // Road grid and junctions mirror Blender's 64m road layout.
+      c.beginPath()
+      for (const [key,cx,cz] of db.zones) {
+        if(key==='water')continue
+        if(key.startsWith('bridgeZ')){c.moveTo(mx(cx-32),mz(cz-128));c.lineTo(mx(cx-32),mz(cz+128));continue}
+        if(key.startsWith('bridgeX')){c.moveTo(mx(cx-128),mz(cz-32));c.lineTo(mx(cx+128),mz(cz-32));continue}
+        for(let i=-2;i<2;i++){
+          const rx=cx+i*64-32,rz=cz+i*64-32
+          c.moveTo(mx(rx),mz(cz-128));c.lineTo(mx(rx),mz(cz+128))
+          c.moveTo(mx(cx-128),mz(rz));c.lineTo(mx(cx+128),mz(rz))
         }
-      if (guide) dot(guide.x, guide.z, '#ffcf42', 8)
-      for (const a of foes) dot(a.x, a.z, '#f74751', 6)
-      for (const officer of policeUnits()) dot(officer.x, officer.z, '#ff4d55', 7)
-      for (const a of peers.values()) dot(a.x, a.z, '#84ef87', 6)
-      dot(scooter.position.x, scooter.position.z, '#e0c4fa', 5)
-      c.fillStyle = '#fff'
-      c.font = 'bold 20px Arial'
-      c.fillText('N', 10, 24)
+      }
+      c.strokeStyle='rgba(225,219,194,.72)';c.lineWidth=Math.max(.55,scale*9.5);c.stroke()
+      // Gold metro lines include the dedicated elevated rail bridges.
+      c.beginPath()
+      for(const [key,cx,cz,id] of db.zones) {
+        if(key.startsWith('bridgeZ')||(world.railCities.includes(id)&&key!=='water'&&!key.startsWith('bridgeX'))){
+          c.moveTo(mx(cx-32),mz(cz-128));c.lineTo(mx(cx-32),mz(cz+128))
+        }
+      }
+      c.strokeStyle='#e8bf68';c.lineWidth=Math.max(1.1,scale*5.2);c.stroke()
+      places.forEach(([x,z],i)=>{
+        dot(x,z,'#fff0bd',4.2);c.fillStyle='#fff7df'
+        c.font='600 '+Math.max(8,Math.round(w/54))+'px Kanit';c.textAlign='center';c.textBaseline='bottom'
+        c.fillText(db.towns[i],mx(x),mz(z)-7)
+      })
+      c.fillStyle='#e7e7e0';c.font='bold '+Math.max(9,Math.round(w/48))+'px Arial'
+      c.textAlign='left';c.textBaseline='top';c.fillText('N',12,10)
+      c.strokeStyle='rgba(255,255,255,.45)';c.lineWidth=1;c.strokeRect(.5,.5,w-1,h-1)
+    } else {
+      const roadX=roadCenterAt(world,p.x,'x'),roadZ=roadCenterAt(world,p.z,'z')
+      c.strokeStyle='rgba(216,211,191,.85)';c.lineWidth=1.55;c.beginPath()
+      for(let j=-2;j<=2;j++){
+        const x=roadX+j*world.roadGrid.spacing,z=roadZ+j*world.roadGrid.spacing
+        c.moveTo(mx(x),0);c.lineTo(mx(x),h);c.moveTo(0,mz(z));c.lineTo(w,mz(z))
+      }
+      c.stroke()
+      c.fillStyle='#299d9f'
+      for(const o of view.nearby)if(o.type==='water')c.fillRect(mx(o.x-14),mz(o.z-32),28*scale,64*scale)
+      const loc=zoneAt(world,p.x,p.z),currentZone=db.zones[loc.index]
+      if(currentZone&&world.railCities.includes(currentZone[3])){
+        const railX=world.originX+loc.gx*world.zoneSize+world.zoneSize*.5-32
+        c.fillStyle='#e8bf68';c.fillRect(mx(railX-1.2),0,Math.max(2.2,2.4*scale),h)
+      }
+      for(const [x,z,a,b] of view.blockers)if(a>3){c.fillStyle='#c6b390';c.fillRect(mx(x-a),mz(z-b),a*2*scale,b*2*scale)}
+      if(guide)dot(guide.x,guide.z,'#ffcf42',8)
+      for(const a of foes)dot(a.x,a.z,'#f74751',6)
+      for(const officer of policeUnits())dot(officer.x,officer.z,'#ff4d55',7)
+      for(const a of peers.values())dot(a.x,a.z,'#84ef87',6)
+      dot(scooter.position.x,scooter.position.z,'#e0c4fa',5)
+      dot(traffic[0].position.x,traffic[0].position.z,'#f0cf83',3.6)
+      c.fillStyle='#fff';c.font='bold 20px Arial';c.textBaseline='top';c.fillText('N',10,8)
     }
-    const goal = destination()
-    if (goal) dot(goal.x, goal.z, '#ffc42b', 10)
-    c.save()
-    c.translate(mx(p.x), mz(p.z))
-    c.rotate(-angle)
-    c.fillStyle = '#fff'
-    c.beginPath()
-    c.moveTo(0, 15)
-    c.lineTo(-11, -10)
-    c.lineTo(11, -10)
-    c.fill()
-    c.restore()
+    const goal=destination();if(goal)dot(goal.x,goal.z,'#ffc42b',10)
+    c.save();c.translate(mx(p.x),mz(p.z));c.rotate(-angle);c.fillStyle='#fff';c.beginPath()
+    c.moveTo(0,15);c.lineTo(-11,-10);c.lineTo(11,-10);c.fill();c.restore()
   }
-  function updateUI() {
+    function updateUI() {
     $('user').textContent = p.name + '  ·  ฿' + p.money
     $('level').textContent = String(p.level).padStart(2, '0')
     $('hp').style.width = clamp((p.hp / (p.maxHp || 220)) * 100) + '%'
@@ -1277,9 +1304,24 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     }
     if (index === 1) {
       const cn = el('canvas', '')
-      cn.width = cn.height = 540
+      cn.width = cn.height = 720
+      cn.className = 'world-map-full'
       map(cn, true)
-      info('เดินทางได้ทุกเมือง • เลเวลกำหนดเฉพาะเควส')
+      cn.style.cursor = 'crosshair'
+      cn.addEventListener('click', (event) => {
+        if (wanted || quest || job || match) return notice('จบกิจกรรมก่อนเดินทาง')
+        const rect = cn.getBoundingClientRect()
+        const x = world.minX + ((event.clientX - rect.left) / rect.width) * (world.maxX - world.minX)
+        const z = world.minZ + ((event.clientY - rect.top) / rect.height) * (world.maxZ - world.minZ)
+        let nearest = 0, best = Infinity
+        places.forEach(([sx, sz], i) => {
+          const d = hypot(sx - x, sz - z)
+          if (d < best) { best = d; nearest = i }
+        })
+        travel(...places[nearest])
+        panel.close()
+      })
+      info('แผนที่ 80 × 80 • แตะพื้นที่บนแผนที่เพื่อเดินทางไปเมืองที่ใกล้ที่สุด')
       places.forEach(([x, z], i) =>
         row(db.towns[i] + ' · เควส Lv.' + minLevel[i], 'เดินทาง', () => {
           if (wanted || quest || job || match) return 'จบกิจกรรมก่อนเดินทาง'
