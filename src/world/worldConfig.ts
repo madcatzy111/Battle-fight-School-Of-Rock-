@@ -1,5 +1,5 @@
-export const ZONE_COLUMNS = 20
-export const ZONE_ROWS = 20
+export const ZONE_COLUMNS = 50
+export const ZONE_ROWS = 50
 export const ZONE_SIZE = 256
 export const WORLD_WIDTH = ZONE_COLUMNS * ZONE_SIZE
 export const WORLD_DEPTH = ZONE_ROWS * ZONE_SIZE
@@ -35,15 +35,14 @@ const cityRegions: {
   z1: number
   kind: ZoneInfo['kind']
 }[] = [
-  { city: 'School Of Rock', x0: 8, x1: 11, z0: 8, z1: 11, kind: 'campus' },
-  { city: 'Western City', x0: 0, x1: 6, z0: 0, z1: 6, kind: 'urban' },
-  { city: 'Riverside City', x0: 7, x1: 13, z0: 0, z1: 6, kind: 'urban' },
-  { city: 'Chinatown City', x0: 14, x1: 19, z0: 0, z1: 6, kind: 'urban' },
-  { city: 'Industrial District', x0: 0, x1: 7, z0: 7, z1: 13, kind: 'urban' },
-  { city: 'Boyaland', x0: 12, x1: 19, z0: 7, z1: 13, kind: 'suburban' },
-  { city: 'Country Tree', x0: 0, x1: 6, z0: 14, z1: 19, kind: 'rural' },
-  { city: 'Fishing Jerry', x0: 14, x1: 19, z0: 14, z1: 19, kind: 'coastal' },
-  { city: 'Boyaland', x0: 7, x1: 13, z0: 12, z1: 19, kind: 'suburban' }
+  { city: 'Riverside City', x0: 1, x1: 11, z0: 1, z1: 23, kind: 'urban' },
+  { city: 'Western City', x0: 13, x1: 23, z0: 1, z1: 23, kind: 'urban' },
+  { city: 'Chinatown City', x0: 25, x1: 35, z0: 1, z1: 23, kind: 'urban' },
+  { city: 'Boyaland', x0: 37, x1: 48, z0: 1, z1: 23, kind: 'suburban' },
+  { city: 'Country Tree', x0: 1, x1: 11, z0: 26, z1: 48, kind: 'rural' },
+  { city: 'Fishing Jerry', x0: 13, x1: 23, z0: 26, z1: 48, kind: 'coastal' },
+  { city: 'School Of Rock', x0: 25, x1: 35, z0: 26, z1: 48, kind: 'campus' },
+  { city: 'Industrial District', x0: 37, x1: 48, z0: 26, z1: 48, kind: 'urban' }
 ]
 
 export function getZoneInfo(x: number, z: number): ZoneInfo {
@@ -51,7 +50,7 @@ export function getZoneInfo(x: number, z: number): ZoneInfo {
   const gz = Math.max(0, Math.min(ZONE_ROWS - 1, Math.floor((z + WORLD_HALF_Z) / ZONE_SIZE)))
   const region = cityRegions.find(r => gx >= r.x0 && gx <= r.x1 && gz >= r.z0 && gz <= r.z1)
   const city = region?.city ?? 'Boyaland'
-  const kind = region?.kind ?? 'suburban'
+  const kind = region?.kind ?? 'coastal'
   return {
     id: `${String(gx + 1).padStart(2, '0')}-${String(gz + 1).padStart(2, '0')}`,
     x: gx,

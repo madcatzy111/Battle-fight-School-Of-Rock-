@@ -31,7 +31,7 @@ scene.world.node_tree.nodes['Background'].inputs[0].default_value = (.55, .76, .
 C = Matrix.Rotation(pi / 2, 4, 'X')
 IC = C.inverted()
 mesh_bank, paints, prefabs, groups, materials = {}, {}, {}, {}, {}
-data = dict(meshes={}, paints=paints, models=prefabs, tiles={}, zones=[], anchors={}, joints={})
+data = dict(meshes={}, paints=paints, models=prefabs, tiles={}, zones=[], anchors={}, joints={}, interiors={})
 rand = random.Random(279)
 
 
@@ -575,7 +575,8 @@ def detail_materials():
     'sevenred:e5262f sevenorange:f28b22 signblue:164d8e food:ce8a43 '
     'bottle:36a58b paper:f0dfbd weaponmetal:596b7a fabric:9a425d fabricblue:315d9a '
     'fabricblack:252934 gymred:bd3434 petrol:247f9a warning:edc33d '
-    'glasslit:8dc7d1 plantpot:9c5435').split()
+    'glasslit:8dc7d1 plantpot:9c5435 signblue:164d8e signwhite:f8f1df '
+    'steelblue:385b70 green:32834c').split()
     for spec in specs:
         name,code=spec.split(':')
         if name not in materials:
@@ -726,7 +727,16 @@ def high_detail_buildings():
       ('school_guard_post','cream','navy',12,1,'school'),
       ('apartment_block','stucco','teal',17,6,'tower'),
       ('riverside_market','jade','ochre',16,2,'thai'),
-      ('chinatown_shophouse','china','gold',12,3,'china')]
+      ('chinatown_shophouse','china','gold',12,3,'china'),
+      ('riverside_stilt_house','jade','ochre',13,2,'thai'),
+      ('western_campus','cream','navy',19,4,'school'),
+      ('chinatown_temple','china','gold',18,3,'china'),
+      ('suburban_villa','stucco','teal',14,2,'thai'),
+      ('rural_wood_house','wood','woodlight',11,1,'store'),
+      ('fishing_harbor_hall','jade','ochre',16,2,'thai'),
+      ('school_main_building','cream','navy',22,4,'school'),
+      ('industrial_warehouse','mortar','warning',21,2,'garage'),
+      ('city_train_station','steelblue','yellow',20,2,'tower')]
     for key,wall,accent,width,floors,kind in styles:
         facade(key,width,floors,wall,accent,kind)
         model(key+'_details')
@@ -802,9 +812,24 @@ def place_district_specials(place,town,x,z):
     5:[('riverside_market','restaurant_interior',-17,-13),('petrol_pump','gas_station',18,-13),('weapon_store','weapon_shop',-17,15)],
     6:[('skill_academy','gym_interior',-17,-13),('school_guard_post','school_guard',18,-13),('police_hq','police_station',-17,15),('apartment_block','bank_interior',18,15)],
     7:[('auto_garage','garage_interior',-17,-13),('weapon_store','weapon_shop',18,-13),('army_post','army_checkpoint',-17,15),('petrol_pump','gas_station',18,15)]}
+    unique = [
+        ('riverside_stilt_house',-27,0),
+        ('western_campus',-27,0),
+        ('chinatown_temple',-27,0),
+        ('suburban_villa',-27,0),
+        ('rural_wood_house',-27,0),
+        ('fishing_harbor_hall',-27,0),
+        ('school_main_building',-27,0),
+        ('industrial_warehouse',-27,0),
+    ]
+    specials[town].append((unique[town][0], '', unique[town][1], unique[town][2]))
+    specials[town].append(('city_train_station', '', 27, 0))
     for building,interior,dx,dz in specials[town]:
         place(building,x+dx,z+dz,0,1,building.replace('_',' ').upper(),.98)
-        place(interior,x+dx,z+dz,0,1,'INTERIOR:'+building,0)
+        # Interior prefabs are exported separately and linked to their doorway.
+        # Do not stack a second room mesh over the exterior in the outdoor scene.
+        if interior:
+            data['interiors'][building] = interior
     place('official_spawn',x-2,z+27,0,1,'OFFICIAL SPAWN',.95)
     place('mission_board',x+8,z+27,0,1,'MISSIONS',.2)
     place('gang_war_marker',x-10,z-28,0,1,'GANG WAR',.1)
@@ -991,7 +1016,7 @@ def main():
         f.write(gzip.compress(raw,6))
     print('Models {} • meshes {} • zones {} • islands {} • bridges {}'.format(
         len(prefabs),len(mesh_bank),len(data['zones']),len(ISLANDS),
-        sum(1 for zone in data['zones'] if zone[0]=='bridge')),flush=True)
+        sum(1 for zone in data['zones'] if zone[0] in ('bridgeX','bridgeZ'))),flush=True)
 
 
 if __name__=='__main__':
