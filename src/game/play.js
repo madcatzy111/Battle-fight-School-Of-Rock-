@@ -26,7 +26,7 @@ const { PI, sin, cos, hypot, atan2, floor, abs } = Math
 const timeString = (m) =>
   [floor(m / 60) % 24, floor(m) % 60].map((n) => String(n).padStart(2, '0')).join(':')
 const modes = ['โลกอิสระ', 'Battle Royale', '4 vs 4', 'แข่งรถ']
-const rivals = ['นักเลงข้างถนน', 'เด็กแว้น', 'แก๊งขาสั้น', 'แก๊งมาเฟีย', 'หัวหน้าแก๊ง']
+const rivals = ['นักเลงข้างถนน', 'เด็กแว้น', 'แก๊งขาสั้น', 'แก๊งมาเฟีย', 'หัวหน้าแก๊ง', 'แก๊งไบค์เกอร์', 'นักเลงตลาด', 'แก๊งช่างกล']
 const tabs = ['ตัวละคร', 'แผนที่', 'โรงเรียน', 'งาน RP', 'ร้านค้า', 'อุปกรณ์', 'แก๊ง', 'แข่งขัน', 'ตลาด']
 
 function buildGym(scene, site, index) {
@@ -303,7 +303,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     if (!quest && !match) {
       clear(foes)
       const level = Math.max(1, Math.min(20, 1 + Math.floor(i / 2)))
-      foes.push(actor(rivals[i % 4], '#a7263c', x - 1, z - 12, 'enemy', 105 + level * 18, level))
+      foes.push(actor(rivals[(city() + i) % rivals.length], '#a7263c', x - 1, z - 12, 'enemy', 105 + level * 18, level))
     }
   }
   function travel(x, z) {
@@ -466,6 +466,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     if (p.uniform !== wantedLook.uniform || p.cap !== wantedLook.cap || ride !== wantedLook.ride) {
       wanted = Math.max(1, wanted - 1)
       wantedTime = Math.max(0, wantedTime - 15)
+      while (policeUnits().length > wanted && backupPolice.length) erase(backupPolice.pop())
       wantedLook = { uniform: p.uniform, cap: p.cap, ride }
       notice('เปลี่ยนชุดหรือยานพาหนะแล้ว • ลดการจดจำของตำรวจ')
     }
@@ -945,7 +946,8 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       const slots = i === 1 ? 7 : 4
       let n = slots - other.filter((a) => i === 1 || a.info.team !== team).length
       for (let j = 0; j < n; j++)
-        foes.push(actor(rivals[j % 4], '#b03737', x + (j % 2 ? 2 : -2), z - 7 - j * 2, 'enemy', 46))
+        const level = Math.min(20, Math.max(1, p.combatLevel + 1))
+        foes.push(actor(rivals[j % rivals.length], '#b03737', x + (j % 2 ? 2 : -2), z - 7 - j * 2, 'enemy', 115 + level * 16, level))
       if (i === 2)
         for (let j = 0; j < 3 - other.filter((a) => a.info.team === team).length; j++) {
           allies.push(actor('ทีมเรา ' + (j + 1), '#1789bf', x - 2 + j * 2, z + 1, 'ally'))
@@ -1288,6 +1290,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     if (index === 2) {
       info(timeString(p.minutes) + ' • เข้าเรียน 08.00–13.00 น. ทุกสถาบัน')
       info(courses.map((c, i) => c + ' ' + p.skills[i]).join(' / '))
+      info(`ยิมฝึกต่อสู้ • LV ${p.combatLevel}/20 • EXP ${p.combatXp}/${combatXpNeeded(p.combatLevel) || 'MAX'} • ฝึกได้ชั่วโมงละครั้ง`)
       row(lesson(p.minutes) < 0 ? 'นอกเวลาเรียน' : courses[lesson(p.minutes)], 'เข้าเรียน', () => {
         if (!at(home(), 35) || ride) return 'ลงรถที่แคมปัสของตนเอง'
         return attend(p)
@@ -1337,7 +1340,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     if (index === 4) {
       for (const [name, cost, attr] of foods)
         purchase(name, cost, () => {
-          p[attr] = clamp(p[attr] + 55)
+          p[attr] = attr === 'hp' ? clamp(p.hp + 55, 0, p.maxHp || 220) : clamp(p[attr] + 55)
         })
       if (!p.garage)
         purchase('ซื้อรถส่วนตัว', 1500, () => {
