@@ -253,8 +253,10 @@ export function play({ db, view, player, scooter, taxi, train, waterScooter, boa
   }
   const saveGame = () => {
     try {
-      p.savedQuest=quest?{...quest}:null
-      p.savedJob=job?JSON.parse(JSON.stringify(job)):null
+      if(quest)p.savedQuest={...quest}
+      else if(p.savedQuest===undefined)p.savedQuest=null
+      if(job)p.savedJob=JSON.parse(JSON.stringify(job))
+      else if(p.savedJob===undefined)p.savedJob=null
       localStorage.setItem(key, JSON.stringify(p))
     } catch {
       notice('บันทึกไม่ได้ โปรดตรวจพื้นที่จัดเก็บ')
