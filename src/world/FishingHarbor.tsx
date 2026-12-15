@@ -327,6 +327,99 @@ export function FishingHarbor() {
       menuBoard.position.set(p.x,2.25,p.z+10.8)
       group.add(menuBoard)
     })
+    // Fishery cold-storage and packing shed behind the auction area.
+    const coldWall=new THREE.MeshStandardMaterial({color:'#c8d0c9',roughness:.82})
+    const coldRoof=new THREE.MeshStandardMaterial({color:'#52666a',roughness:.78,metalness:.18})
+    const shutterMat=new THREE.MeshStandardMaterial({color:'#78888a',roughness:.62,metalness:.28})
+    const coldTrim=new THREE.MeshStandardMaterial({color:'#d7dfd9',roughness:.7})
+    const coldCenter={x:2070,z:1850}
+    const coldFloor=new THREE.Mesh(new THREE.BoxGeometry(28,.32,20),concrete)
+    coldFloor.position.set(coldCenter.x,.16,coldCenter.z)
+    coldFloor.receiveShadow=true
+    group.add(coldFloor)
+    const coldBuilding=new THREE.Mesh(new THREE.BoxGeometry(25,7.2,17),coldWall)
+    coldBuilding.position.set(coldCenter.x,3.9,coldCenter.z)
+    coldBuilding.castShadow=true
+    coldBuilding.receiveShadow=true
+    group.add(coldBuilding)
+    const coldTop=new THREE.Mesh(new THREE.BoxGeometry(27,.5,19),coldRoof)
+    coldTop.position.set(coldCenter.x,7.75,coldCenter.z)
+    coldTop.castShadow=true
+    group.add(coldTop)
+    // Loading shutters and insulated service doors face the access lane.
+    for(const dx of [-6.5,6.5]){
+      const shutter=new THREE.Mesh(new THREE.BoxGeometry(5.2,4.5,.18),shutterMat)
+      shutter.position.set(coldCenter.x+dx,2.65,coldCenter.z+8.62)
+      group.add(shutter)
+      for(let y=0;y<9;y++){
+        const slat=new THREE.Mesh(new THREE.BoxGeometry(5.15,.045,.22),coldTrim)
+        slat.position.set(coldCenter.x+dx,.62+y*.49,coldCenter.z+8.75)
+        group.add(slat)
+      }
+      const lintel=new THREE.Mesh(new THREE.BoxGeometry(5.8,.22,.35),darkTimber)
+      lintel.position.set(coldCenter.x+dx,5.05,coldCenter.z+8.72)
+      group.add(lintel)
+    }
+    const personnelDoor=new THREE.Mesh(new THREE.BoxGeometry(2.1,3.5,.2),darkTimber)
+    personnelDoor.position.set(coldCenter.x,2.05,coldCenter.z+8.7)
+    group.add(personnelDoor)
+    // Roof vents and insulated refrigeration units.
+    for(const dx of [-8,0,8]){
+      const ventBase=new THREE.Mesh(new THREE.BoxGeometry(2.2,.35,2),shutterMat)
+      ventBase.position.set(coldCenter.x+dx,8.15,coldCenter.z-3)
+      group.add(ventBase)
+      const ventCap=new THREE.Mesh(new THREE.BoxGeometry(2.6,.18,2.4),coldTrim)
+      ventCap.position.set(coldCenter.x+dx,8.55,coldCenter.z-3)
+      group.add(ventCap)
+    }
+    for(const dx of [-8,8]){
+      const compressor=new THREE.Mesh(new THREE.BoxGeometry(2.6,2.2,1.8),shutterMat)
+      compressor.position.set(coldCenter.x+dx,1.25,coldCenter.z-10.5)
+      group.add(compressor)
+      for(let fin=0;fin<7;fin++){
+        const grille=new THREE.Mesh(new THREE.BoxGeometry(2.25,.055,.08),darkTimber)
+        grille.position.set(coldCenter.x+dx,.55+fin*.22,coldCenter.z-9.55)
+        group.add(grille)
+      }
+    }
+    // Ice boxes, insulated fish bins and hand pallet trolleys at the loading apron.
+    const iceMat=new THREE.MeshStandardMaterial({color:'#b8d7d8',roughness:.28,metalness:.08})
+    for(let i=0;i<4;i++){
+      const bin=new THREE.Mesh(new THREE.BoxGeometry(2.2,1.35,1.7),iceMat)
+      bin.position.set(coldCenter.x-9+i*5.8,.84,coldCenter.z+13)
+      bin.castShadow=true
+      group.add(bin)
+      const lid=new THREE.Mesh(new THREE.BoxGeometry(2.28,.16,1.78),coldTrim)
+      lid.position.set(coldCenter.x-9+i*5.8,1.58,coldCenter.z+13)
+      group.add(lid)
+    }
+    for(const dx of [-4,4]){
+      const trolley=new THREE.Group()
+      const platform=new THREE.Mesh(new THREE.BoxGeometry(1.5,.16,2.1),darkTimber)
+      platform.position.y=.65
+      trolley.add(platform)
+      const handle=new THREE.Mesh(new THREE.BoxGeometry(1.35,1.35,.12),shutterMat)
+      handle.position.set(0,1.3,-.92)
+      trolley.add(handle)
+      for(const wx of [-.58,.58]){
+        const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.22,.22,.14,12),darkTimber)
+        wheel.rotation.z=Math.PI/2
+        wheel.position.set(wx,.28,.72)
+        trolley.add(wheel)
+      }
+      trolley.position.set(coldCenter.x+dx,.02,coldCenter.z+23)
+      group.add(trolley)
+    }
+    // A small awning marks the receiving bay without blocking the road.
+    const loadingAwning=new THREE.Mesh(new THREE.BoxGeometry(23,.22,4.5),roofRed)
+    loadingAwning.position.set(coldCenter.x,6.1,coldCenter.z+11)
+    group.add(loadingAwning)
+    for(const dx of [-10,10]){
+      const awningPost=new THREE.Mesh(new THREE.CylinderGeometry(.12,.15,5.8,8),darkTimber)
+      awningPost.position.set(coldCenter.x+dx,3.2,coldCenter.z+12.8)
+      group.add(awningPost)
+    }
+
     // Sea-view lookout deck, railings and benches at the sandy edge.
     const lookout=new THREE.Mesh(new THREE.BoxGeometry(22,.38,18),timber)
     lookout.position.set(2480,.22,1850)
