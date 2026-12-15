@@ -1022,6 +1022,104 @@ export function FishingHarbor() {
       group.add(truck)
     }
 
+    // Seafood processing and packing cooperative: wash, grade, chill and dispatch.
+    const processingCenter={x:2040,z:2140}
+    const processingPad=new THREE.Mesh(new THREE.BoxGeometry(42,.24,34),concrete)
+    processingPad.position.set(processingCenter.x,.12,processingCenter.z)
+    processingPad.receiveShadow=true
+    group.add(processingPad)
+    const processingWalls=new THREE.Mesh(new THREE.BoxGeometry(30,6.8,22),wallMat)
+    processingWalls.position.set(processingCenter.x,3.5,processingCenter.z)
+    processingWalls.castShadow=true
+    processingWalls.receiveShadow=true
+    group.add(processingWalls)
+    const processingRoof=new THREE.Mesh(new THREE.BoxGeometry(32,.42,24),gearRoof)
+    processingRoof.position.set(processingCenter.x,7.05,processingCenter.z)
+    processingRoof.castShadow=true
+    group.add(processingRoof)
+    const processingDoor=new THREE.Mesh(new THREE.BoxGeometry(7,4.6,.2),gearDoor)
+    processingDoor.position.set(processingCenter.x-8,2.4,processingCenter.z+11.15)
+    group.add(processingDoor)
+    const processingCanopy=new THREE.Mesh(new THREE.BoxGeometry(18,.22,6),roofBlue)
+    processingCanopy.position.set(processingCenter.x+7,5.3,processingCenter.z+14)
+    group.add(processingCanopy)
+    for(const dx of [-1,1]){
+      const dockPost=new THREE.Mesh(new THREE.BoxGeometry(.28,5,.28),darkTimber)
+      dockPost.position.set(processingCenter.x+7+dx*8,2.5,processingCenter.z+14)
+      group.add(dockPost)
+    }
+    // Visible stainless wash tanks and grading conveyor.
+    const stainless=new THREE.MeshStandardMaterial({color:'#aebdc0',metalness:.72,roughness:.3})
+    for(let tank=0;tank<3;tank++){
+      const washTank=new THREE.Mesh(new THREE.CylinderGeometry(1.35,1.35,1.15,16),stainless)
+      washTank.position.set(processingCenter.x-10+tank*8,1.0,processingCenter.z-4)
+      group.add(washTank)
+      const tankRim=new THREE.Mesh(new THREE.TorusGeometry(1.28,.08,8,20),gearGlass)
+      tankRim.rotation.x=Math.PI/2
+      tankRim.position.set(processingCenter.x-10+tank*8,1.6,processingCenter.z-4)
+      group.add(tankRim)
+    }
+    const gradingBelt=new THREE.Mesh(new THREE.BoxGeometry(13,.42,2.4),darkTimber)
+    gradingBelt.position.set(processingCenter.x,1.35,processingCenter.z+2)
+    group.add(gradingBelt)
+    for(let roller=0;roller<9;roller++){
+      const beltRoller=new THREE.Mesh(new THREE.CylinderGeometry(.16,.16,2.3,10),stainless)
+      beltRoller.rotation.x=Math.PI/2
+      beltRoller.position.set(processingCenter.x-5.8+roller*1.45,1.62,processingCenter.z+2)
+      group.add(beltRoller)
+    }
+    // Insulated dispatch crates, pallet stacks and refrigerated loading units.
+    for(let stack=0;stack<3;stack++){
+      const pallet=new THREE.Mesh(new THREE.BoxGeometry(2.5,.18,2.2),darkTimber)
+      pallet.position.set(processingCenter.x+11,.35,processingCenter.z-7+stack*5)
+      group.add(pallet)
+      for(let level=0;level<2;level++){
+        const packCrate=new THREE.Mesh(new THREE.BoxGeometry(2.15,1.25,1.9),iceMat)
+        packCrate.position.set(processingCenter.x+11,1.05+level*1.28,processingCenter.z-7+stack*5)
+        group.add(packCrate)
+      }
+    }
+    for(let unit=0;unit<2;unit++){
+      const chiller=new THREE.Mesh(new THREE.BoxGeometry(4.2,2.6,2.2),gearGlass)
+      chiller.position.set(processingCenter.x-10+unit*8,1.55,processingCenter.z-10.2)
+      group.add(chiller)
+      const vent=new THREE.Mesh(new THREE.CylinderGeometry(.62,.62,.12,14),darkTimber)
+      vent.rotation.x=Math.PI/2
+      vent.position.set(processingCenter.x-10+unit*8,1.6,processingCenter.z-11.35)
+      group.add(vent)
+    }
+    // A marked service apron links the packing floor to the dispatch side.
+    const processingApron=new THREE.Mesh(new THREE.BoxGeometry(46,.16,10),asphalt)
+    processingApron.position.set(processingCenter.x+1,.08,processingCenter.z+24)
+    processingApron.receiveShadow=true
+    group.add(processingApron)
+    const processingMarkMat=new THREE.MeshStandardMaterial({color:'#eee8d8',roughness:.8})
+    for(let bay=0;bay<4;bay++){
+      const dispatchLine=new THREE.Mesh(new THREE.BoxGeometry(.14,.025,8),processingMarkMat)
+      dispatchLine.position.set(processingCenter.x-20+bay*13,.18,processingCenter.z+24)
+      group.add(dispatchLine)
+    }
+    const dispatchTruck=new THREE.Group()
+    const dispatchBody=new THREE.Mesh(new THREE.BoxGeometry(2.5,1.0,5.4),hulls[1])
+    dispatchBody.position.y=.95
+    dispatchTruck.add(dispatchBody)
+    const dispatchBox=new THREE.Mesh(new THREE.BoxGeometry(2.35,1.8,2.8),iceMat)
+    dispatchBox.position.set(0,2.25,-.55)
+    dispatchTruck.add(dispatchBox)
+    const dispatchCab=new THREE.Mesh(new THREE.BoxGeometry(2.25,1.35,1.55),windowMat)
+    dispatchCab.position.set(0,2.0,1.75)
+    dispatchTruck.add(dispatchCab)
+    for(const wx of [-1.18,1.18]){
+      for(const wz of [-1.7,1.7]){
+        const dispatchWheel=new THREE.Mesh(new THREE.CylinderGeometry(.42,.42,.22,12),darkTimber)
+        dispatchWheel.rotation.z=Math.PI/2
+        dispatchWheel.position.set(wx,.48,wz)
+        dispatchTruck.add(dispatchWheel)
+      }
+    }
+    dispatchTruck.position.set(processingCenter.x+16,.05,processingCenter.z+24)
+    group.add(dispatchTruck)
+
     // Wholesale fish auction hall with covered sorting floor and insulated auction tables.
     const wholesaleHallCenter={x:2460,z:1710}
     const wholesaleApron=new THREE.Mesh(new THREE.BoxGeometry(34,.22,28),concrete)
