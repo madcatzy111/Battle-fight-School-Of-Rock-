@@ -19,6 +19,7 @@ The scene and GLB authoring script is:
 
 This script is specifically written for the Blender 2.79 Python API. It builds:
 - the 20 × 20 world terrain, asphalt road grid and raised sidewalks;
+- a deep 5.5 m canal with animated reflective water, sloped concrete banks, a submerged bed and instanced access ladders for entering and exiting the water;
 - a large vocational campus with separate administration, classroom, engineering, mechanical, computer, canteen and automotive buildings;
 - football field, basketball court, campus roads, parking bays, gate and guardhouse;
 - convenience store, Thai local shop, gas station, shophouses, apartments, mechanic workshop, market stall and bus stop;
@@ -31,7 +32,7 @@ Run it from the repository root using Blender 2.79:
 blender -b --python blender/2_79/build_world_assets.py
 ```
 
-The script saves the editable scene to `blender/2_79/output/BattleFightWorld20x20.blend
+The script saves the editable scene to `blender/2_79/output/BattleFightWorld20x20.blend`.
 
 The build script also renders two real Blender 2.79 Cycles previews after saving the scene: `blender/2_79/output/BattleFight_Campus_Preview.png` (1280×720, campus camera) and `blender/2_79/output/BattleFight_City20x20_Overview.png` (1600×900, orthographic city overview framed to the 5.12km map), each at 16 samples. Both camera objects are retained in the saved `.blend` project; the campus camera is left active.` and attempts to export the GLB models to `public/assets/models/`.
 
