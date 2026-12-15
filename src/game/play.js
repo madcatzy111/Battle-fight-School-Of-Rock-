@@ -1190,7 +1190,7 @@ export function play({ db, view, player, scooter, taxi, train, waterScooter, boa
   }
 
   function startJob(i) {
-    if(match||quest||wanted||job)return notice('ทำกิจกรรมเดิมให้จบก่อน')
+    if(match||quest||wanted||job||ride)return notice('จบกิจกรรมเดิมและลงรถก่อน')
     const cityIndex=[city(),city(),city(),4,4,6,7,1][i]
     const site=db.jobSites?.[String(cityIndex)]||db.jobSites?.[String(city())]
     if(!site)return notice('เมืองนี้ยังไม่มีจุดงานที่กำหนด')
@@ -1238,7 +1238,7 @@ export function play({ db, view, player, scooter, taxi, train, waterScooter, boa
     notice('พักงานแล้ว • สามารถกลับมาทำต่อได้')
   }
   function resumeJob() {
-    if(job||!p.savedJob)return
+    if(job||quest||match||wanted||ride||!p.savedJob)return
     job={...p.savedJob,orders:(p.savedJob.orders||[]).map(order=>({pickup:[...order.pickup],drop:[...order.drop]}))}
     p.savedJob=null
     saveGame()
@@ -1253,7 +1253,7 @@ export function play({ db, view, player, scooter, taxi, train, waterScooter, boa
     notice('พักเควสแล้ว • ความคืบหน้าถูกบันทึก')
   }
   function resumeQuest() {
-    if(quest||!p.savedQuest)return
+    if(quest||job||match||wanted||ride||!p.savedQuest)return
     quest={...p.savedQuest}
     p.savedQuest=null
     clear(foes)
