@@ -90,3 +90,28 @@ test('authoring script uses only direct 2.79 data APIs', () => {
   ])
     assert.ok(code.includes(name))
 })
+
+
+test('combat training grows slowly to level 20 and increases max HP', async () => {
+  const { awardCombatXp, combatXpNeeded, MAX_COMBAT_LEVEL } = await import('../src/game/rules.js')
+  const p = initial({ name: 'Rocker', school: 0 })
+  assert.equal(p.combatLevel, 1)
+  assert.equal(p.maxHp, 220)
+  assert.equal(awardCombatXp(p, combatXpNeeded(1) - 1), 0)
+  assert.equal(p.combatLevel, 1)
+  assert.equal(awardCombatXp(p, 1), 1)
+  assert.equal(p.combatLevel, 2)
+  assert.equal(p.maxHp, 232)
+  assert.equal(p.hp, 232)
+  assert.equal(awardCombatXp(p, 100000), 18)
+  assert.equal(p.combatLevel, MAX_COMBAT_LEVEL)
+  assert.equal(p.maxHp, 448)
+  assert.equal(p.combatXp, 0)
+})
+
+test('under-level fighters deal reduced damage and higher-level fighters gain an advantage', async () => {
+  const { combatDamage } = await import('../src/game/rules.js')
+  assert.equal(combatDamage(1, 10, 12), 2)
+  assert.equal(combatDamage(10, 1, 12), 20)
+  assert.equal(combatDamage(5, 5, 12), 12)
+})
