@@ -5,22 +5,39 @@ import { readFileSync } from 'node:fs'
 import { initial, attend, lesson, gain, validState, canDuel } from '../src/game/rules.js'
 const db = JSON.parse(gunzipSync(readFileSync(new URL('../public/world/sor279.bin', import.meta.url))))
 
-test('50 × 50 linked zones, eight island destinations and four campuses', () => {
-  assert.equal(db.zones.length, 2500)
-  assert.equal(new Set(db.zones.map(([, x, z]) => [x, z].join(','))).size, 2500)
+test('80 × 80 extended world preserves the eight original city destinations', async () => {
+  const { readWorldGrid, zoneAt, roadCenterAt, insideWorld } = await import('../src/game/worldGrid.js')
+  const world = readWorldGrid(db)
+  assert.equal(db.zones.length, 6400)
+  assert.equal(new Set(db.zones.map(([, x, z]) => [x, z].join(','))).size, 6400)
+  assert.equal(world.columns, 80)
+  assert.equal(world.rows, 80)
+  assert.equal(world.zoneSize, 256)
+  assert.deepEqual([world.originX, world.originZ, world.maxX, world.maxZ], [-6400, -6400, 14080, 14080])
   assert.equal(db.sites.length, 8)
   for (const [i, [x, z]] of db.sites.entries()) {
-    const [tile, , , city] = db.zones[Math.floor((z + 6400) / 256) * 50 + Math.floor((x + 6400) / 256)]
+    const location = zoneAt(world, x, z)
+    const [tile, , , city] = db.zones[location.index]
     assert.equal(city, i)
     if (i < 4)
       assert.ok(db.tiles[tile].some(([k, , , , , sign]) => k === 'college' && sign === db.schools[i]))
   }
+  assert.equal(roadCenterAt(world, -4736, 'x'), -4768)
+  assert.equal(roadCenterAt(world, -3072, 'z'), -3104)
+  assert.ok(insideWorld(world, 14048, 14048))
+  assert.ok(!insideWorld(world, 14080, 14080, 1))
   assert.ok(db.zones.some(([key]) => key === 'bridgeX'))
   assert.ok(db.zones.some(([key]) => key === 'bridgeZ'))
   assert.ok(db.zones.some(([key]) => key === 'water'))
+  assert.ok(db.models.rail_bridge)
+  assert.ok(db.models.station_stairs)
+  assert.ok(db.tiles.bridgeZ.some(([key, x]) => key === 'rail_bridge' && x === -32))
+  assert.ok(db.tiles.bridgeX.some(([key, x, z]) => key === 'bridge' && x === 0 && z === -32))
+  assert.ok(Object.values(db.tiles).some(tile => tile.some(([key]) => key === 'station_stairs')))
   for (const [key, x, z] of db.zones) {
     assert.ok(db.tiles[key])
-    assert.ok(x - 160 >= -6432 && x + 96 <= 6368 && z - 160 >= -6432 && z + 96 <= 6368)
+    assert.ok(x - 160 >= world.minX - 32 && x + 96 <= world.maxX - 32 &&
+      z - 160 >= world.minZ - 32 && z + 96 <= world.maxZ - 32)
   }
 })
 test('every instance resolves to finite full-resolution indexed mesh data and PBR material', () => {
@@ -79,6 +96,17 @@ test('carry surplus XP, filter malformed state and respect teams', () => {
   assert.ok(canDuel({ ...a, mode: 2 }, { ...a, team: 1, mode: 2 }))
   assert.ok(!canDuel({ ...a, mode: 3 }, { ...a, mode: 3, school: 1 }))
 })
+test('game coordinates and navigation use Blender world metadata rather than stale 20x20 limits', async () => {
+  const play = (await import('../src/game/play.js')).play.toString()
+  const view = (await import('../src/game/view.js')).createView.toString()
+  assert.ok(play.includes('zoneAt'))
+  assert.ok(play.includes('roadCenterAt'))
+  assert.ok(!play.includes('(p.z + 2560) / 256'))
+  assert.ok(!play.includes('abs(x) > 2558'))
+  assert.ok(!play.includes('Math.round(p.x / 64) * 64'))
+  assert.ok(view.includes('world.columns'))
+})
+
 test('authoring script uses only direct 2.79 data APIs', () => {
   const code = readFileSync(new URL('../blender/2_79/build_world_assets.py', import.meta.url), 'utf8')
   assert.doesNotMatch(code, /bpy[.]ops|active_object/)
