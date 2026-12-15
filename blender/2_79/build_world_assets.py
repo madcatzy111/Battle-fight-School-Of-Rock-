@@ -1430,11 +1430,18 @@ def world():
                              set([scene,library]+list(groups.values())),fake_user=True,compress=True)
 
 def main():
-    forms()
-    student()
-    transit()
-    street()
-    world()
+    import traceback
+    stages = [('forms', forms), ('student', student), ('transit', transit),
+              ('street', street), ('world', world)]
+    for stage_name, stage_fn in stages:
+        print('BUILD STAGE START: {}'.format(stage_name), flush=True)
+        try:
+            stage_fn()
+        except BaseException:
+            print('BUILD STAGE FAILED: {}'.format(stage_name), flush=True)
+            traceback.print_exc(file=sys.stderr)
+            raise
+        print('BUILD STAGE COMPLETE: {}'.format(stage_name), flush=True)
     assert len(data['zones']) == WORLD_COLUMNS * WORLD_ROWS
     assert len(data['zones']) == 6400
     assert len(data['sites']) == 8
