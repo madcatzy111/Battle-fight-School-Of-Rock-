@@ -31,7 +31,7 @@ scene.world.node_tree.nodes['Background'].inputs[0].default_value = (.55, .76, .
 C = Matrix.Rotation(pi / 2, 4, 'X')
 IC = C.inverted()
 mesh_bank, paints, prefabs, groups, materials = {}, {}, {}, {}, {}
-data = dict(meshes={}, paints=paints, models=prefabs, tiles={}, zones=[], anchors={}, joints={})
+data = dict(meshes={}, paints=paints, models=prefabs, tiles={}, zones=[], anchors={}, joints={}, interiors={})
 rand = random.Random(279)
 
 
@@ -575,7 +575,8 @@ def detail_materials():
     'sevenred:e5262f sevenorange:f28b22 signblue:164d8e food:ce8a43 '
     'bottle:36a58b paper:f0dfbd weaponmetal:596b7a fabric:9a425d fabricblue:315d9a '
     'fabricblack:252934 gymred:bd3434 petrol:247f9a warning:edc33d '
-    'glasslit:8dc7d1 plantpot:9c5435').split()
+    'glasslit:8dc7d1 plantpot:9c5435 signblue:164d8e signwhite:f8f1df '
+    'steelblue:385b70 green:32834c').split()
     for spec in specs:
         name,code=spec.split(':')
         if name not in materials:
@@ -804,7 +805,9 @@ def place_district_specials(place,town,x,z):
     7:[('auto_garage','garage_interior',-17,-13),('weapon_store','weapon_shop',18,-13),('army_post','army_checkpoint',-17,15),('petrol_pump','gas_station',18,15)]}
     for building,interior,dx,dz in specials[town]:
         place(building,x+dx,z+dz,0,1,building.replace('_',' ').upper(),.98)
-        place(interior,x+dx,z+dz,0,1,'INTERIOR:'+building,0)
+        # Interior prefabs are exported separately and linked to their doorway.
+        # Do not stack a second room mesh over the exterior in the outdoor scene.
+        data['interiors'][building] = interior
     place('official_spawn',x-2,z+27,0,1,'OFFICIAL SPAWN',.95)
     place('mission_board',x+8,z+27,0,1,'MISSIONS',.2)
     place('gang_war_marker',x-10,z-28,0,1,'GANG WAR',.1)
@@ -991,7 +994,7 @@ def main():
         f.write(gzip.compress(raw,6))
     print('Models {} • meshes {} • zones {} • islands {} • bridges {}'.format(
         len(prefabs),len(mesh_bank),len(data['zones']),len(ISLANDS),
-        sum(1 for zone in data['zones'] if zone[0]=='bridge')),flush=True)
+        sum(1 for zone in data['zones'] if zone[0] in ('bridgeX','bridgeZ'))),flush=True)
 
 
 if __name__=='__main__':
