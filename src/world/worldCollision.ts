@@ -25,11 +25,11 @@ const RIVERSIDE_BUILDINGS:BuildingBounds[]=[
 ]
 
 const FISHING_MARKET_BUILDINGS:BuildingBounds[]=[
+  {x:2280,z:1450,halfWidth:6.5,halfDepth:4.5},
   {x:2320,z:1450,halfWidth:6.5,halfDepth:4.5},
-  {x:2360,z:1450,halfWidth:6.5,halfDepth:4.5},
+  {x:2280,z:1850,halfWidth:6.5,halfDepth:4.5},
   {x:2320,z:1850,halfWidth:6.5,halfDepth:4.5},
-  {x:2360,z:1850,halfWidth:6.5,halfDepth:4.5},
-  {x:2320,z:2250,halfWidth:6.5,halfDepth:4.5}
+  {x:2280,z:2250,halfWidth:6.5,halfDepth:4.5}
 ]
 
 const CAMPUS_BUILDINGS:BuildingBounds[]=[
