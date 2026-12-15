@@ -55,7 +55,7 @@ export function Player({ cameraMode, onPositionChange }: { cameraMode:'isometric
     swimmingRig.current.visible=swimming
     if(groundShadow.current) groundShadow.current.visible=!swimming
     const onBridge=onCanalBridge(p.x,p.z)
-    const targetY=swimming?-.95:onBridge?.55:0
+    const targetY=swimming ? -0.95 : onBridge ? 0.55 : 0
     p.y=THREE.MathUtils.damp(p.y,targetY,swimming?7:9,dt)
 
     if(swimming){
