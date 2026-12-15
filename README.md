@@ -33,11 +33,11 @@ blender -b --python blender/2_79/build_world_assets.py
 
 The script saves the editable scene to `blender/2_79/output/BattleFightWorld20x20.blend` and attempts to export the GLB models to `public/assets/models/`.
 
-**Blender compatibility:** use Blender 2.79 and a glTF 2.0 exporter addon compatible with that Blender version. The script has not been validated in a live Blender 2.79 session yet.
+**Blender compatibility:** use Blender 2.79 and a glTF 2.0 exporter addon compatible with that Blender version. The script has not been validated in a live Blender 2.79 session yet. The Blender-to-glTF axis conversion is accounted for in the school entrance spawn and collision footprints.
 
 ## Real-world asset and PBR texture requirements
 
-The procedural builder creates detailed mesh-based starter assets. For photorealistic production quality, supply licensed, high-quality PBR texture maps and replace hero assets with licensed production GLBs as appropriate. The script reads optional source textures from:
+The procedural builder creates detailed mesh-based starter assets. For photorealistic production quality, supply licensed, high-quality PBR texture maps and replace hero assets with licensed production GLBs as appropriate. The script generates deterministic 256×256 tiling starter PBR maps for asphalt, grass, concrete and brick when artist-supplied maps are absent. It also creates UVs on box-based meshes before GLB export. These generated maps are procedural starter materials, not photographic scans. For final photorealistic quality, replace them with licensed scanned PBR textures. The script can also read artist-supplied source textures from:
 
 `assets_src/textures/`
 
