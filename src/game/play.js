@@ -539,7 +539,7 @@ export function play({ db, view, player, scooter, taxi, train, waterScooter, boa
     return !!ocean||(inCanal&&!onCrossing)
   }
   function blocked(x,z) {
-    const radius=ride===2||ride===4?1.08:ride?.72:.3
+    const radius = ride === 2 || ride === 4 ? 1.08 : ride ? 0.72 : 0.3
     const wet=water(x,z)
     if(ride>=3&&!wet)return true
     if((ride===1||ride===2)&&wet)return true
@@ -1009,7 +1009,7 @@ export function play({ db, view, player, scooter, taxi, train, waterScooter, boa
       const ob=vehicleForRide(ride)
       const maxSpeed=(ride===1?12:ride===2?20:ride===3?10:14)+Math.min(3,p.rideStyle)
       velocity=clamp(velocity-down*dt*(ride>=3?9:12),-6,maxSpeed)
-      velocity*=Math.exp(-dt*(down?.22:2.1))
+      velocity *= Math.exp(-dt * (down ? 0.22 : 2.1))
       angle-=right*dt*(ride===4?1.35:1.88)*(velocity<0?-1:1)
       targetAngle = angle
       const diff = angle - PI - theta
