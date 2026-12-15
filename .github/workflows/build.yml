@@ -18,7 +18,7 @@ jobs:
         run: |
           curl -L --fail --retry 3 -o /tmp/blender-2.79b.tar.bz2 https://download.blender.org/release/Blender2.79/blender-2.79b-linux-glibc219-x86_64.tar.bz2
           tar -xjf /tmp/blender-2.79b.tar.bz2 -C /tmp
-      - name: Generate the 50x50 world with Blender 2.79b
+      - name: Generate the 80x80 world with Blender 2.79b
         run: |
           /tmp/blender-2.79b-linux-glibc219-x86_64/blender -b --factory-startup --python-exit-code 1 -P blender/2_79/build_world_assets.py
           ls -lh blender/2_79/output/SchoolOfRock279.blend public/world/sor279.bin

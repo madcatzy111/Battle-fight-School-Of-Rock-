@@ -948,7 +948,7 @@ def tile(name, town, center=False, rural=False):
             if not rural and ix==0 and town in RAIL_CITIES:
                 # Two exactly abutting 32m track segments form a continuous 64m rail span.
                 for dz in [-16,16]:
-                    place('track',x-32,z+dz,0,1,'',1.0)
+                    place('track',x-32,z+dz,0,1,'',0)
                 if square:
                     place('platform',x-36,z,0,1,'สถานี  '+TOWNS[town])
                     place('station_stairs',x-36,z,0,1,'ทางขึ้นสถานีรถไฟฟ้า')

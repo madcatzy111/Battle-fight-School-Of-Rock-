@@ -234,6 +234,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
   const ring = addModel('drop')
   const traffic = [addModel('taxi'), addModel('thai_pickup'), addModel('thai_bus')]
   traffic[2].scale.setScalar(0.82)
+  traffic.forEach((car) => (car.visible = false))
   ring.visible = false
   function actor(name, color, x, z, kind, hp = 100, level = 1) {
     const variant = kind === 'peer' ? 0 : name.charCodeAt(name.length - 1) % 5
@@ -1291,7 +1292,21 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       cn.width = cn.height = 720
       cn.className = 'world-map-full'
       map(cn, true)
-      info('แผนที่โลก 80 × 80 • ถนน สะพานเชื่อมเมือง และแนวรถไฟฟ้า • แตะเมืองเพื่อเดินทาง')
+      cn.style.cursor = 'crosshair'
+      cn.addEventListener('click', (event) => {
+        if (wanted || quest || job || match) return notice('จบกิจกรรมก่อนเดินทาง')
+        const rect = cn.getBoundingClientRect()
+        const x = world.minX + ((event.clientX - rect.left) / rect.width) * (world.maxX - world.minX)
+        const z = world.minZ + ((event.clientY - rect.top) / rect.height) * (world.maxZ - world.minZ)
+        let nearest = 0, best = Infinity
+        places.forEach(([sx, sz], i) => {
+          const d = hypot(sx - x, sz - z)
+          if (d < best) { best = d; nearest = i }
+        })
+        travel(...places[nearest])
+        panel.close()
+      })
+      info('แผนที่ 80 × 80 • แตะพื้นที่บนแผนที่เพื่อเดินทางไปเมืองที่ใกล้ที่สุด')
       places.forEach(([x, z], i) =>
         row(db.towns[i] + ' · เควส Lv.' + minLevel[i], 'เดินทาง', () => {
           if (wanted || quest || job || match) return 'จบกิจกรรมก่อนเดินทาง'
