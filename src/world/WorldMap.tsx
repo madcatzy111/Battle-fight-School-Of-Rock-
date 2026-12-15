@@ -54,7 +54,12 @@ function Zone({ gx, gz, detail }: {gx:number;gz:number;detail:'full'|'mid'}) {
   return arr
  },[cx,cz,seed,info.kind])
  const groundColor=info.kind==='rural'?'#54764a':info.kind==='coastal'?'#a89b76':'#65704f'
- return info.kind === 'campus' ? <group name={`campus-zone-${gx}-${gz}`} /> : <group>
+ return info.kind === 'campus' ? (
+  <mesh rotation={[-Math.PI/2,0,0]} position={[cx,-.20,cz]} receiveShadow>
+    <planeGeometry args={[ZONE_SIZE,ZONE_SIZE]}/>
+    <PBRMaterial maps={PBR_TEXTURES.grass} color="#54764a" repeat={[12,12]} roughness={1}/>
+  </mesh>
+ ) : <group>
   <mesh rotation={[-Math.PI/2,0,0]} position={[cx,-.08,cz]} receiveShadow><planeGeometry args={[ZONE_SIZE,ZONE_SIZE]}/><meshStandardMaterial color={groundColor} roughness={1}/></mesh>
   {/* Asphalt crossroad, lane markings and raised Thai footpaths */}
   <mesh position={[cx,.015,cz]} rotation={[-Math.PI/2,0,0]}><planeGeometry args={[15,ZONE_SIZE]}/><PBRMaterial maps={PBR_TEXTURES.asphalt} color="#777777" repeat={[5,48]} roughness={.96}/></mesh>
