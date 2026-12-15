@@ -31,7 +31,9 @@ Run it from the repository root using Blender 2.79:
 blender -b --python blender/2_79/build_world_assets.py
 ```
 
-The script saves the editable scene to `blender/2_79/output/BattleFightWorld20x20.blend` and attempts to export the GLB models to `public/assets/models/`.
+The script saves the editable scene to `blender/2_79/output/BattleFightWorld20x20.blend
+
+The build script also renders a real Blender 2.79 Cycles campus preview to `blender/2_79/output/BattleFight_Campus_Preview.png` (1280×720, 16 samples) after saving the scene.` and attempts to export the GLB models to `public/assets/models/`.
 
 **Blender compatibility:** use Blender 2.79 and a glTF 2.0 exporter addon compatible with that Blender version. The script has not been validated in a live Blender 2.79 session yet. The Blender-to-glTF axis conversion is accounted for in the school entrance spawn and collision footprints.
 
