@@ -696,8 +696,10 @@ export function play({ db, view, player, scooter, taxi, train, waterScooter, boa
     if (!guide || distance(guide) > 3.4) return notice('ไปหาอาจารย์หรือหัวหน้าชุมชน')
     if (p.level < minLevel[city()]) return notice('ปลดล็อกเลเวล ' + minLevel[city()])
     clear(foes)
-    quest = { name: story[p.school], wave: 1 }
+    quest={name:story[p.school],wave:1}
+    p.savedQuest={...quest}
     panel.close()
+    saveGame()
     wave()
   }
   function strike(kick) {
@@ -777,9 +779,12 @@ export function play({ db, view, player, scooter, taxi, train, waterScooter, boa
           p.sp = clamp(p.sp + 65)
           p.hp = clamp(p.hp + 15, 0, p.maxHp)
           quest.wave++
+          p.savedQuest={...quest}
+          saveGame()
           wave()
         } else {
           quest = null
+          p.savedQuest=null
           p.items.push('ตราสถาบัน')
           collect(160, 420)
         }
@@ -1560,7 +1565,10 @@ export function play({ db, view, player, scooter, taxi, train, waterScooter, boa
       : job
         ? job.name +
           ' • ' +
-          (job.duration ? Math.ceil(job.duration - job.done) + ' วิ' : Math.ceil(distance(job)) + ' ม.')
+          (job.stage==='pickup'?'รับออเดอร์ '+(job.orderIndex+1)+'/4':
+           job.stage==='delivery'?'ส่งออเดอร์ '+(job.orderIndex+1)+'/4':
+           job.stage==='travel'?'เดินทางปลายทาง':
+           job.duration?Math.ceil(job.duration-job.done)+' วิ':Math.ceil(distance(job))+' ม.')
         : match
           ? modes[mode] +
             ' • ' +
