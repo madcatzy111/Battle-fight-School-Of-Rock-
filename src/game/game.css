@@ -391,14 +391,14 @@ small,
 #moves {
   right: var(--pad);
   bottom: 30px;
-  width: 182px;
-  height: 180px;
+  width: 250px;
+  height: 226px;
 }
 #moves button {
   background: #122238c9;
   position: absolute;
-  width: 60px;
-  height: 60px;
+  width: 58px;
+  height: 58px;
   border-radius: 50%;
   border: 2px solid #fff9;
   box-shadow: 0 4px 12px #0003;
@@ -421,6 +421,32 @@ small,
   right: 165px;
   background: #b23e45;
   color: #fff;
+}
+#aim {
+  bottom: 28px;
+  right: 165px;
+  border-color: #80d8e7;
+  color: #c7f7ff;
+}
+#aim.active {
+  background: #126477;
+  box-shadow: 0 0 0 3px #65ddec55, 0 0 18px #65ddec88;
+}
+#slow {
+  bottom: 160px;
+  right: 91px;
+  border-color: #d8a9ff;
+  color: #f0dbff;
+}
+#slow.active {
+  background: #573b83;
+  box-shadow: 0 0 0 3px #c79aff55, 0 0 18px #c79aff88;
+}
+#grapple {
+  bottom: 160px;
+  right: 0;
+  font-size: 11px;
+  border-color: #ffcf88;
 }
 #jump {
   bottom: 94px;
@@ -766,3 +792,65 @@ dialog{width:calc(100vw - 16px);max-height:91dvh;padding:12px}
 }
 
 #place:empty { display:none; }
+
+#focus {
+  left: 50%;
+  bottom: 222px;
+  translate: -50% 0;
+  width: 186px;
+  padding: 5px 10px 7px;
+  border-radius: 10px;
+  background: #101d2bd9;
+  text-align: center;
+  z-index: 3;
+}
+#focus small {
+  color: #d7c1ff;
+  letter-spacing: .12em;
+  font: 700 9px 'Barlow Condensed', sans-serif;
+}
+#focus .track {
+  height: 5px;
+  margin: 4px 0 0;
+  background: #ffffff26;
+}
+#focusFill {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg,#79d4f4,#c68fff,#ffe08a);
+  box-shadow: 0 0 9px #b18cff99;
+  transition: width .12s linear;
+}
+#reticle {
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  width: 30px;
+  height: 30px;
+  border: 1px solid #eafaff88;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 7;
+  filter: drop-shadow(0 1px 3px #000);
+}
+#reticle b {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: #ffdf7b;
+  box-shadow: 0 0 7px #ffdf7b;
+}
+#reticle i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  width: 2px;
+  height: 2px;
+  background: #fff;
+}
+#reticle[hidden] { display: none; }
