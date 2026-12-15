@@ -139,6 +139,8 @@ export function play({ db, view, player, scooter, taxi, train, waterScooter, boa
   }
   let waypoint = null, populationZone = -1, cityBanner = -1, cityBannerUntil = 0
   let weaponRoot = null, lastShot = -10, wheelieUntil = 0
+  let aimMode=false, slowMode=false, focus=100, combatStyle=0
+  let combatStyleUntil=0, grappleTarget=null, autoHealAt=0
   const gyms = places.slice(0, 4).map((site, index) => buildGym(scene, site, index))
   const distance = (o) => hypot(p.x - o.x, p.z - o.z)
   const vehicleForRide = (id) => id===1?scooter:id===2?taxi:id===3?waterScooter:boat
@@ -951,15 +953,53 @@ export function play({ db, view, player, scooter, taxi, train, waterScooter, boa
       audio.tone(180, 0.17, 380)
     }
   }
-  function shoot() {
+  function toggleAim() {
     if(panel.open)return
+    if(!weaponModels[p.gear])return notice('ติดตั้งอาวุธก่อนเปิดโหมดเล็ง')
+    aimMode=!aimMode
+    if(aimMode){theta=angle-PI;targetAngle=angle;notice('AIM MODE • กล้องเหนือไหล่ • จุดเล็งพร้อม')}
+    else notice('ออกจากโหมดเล็ง')
+  }
+  function toggleSlow() {
+    if(panel.open)return
+    if(!slowMode&&focus<18)return notice('FOCUS ยังไม่เพียงพอ')
+    slowMode=!slowMode
+    notice(slowMode?'FOCUS TIME • SLOW MOTION':'กลับสู่ความเร็วปกติ')
+  }
+  function grapple() {
+    if(panel.open||ride||swim||t-lastHit<.55||p.sp<16)return
+    const a=foes.filter(n=>n.hp>0&&distance(n)<2.8).sort((a,b)=>distance(a)-distance(b))[0]
+    if(!a)return notice('เข้าประชิดศัตรูก่อนใช้ท่าจับทุ่ม')
+    p.sp-=16;lastHit=t;combatStyle=5;combatStyleUntil=t+1.05
+    grappleTarget=a;a.stun=t+1.05
+    a.hp-=combatDamage(p.combatLevel,a.level,26+p.power*2)
+    a.root.rotation.x=-.9;chain=0
+    audio.tone(105,.24,42,.48)
+    if(a.hp<=0){erase(a);foes.splice(foes.indexOf(a),1);collect(24,38);grappleTarget=null}
+    else notice('GRAPPLE • จับทุ่ม!')
+  }
+  function bboySpecial() {
+    if(panel.open||ride||swim||focus<28||t-lastHit<.8)return
+    focus-=28;lastHit=t;combatStyle=6;combatStyleUntil=t+1.25
+    p.sp=clamp(p.sp-8)
+    audio.tone(190,.36,720,.42)
+    for(const a of [...foes].filter(n=>n.hp>0&&distance(n)<4.4)){
+      a.hp-=combatDamage(p.combatLevel,a.level,22+p.power*3)
+      a.stun=t+.95;a.root.rotation.z=.42
+      if(a.hp<=0){erase(a);foes.splice(foes.indexOf(a),1);collect(18,24)}
+    }
+    notice('BREAK DANCE • SPIN ATTACK!')
+  }
+  function shoot() {
+    if(panel.open)return notice('ปิดเมนูก่อนยิง')
     if(!weaponModels[p.gear])return notice('เลือกอาวุธจากเมนูคลังอาวุธก่อน')
     if(t-lastShot<.28)return
     lastShot=t
+    const range=aimMode?66:34, cone=aimMode?.105:.34
     const candidates=[...foes,...policeUnits()]
-      .filter(a=>a.hp>0&&distance(a)<34)
+      .filter(a=>a.hp>0&&distance(a)<range)
       .map(a=>({a,d:distance(a),bearing:atan2(a.x-p.x,a.z-p.z)}))
-      .filter(v=>Math.abs(atan2(sin(v.bearing-angle),cos(v.bearing-angle)))<.34)
+      .filter(v=>Math.abs(atan2(sin(v.bearing-angle),cos(v.bearing-angle)))<cone)
       .sort((a,b)=>a.d-b.d)
     const targetHit=candidates[0]?.a
     audio.tone(280,.07,110,.22)
@@ -982,6 +1022,10 @@ export function play({ db, view, player, scooter, taxi, train, waterScooter, boa
   const input = bind($, {
     jump,
     shoot,
+    toggleAim,
+    toggleSlow,
+    grapple,
+    bboySpecial,
     use,
     menu,
     strike,
@@ -1063,15 +1107,18 @@ export function play({ db, view, player, scooter, taxi, train, waterScooter, boa
     player.root.rotation.y = angle
     player.root.visible = ride !== 2
     action = clamp((t - lastHit) / 0.36, 0, 1)
-    pose(player, t * (sprint ? 1.35 : 1), speed, action, didKick, chain, jumpY * 0.82, swim, !!ride)
+    pose(player,t*(sprint?1.35:1),speed,action,didKick,chain,jumpY*.82,swim,!!ride,aimMode,
+      t<combatStyleUntil?combatStyle:0)
     if (didKick && chain === 4 && action < 1) player.root.rotation.y += action * PI * 2
-    const radius = zoom * (ride ? 1.27 : 1)
+    if(aimMode){angle=targetAngle=theta+PI;player.root.rotation.y=angle}
+    const radius=aimMode?5.8:zoom*(ride?1.27:1)
+    const shoulder=aimMode?.72:0
     cam.position.set(
-      p.x + sin(theta) * cos(tilt) * radius,
-      0.89 + sin(tilt) * radius,
-      p.z + cos(theta) * cos(tilt) * radius,
+      p.x+sin(theta)*cos(tilt)*radius+cos(angle)*shoulder,
+      .89+sin(tilt)*radius,
+      p.z+cos(theta)*cos(tilt)*radius-sin(angle)*shoulder,
     )
-    cam.lookAt(p.x, 0.91 + jumpY * 0.27, p.z)
+    cam.lookAt(p.x+(aimMode?sin(angle)*3.8:0),.91+jumpY*.27,p.z+(aimMode?cos(angle)*3.8:0))
     const location = zoneAt(world, p.x, p.z)
     const column = world.originX + location.gx * world.zoneSize + world.zoneSize * 0.5 - 32
     train.position.set(column, 7.83, p.z + ((((t * 11 - p.z) % 174) + 174) % 174) - 87)
@@ -1392,6 +1439,11 @@ export function play({ db, view, player, scooter, taxi, train, waterScooter, boa
     $('level').textContent = String(p.level).padStart(2, '0')
     $('hp').style.width = clamp((p.hp / (p.maxHp || 220)) * 100) + '%'
     $('sp').style.width = p.sp + '%'
+    const focusBar=$('focusFill')
+    if(focusBar)focusBar.style.width=focus+'%'
+    $('reticle').hidden=!aimMode
+    $('aim').classList.toggle('active',aimMode)
+    $('slow').classList.toggle('active',slowMode)
     $('xp').style.width = p.xp / p.level + '%'
     const cityNow=city()
     if(cityNow!==cityBanner){
@@ -1783,23 +1835,44 @@ export function play({ db, view, player, scooter, taxi, train, waterScooter, boa
   window.addEventListener('pagehide', saveGame)
   return {
     shoot,
+    toggleAim,
+    toggleSlow,
+    grapple,
+    bboySpecial,
     tick(dt) {
-      const pause = panel.open && !net
-      if (pause) {
-        audio.update(p.mute, 0, false, false)
-        return
+      const pause=panel.open&&!net
+      if(pause){audio.update(p.mute,0,false,false);return}
+      t+=dt
+      p.minutes+=dt*2
+      if(slowMode){
+        focus=Math.max(0,focus-dt*33)
+        if(focus===0){slowMode=false;notice('FOCUS หมดแล้ว')}
+      }else focus=Math.min(100,focus+dt*13)
+      const simDt=slowMode?dt*.34:dt
+      if(p.hp<=Math.max(30,(p.maxHp||220)*.18)&&p.sp>=18&&t>=autoHealAt){
+        p.sp-=18
+        p.hp=clamp(p.hp+Math.round((p.maxHp||220)*.28),0,p.maxHp||220)
+        autoHealAt=t+48
+        audio.tone(360,.2,760,.25)
+        notice('AUTO HEAL • ฟื้นฟู HP อัตโนมัติ')
       }
-      t += dt
-      p.minutes += dt * 2
+      if(grappleTarget&&t<combatStyleUntil){
+        grappleTarget.root.position.y=.45+Math.sin((combatStyleUntil-t)*Math.PI)*1.1
+        grappleTarget.root.rotation.x=-.9
+      }else if(grappleTarget){
+        grappleTarget.root.position.y=0
+        grappleTarget.root.rotation.x=0
+        grappleTarget=null
+      }
       view.stream(p.x,p.z)
       if(waypoint&&hypot(waypoint.x-p.x,waypoint.z-p.z)<14){
         const reached=waypoint.name
         waypoint=null
         notice('ถึงจุดหมายแล้ว • '+reached)
       }
-      motion(dt)
-      updateAI(dt)
-      progress(dt)
+      motion(simDt)
+      updateAI(simDt)
+      progress(simDt)
       if (net && t - lastNet > 0.095) {
         lastNet = t
         net.send(netState())
