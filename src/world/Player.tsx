@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { WORLD_DEPTH, WORLD_HALF_X, WORLD_HALF_Z, ZONE_SIZE } from './worldConfig'
 import { resolveBuildingCollision } from './worldCollision'
 
-export function Player({ cameraMode, onPositionChange }: { cameraMode:'isometric'|'third-person'; onPositionChange:(position:[number,number,number])=>void }) {
+export function Player({ cameraMode, onPositionChange, mobileInput = {}, cameraYaw = 0 }: { cameraMode:'isometric'|'third-person'; onPositionChange:(position:[number,number,number])=>void; mobileInput?:Record<string,boolean>; cameraYaw?:number }) {
   const group = useRef<THREE.Group>(null!)
   const walkingRig = useRef<THREE.Group>(null!)
   const swimmingRig = useRef<THREE.Group>(null!)
@@ -45,7 +45,7 @@ export function Player({ cameraMode, onPositionChange }: { cameraMode:'isometric
     const inCanal=(x:number,z:number)=>Math.abs(x-canalCenterX)<12 && Math.abs(z)<WORLD_DEPTH*.44 && !onCanalBridge(x,z) && !onCanalDock(x,z) && !onCanalAccessWalk(x,z)
     const currentlySwimming=inCanal(p.x,p.z)
     const k=keys.current
-    direction.current.set(Number(!!(k.KeyD||k.ArrowRight))-Number(!!(k.KeyA||k.ArrowLeft)),0,Number(!!(k.KeyS||k.ArrowDown))-Number(!!(k.KeyW||k.ArrowUp)))
+    direction.current.set(Number(!!(k.KeyD||k.ArrowRight||mobileInput.right))-Number(!!(k.KeyA||k.ArrowLeft||mobileInput.left)),0,Number(!!(k.KeyS||k.ArrowDown||mobileInput.back))-Number(!!(k.KeyW||k.ArrowUp||mobileInput.forward))).applyAxisAngle(new THREE.Vector3(0,1,0),cameraYaw)
 
     if(direction.current.lengthSq()>0){
       direction.current.normalize()
@@ -86,13 +86,13 @@ export function Player({ cameraMode, onPositionChange }: { cameraMode:'isometric
     const signature=`${Math.round(p.x/4)},${Math.round(p.y)},${Math.round(p.z/4)}`
     if(signature!==lastReported.current){lastReported.current=signature;onPositionChange([p.x,p.y,p.z])}
     if(cameraMode==='third-person'){
-      const desired=new THREE.Vector3(p.x,p.y+(swimming?3.2:8),p.z+(swimming?8:17)).applyAxisAngle(new THREE.Vector3(0,1,0),group.current.rotation.y)
+      const desired=new THREE.Vector3(p.x,p.y+(swimming?3.2:8),p.z+(swimming?8:17)) .applyAxisAngle(new THREE.Vector3(0,1,0),cameraYaw+group.current.rotation.y)
       camera.position.lerp(desired,1-Math.pow(.001,dt))
       camera.lookAt(p.x,p.y+(swimming ? 0.35 : 2.3),p.z)
     }
   })
 
-  return <group ref={group} position={[0,0,430]}>
+  return <group ref={group} position={[640,0,640]}>
     <group ref={walkingRig}>
       <mesh position={[0,1.05,0]} castShadow>
         <capsuleGeometry args={[.65,1.1,4,8]}/>
