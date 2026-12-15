@@ -566,13 +566,17 @@ export function FishingHarbor() {
     const chillerLid=new THREE.Mesh(new THREE.BoxGeometry(3.25,.12,2.25),coldTrim)
     chillerLid.position.set(gearCenter.x-10,1.62,gearCenter.z+5)
     group.add(chillerLid)
-    const gearLane=new THREE.Mesh(new THREE.BoxGeometry(7,.16,78),asphalt)
-    gearLane.position.set(gearCenter.x+39,.025,1242)
+    const gearAccess=new THREE.Mesh(new THREE.BoxGeometry(82,.16,7),asphalt)
+    gearAccess.position.set(gearCenter.x+40,.025,1160)
+    gearAccess.receiveShadow=true
+    group.add(gearAccess)
+    const gearLane=new THREE.Mesh(new THREE.BoxGeometry(7,.16,160),asphalt)
+    gearLane.position.set(gearCenter.x+80,.025,1240)
     gearLane.receiveShadow=true
     group.add(gearLane)
     for(const side of [-1,1]){
-      const laneEdge=new THREE.Mesh(new THREE.BoxGeometry(.14,.025,78),roadLine)
-      laneEdge.position.set(gearCenter.x+39+side*3.35,.13,1242)
+      const laneEdge=new THREE.Mesh(new THREE.BoxGeometry(.14,.025,160),roadLine)
+      laneEdge.position.set(gearCenter.x+80+side*3.35,.13,1240)
       group.add(laneEdge)
     }
 
