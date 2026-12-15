@@ -139,6 +139,7 @@ export function validState(v) {
     Math.max(Math.abs(v.x), Math.abs(v.z)) <= 15000 &&
     v.hp >= 0 &&
     v.hp <= 500 &&
+    (v.ride === undefined || [0,1,2,3,4].includes(v.ride)) &&
     typeof v.crew === 'string' &&
     v.crew.length <= 14 &&
     [0, 1, 2, 3].includes(v.mode)
