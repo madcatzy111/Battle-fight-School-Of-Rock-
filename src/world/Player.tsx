@@ -78,7 +78,7 @@ export function Player({ cameraMode, onPositionChange }: { cameraMode:'isometric
     }
   })
 
-  return <group ref={group} position={[0,0,0]}>
+  return <group ref={group} position={[0,0,-430]}>
     <group ref={walkingRig}>
       <mesh position={[0,1.05,0]} castShadow>
         <capsuleGeometry args={[.65,1.1,4,8]}/>
