@@ -1002,7 +1002,7 @@ export function play({ db, view, player, scooter, taxi, train, waterScooter, boa
     if(!weaponModels[p.gear])return notice('เลือกอาวุธจากเมนูคลังอาวุธก่อน')
     if(t-lastShot<.28)return
     lastShot=t
-    const range=aimMode?66:34, cone=aimMode?.105:.34
+    const range=aimMode ? 66 : 34, cone=aimMode ? 0.105 : 0.34
     const candidates=[...foes,...policeUnits()]
       .filter(a=>a.hp>0&&distance(a)<range)
       .map(a=>({a,d:distance(a),bearing:atan2(a.x-p.x,a.z-p.z)}))
@@ -1122,7 +1122,7 @@ export function play({ db, view, player, scooter, taxi, train, waterScooter, boa
     if (didKick && chain === 4 && action < 1) player.root.rotation.y += action * PI * 2
     if(aimMode){angle=targetAngle=theta+PI;player.root.rotation.y=angle}
     const radius=aimMode?5.8:zoom*(ride?1.27:1)
-    const shoulder=aimMode?.72:0
+    const shoulder=aimMode ? 0.72 : 0
     cam.position.set(
       p.x+sin(theta)*cos(tilt)*radius+cos(angle)*shoulder,
       .89+sin(tilt)*radius,
