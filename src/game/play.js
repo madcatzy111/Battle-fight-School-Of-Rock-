@@ -191,8 +191,8 @@ export function play({ db, view, player, scooter, taxi, train, waterScooter, boa
     foes = [],
     civilians = [],
     drops = [],
-    quest,
-    job,
+    quest = p.savedQuest ? { ...p.savedQuest } : null,
+    job = p.savedJob ? { ...p.savedJob, orders: (p.savedJob.orders || []).map(order=>({pickup:[...order.pickup],drop:[...order.drop]})) } : null,
     match
   let wanted = 0,
     wantedTime = 0,
@@ -253,6 +253,8 @@ export function play({ db, view, player, scooter, taxi, train, waterScooter, boa
   }
   const saveGame = () => {
     try {
+      p.savedQuest=quest?{...quest}:null
+      p.savedJob=job?JSON.parse(JSON.stringify(job)):null
       localStorage.setItem(key, JSON.stringify(p))
     } catch {
       notice('บันทึกไม่ได้ โปรดตรวจพื้นที่จัดเก็บ')
@@ -1175,34 +1177,76 @@ export function play({ db, view, player, scooter, taxi, train, waterScooter, boa
   }
 
   function startJob(i) {
-    if (match || quest || wanted || job) return notice('ทำกิจกรรมเดิมให้จบก่อน')
-    const x = p.x,
-      z = p.z,
-      far = places[city() === 0 ? 6 : 0],
-      angle = Math.round((x - 12) / 64) * 64 + 32
-    const list = [
-      [angle - 20, z - 42],
-      [angle - 20, z + 73],
-      [angle - 20, z - 118],
-      [x, z],
-      [x, z],
-      [x, z],
-      far,
-      [x, z],
-    ]
-    const goal = [...list[i]]
-    goal[0] = clamp(goal[0], world.minX + 32, world.maxX - 32)
-    goal[1] = clamp(goal[1], world.minZ + 32, world.maxZ - 32)
-    job = {
-      name: jobs[i],
-      id: i,
-      x: goal[0],
-      z: goal[1],
-      duration: [0, 0, 0, 9, 15, 12, 0, 20][i],
-      done: 0,
+    if(match||quest||wanted||job)return notice('ทำกิจกรรมเดิมให้จบก่อน')
+    const cityIndex=[city(),city(),city(),4,4,6,7,1][i]
+    const site=db.jobSites?.[String(cityIndex)]||db.jobSites?.[String(city())]
+    if(!site)return notice('เมืองนี้ยังไม่มีจุดงานที่กำหนด')
+    const board=site.jobBoard||places[cityIndex]
+    if(hypot(p.x-board[0],p.z-board[1])>9){
+      setWaypoint(board[0],board[1],'บอร์ดงาน • '+db.towns[cityIndex])
+      return notice('ไปที่บอร์ดงานของ '+db.towns[cityIndex]+' เพื่อรับงาน')
     }
-    panel.close()
-    notice(jobs[i] + (job.duration ? ' • อยู่บริเวณนี้จนเสร็จ' : ' • ตามจุดสีทองบนแผนที่'))
+    const workKeys=['foodPickup','pizzaPickup','parcelPickup','wood','farm','art','transport','garage']
+    if(i===0||i===1||i===2){
+      const pickups=i===2?[site.parcelPickup]:[...(site.restaurantPoints||[site.foodPickup,site.pizzaPickup])]
+      const drops=[...(site.deliveryPoints||[])]
+      if(pickups.length<1||drops.length<4)return notice('เส้นทางงานยังไม่สมบูรณ์')
+      const shuffled=[...pickups].sort(()=>Math.random()-.5)
+      const orders=Array.from({length:4},(_,n)=>({
+        pickup:[...shuffled[n%shuffled.length]],
+        drop:[...drops[n%drops.length]]
+      }))
+      job={name:jobs[i],id:i,stage:'pickup',orders,orderIndex:0,
+        x:orders[0].pickup[0],z:orders[0].pickup[1],done:0,duration:0}
+      panel.close()
+      saveGame()
+      notice(i===2?'รับพัสดุ 4 จุด • ไปยังคลังรับพัสดุ':'สุ่มร้าน 4 ร้าน • ไปรับออเดอร์แรก')
+      return
+    }
+    const goal=site[workKeys[i]]
+    if(!goal||goal.length<2)return notice('ไม่พบสถานที่ทำงานนี้')
+    if(i===6){
+      const far=db.jobSites?.['0']?.transport||places[0]
+      job={name:jobs[i],id:i,stage:'travel',x:far[0],z:far[1],done:0,duration:0}
+      panel.close();saveGame();notice('รับงานขนส่ง • เดินทางไปยังปลายทางอีกเมือง')
+      return
+    }
+    job={name:jobs[i],id:i,stage:'work',x:goal[0],z:goal[1],
+      duration:[0,0,0,9,15,12,0,20][i],done:0}
+    panel.close();saveGame()
+    notice(jobs[i]+' • เดินทางไปสถานที่ทำงานจริง')
+  }
+
+  function pauseJob() {
+    if(!job)return
+    p.savedJob=JSON.parse(JSON.stringify(job))
+    job=null
+    saveGame()
+    notice('พักงานแล้ว • สามารถกลับมาทำต่อได้')
+  }
+  function resumeJob() {
+    if(job||!p.savedJob)return
+    job={...p.savedJob,orders:(p.savedJob.orders||[]).map(order=>({pickup:[...order.pickup],drop:[...order.drop]}))}
+    p.savedJob=null
+    saveGame()
+    notice('กลับมาทำงานต่อแล้ว • GPS แสดงจุดถัดไป')
+  }
+  function pauseQuest() {
+    if(!quest)return
+    p.savedQuest={...quest}
+    quest=null
+    clear(foes)
+    saveGame()
+    notice('พักเควสแล้ว • ความคืบหน้าถูกบันทึก')
+  }
+  function resumeQuest() {
+    if(quest||!p.savedQuest)return
+    quest={...p.savedQuest}
+    p.savedQuest=null
+    clear(foes)
+    wave()
+    saveGame()
+    notice('กลับมาทำเควสต่อแล้ว')
   }
   const allies = []
   function begin(i) {
@@ -1245,29 +1289,59 @@ export function play({ db, view, player, scooter, taxi, train, waterScooter, boa
     }
   }
   function cancel() {
-    mode = 0
-    quest = job = match = null
+    mode=0
+    quest=job=match=null
+    p.savedQuest=null
+    p.savedJob=null
     clear(foes)
     clear(allies)
-    ring.visible = false
+    ring.visible=false
+    saveGame()
   }
   function win() {
     cancel()
     collect(95, 210)
   }
   function progress(dt) {
-    ring.visible = false
-    liveCanvas.hidden = job?.id !== 5
-    if (job?.id === 5) artwork(job.done / 12)
-    if (job) {
-      if (distance(job) < 4) {
-        job.done += dt
-        if (job.done >= job.duration) {
-          const i = job.id
-          job = null
-          if (i === 3 || i === 4) p.resources++
-          if (i === 5) p.items.push('ภาพวาด')
-          collect(i === 6 ? 170 : 36, i === 6 ? 850 : 85 + i * 9)
+    ring.visible=false
+    liveCanvas.hidden=job?.id!==5
+    if(job?.id===5&&job.stage==='work')artwork(job.done/12)
+    if(job){
+      if(job.stage==='pickup'&&distance(job)<5){
+        job.done+=dt
+        if(job.done>=2){
+          const order=job.orders[job.orderIndex]
+          job.stage='delivery';job.x=order.drop[0];job.z=order.drop[1];job.done=0
+          notice('รับออเดอร์แล้ว • ไปส่งจุด '+(job.orderIndex+1)+'/4')
+          saveGame()
+        }
+      }else if(job.stage==='delivery'&&distance(job)<5){
+        job.done+=dt
+        if(job.done>=1.4){
+          collect(12,22)
+          job.orderIndex++
+          if(job.orderIndex>=job.orders.length){
+            const i=job.id;job=null;p.savedJob=null
+            collect(i===2?75:65,i===2?240:210)
+            saveGame()
+          }else{
+            const order=job.orders[job.orderIndex]
+            job.stage='pickup';job.x=order.pickup[0];job.z=order.pickup[1];job.done=0
+            notice('ส่งสำเร็จ • ไปรับออเดอร์ร้านที่ '+(job.orderIndex+1)+'/4')
+            saveGame()
+          }
+        }
+      }else if(job.stage==='travel'&&distance(job)<7){
+        job=null;p.savedJob=null
+        collect(95,620);saveGame()
+      }else if(job.stage==='work'&&distance(job)<4){
+        job.done+=dt
+        if(job.done>=job.duration){
+          const i=job.id;job=null;p.savedJob=null
+          if(i===3||i===4)p.resources++
+          if(i===5)p.items.push('ภาพวาด')
+          collect(i===7?52:36,i===7?160:85+i*9)
+          saveGame()
         }
       }
     }
@@ -1342,7 +1416,7 @@ export function play({ db, view, player, scooter, taxi, train, waterScooter, boa
     return true
   }
   function destination() {
-    if(job&&!job.duration)return job
+    if(job)return {x:job.x,z:job.z}
     if(match&&mode===3){
       const [x,z]=match.path[match.count]
       return {x,z}
@@ -1654,20 +1728,18 @@ export function play({ db, view, player, scooter, taxi, train, waterScooter, boa
       row(story[p.school] + ' · 4 เวฟ + บอส', 'รับเควส', accept)
       info('คุยกับ NPC จุดสีทองเพื่อเริ่มต่อสู้ รับ EXP เงิน และตราสถาบัน')
     }
-    if (index === 3) {
-      if (job) {
-        info(job.name)
-        if (job.id === 5) {
-          const art = el('progress', '')
-          art.max = 12
-          art.value = job.done
-        }
+    if(index===3){
+      if(job){
+        info(job.name+' • '+(job.stage==='pickup'?'ไปรับของ':job.stage==='delivery'?'นำส่งออเดอร์':job.stage==='travel'?'เดินทางปลายทาง':'ทำงาน ณ สถานที่'))
+        if(job.orders)info('งานส่งของ '+(job.orderIndex+1)+' / '+job.orders.length)
+        row('งานปัจจุบัน','พักงาน',pauseJob)
       }
-      jobs.forEach((j, i) => row(j, i === 6 ? 'ข้ามเมือง' : 'เริ่มงาน', () => startJob(i)))
-      row('ร้านค้าและ NPC ใกล้ตัว', 'ปล้น', () => {
-        panel.close()
-        crime()
-      })
+      if(p.savedJob&&!job)row(p.savedJob.name,'ทำงานต่อ',resumeJob)
+      if(quest)row(quest.name+' • เวฟ '+quest.wave,'พักเควส',pauseQuest)
+      if(p.savedQuest&&!quest)row(p.savedQuest.name+' • เวฟ '+p.savedQuest.wave,'ทำเควสต่อ',resumeQuest)
+      jobs.forEach((j,i)=>row(j,i===6?'ดูเส้นทาง':'รับงาน',()=>startJob(i)))
+      row('ร้านค้าและ NPC ใกล้ตัว','ปล้น',()=>{panel.close();crime()})
+      info('งานทุกประเภทต้องเดินทางไปบอร์ดงานประจำเมืองก่อนรับงาน • GPS จะนำทางไปสถานที่จริง')
     }
     if (index === 4) {
       for (const [name, cost, attr] of foods)
