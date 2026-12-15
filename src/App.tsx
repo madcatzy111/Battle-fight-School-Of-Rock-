@@ -3,7 +3,7 @@ import { Environment, Grid, OrbitControls, PerspectiveCamera, Sky } from '@react
 import { Suspense, useMemo, useState } from 'react'
 import { WorldMap } from './world/WorldMap'
 import { Player } from './world/Player'
-import { ZONE_SIZE, WORLD_WIDTH, WORLD_DEPTH, getZoneAt } from './world/worldConfig'
+import { ZONE_SIZE, WORLD_WIDTH, WORLD_DEPTH, WORLD_HALF_X, getZoneAt } from './world/worldConfig'
 
 type CameraMode = 'isometric' | 'third-person'
 
@@ -33,6 +33,7 @@ export default function App() {
   const [showGrid, setShowGrid] = useState(false)
   const [playerPosition, setPlayerPosition] = useState<[number, number, number]>([0, 0, 0])
   const currentZone = useMemo(() => getZoneAt(playerPosition[0], playerPosition[2]), [playerPosition])
+  const isSwimming = Math.abs(playerPosition[0] - (-WORLD_HALF_X + ZONE_SIZE * 4.4)) < 12 && Math.abs(playerPosition[2]) < WORLD_DEPTH * .44
   return <main className="game-shell">
     <Canvas shadows dpr={[1, 1.75]}>
       <PerspectiveCamera makeDefault position={[145, 175, 190]} fov={48} />
@@ -45,7 +46,7 @@ export default function App() {
     </header>
     <section className="hud top-right">
       <div className="zone-label">ZONE {currentZone.id} <small>({currentZone.city})</small></div>
-      <div className="coordinates">X {Math.round(playerPosition[0])} · Z {Math.round(playerPosition[2])}</div>
+      <div className="coordinates">X {Math.round(playerPosition[0])} · Z {Math.round(playerPosition[2])} · {isSwimming ? 'SWIMMING' : 'ON FOOT'}</div>
     </section>
     <nav className="hud controls">
       <button className={cameraMode === 'isometric' ? 'active' : ''} onClick={() => setCameraMode('isometric')}>ISOMETRIC</button>
