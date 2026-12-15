@@ -20,7 +20,6 @@ import bpy
 import os
 import math
 import shutil
-import math
 from array import array
 from mathutils import Vector
 
