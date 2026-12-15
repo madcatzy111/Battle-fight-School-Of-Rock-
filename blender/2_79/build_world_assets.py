@@ -679,7 +679,8 @@ def world():
         ['canal', offset, 0, 0, 4.25, '', 0]
         for offset in (-110, -55, 0, 55, 110)
     ]
-    data['tiles']['bridge'] = [['bridge', 0, 0, 0, 1, 'สะพานตรวจเขต', 0]]
+    data['tiles']['bridgeZ'] = [['bridge', 0, 0, 0, 1, 'สะพานตรวจเขต', 0]]
+    data['tiles']['bridgeX'] = [['bridge', 0, 0, pi / 2, 1, 'สะพานตรวจเขต', 0]]
     for ob in list(scene.objects):
         scene.objects.unlink(ob)
     for gz in range(50):
@@ -688,7 +689,7 @@ def world():
             x,z = (gx-25)*256+128,(gz-25)*256+128
             if t < 0:
                 angle = bridge_axis(gx,gz)
-                name = 'bridge' if angle is not None else 'water'
+                name = ('bridgeX' if angle == pi / 2 else 'bridgeZ') if angle is not None else 'water'
                 if angle is not None:
                     instance('bridge',None,x,0,z,angle)
                 else:
