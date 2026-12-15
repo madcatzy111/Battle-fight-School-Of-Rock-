@@ -1,32 +1,61 @@
-# Battle Fight: School Of Rock — Realistic World Prototype 0.3
+# Battle Fight: School Of Rock — Thai Open World
 
-Web-based 3D open-world foundation using React, Three.js and React Three Fiber.
+A React Three Fiber / Three.js third-person world prototype. The environment is being expanded into a 20 × 20-zone Thai city map.
 
-## Run
+## World scale
+
+- 20 columns × 20 rows = 400 zones.
+- Each zone is 256 m × 256 m.
+- Total playable footprint: 5,120 m × 5,120 m (about 26.2 km²).
+- The central 4 × 4 zone district is reserved for the School Of Rock vocational college.
+- City districts include Western City, Riverside City, Chinatown City, an industrial district, Boyaland, Country Tree and Fishing Jerry.
+- The existing canal and player movement/camera/collision systems remain part of the runtime.
+
+## Blender 2.79 asset authoring
+
+The scene and GLB authoring script is:
+
+`blender/2_79/build_world_assets.py`
+
+This script is specifically written for the Blender 2.79 Python API. It builds:
+- the 20 × 20 world terrain, asphalt road grid and raised sidewalks;
+- a large vocational campus with separate administration, classroom, engineering, mechanical, computer, canteen and automotive buildings;
+- football field, basketball court, campus roads, parking bays, gate and guardhouse;
+- convenience store, Thai local shop, gas station, shophouses, apartments, mechanic workshop, market stall and bus stop;
+- tropical trees, palms, bushes, street lamps and electric poles;
+- GLB export targets for the runtime asset registry.
+
+Run it from the repository root using Blender 2.79:
+
+```bash
+blender -b --python blender/2_79/build_world_assets.py
+```
+
+The script saves the editable scene to `blender/2_79/output/BattleFightWorld20x20.blend` and attempts to export the GLB models to `public/assets/models/`.
+
+**Blender compatibility:** use Blender 2.79 and a glTF 2.0 exporter addon compatible with that Blender version. The script has not been validated in a live Blender 2.79 session yet.
+
+## Real-world asset and PBR texture requirements
+
+The procedural builder creates detailed mesh-based starter assets. For photorealistic production quality, supply licensed, high-quality PBR texture maps and replace hero assets with licensed production GLBs as appropriate. The script reads optional source textures from:
+
+`assets_src/textures/`
+
+Expected source names include `asphalt_basecolor.jpg`, `asphalt_normal.jpg`, `asphalt_roughness.jpg`, and corresponding `grass_*`, `concrete_*`, `brick_*`, `glass_*` and `metal_*` maps. Check each third-party asset licence before committing it.
+
+Recommended sources for properly licensed materials and models:
+- https://polyhaven.com/
+- https://ambientcg.com/
+
+## Runtime
+
 ```bash
 npm install
 npm run dev
 ```
 
-## World
-- 9×16 zones (144 zones), each 256m.
-- World footprint 2,304m × 4,096m.
-- Thai-style road grid with raised sidewalk strips and a deep canal cross-section.
-- Animated water shader and canal bed/banks.
-- Hybrid isometric and third-person camera; WASD movement.
+The temporary prototype HUD/menu overlays have been removed. The Canvas, player controller, third-person camera, world streaming and canal remain. The new combat/MMO HUD is intentionally deferred until the city layout and assets are established.
 
-## Real asset pipeline
-The project now has a GLB model registry and a safe GLB loader. Put licensed binary models in `public/assets/models/` using the exact filenames listed in `src/world/assets/assetManifest.ts`. PBR texture folder conventions are documented in `public/assets/README.md`.
+## Asset status
 
-Recommended CC0 sources:
-- Poly Haven: https://polyhaven.com/models
-- ambientCG: https://ambientcg.com/
-
-**Important:** the repository currently contains the loader, registry, canal geometry and world integration, but not the third-party binary GLB files or downloaded PBR texture maps yet. Missing GLBs use a wireframe fallback rather than pretending that a placeholder is a finished asset. The current city buildings and vegetation still include greybox meshes and need replacement by licensed, optimized GLB assets.
-
-## Performance requirements for the full 144-zone world
-- GLB + embedded PBR maps; target 1K/2K textures.
-- Meshopt/Draco compression, instancing and LOD for repeated props.
-- Stream assets by nearby zone; unload distant zone assets.
-- Keep unique landmark buildings and use facade/prop variants for ordinary blocks.
-- Swim collision/underwater controller and multiplayer synchronization are separate gameplay modules.
+The repository contains the GLB loader and the asset manifest. The generated binary GLB files and real downloaded PBR images are not checked in by this change. Run the Blender script and provide the optional licensed texture maps before expecting the detailed models to appear in the browser.
