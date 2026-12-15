@@ -35,7 +35,8 @@ test('80 × 80 extended world preserves the eight original city destinations', a
     'weapon_rifle','weapon_shotgun','weapon_sniper','weapon_bat','weapon_knife','weapon_grenade',
     'boulevard','roundabout','expressway','expressway_bridge','expressway_ramp',
     'station_concourse','beach_strip','water_scooter','speedboat','fish_tilapia',
-    'fish_catfish','fish_snakehead','fish_carp','fish_gourami'])
+    'fish_catfish','fish_snakehead','fish_carp','fish_gourami',
+    'item_food','item_medkit','item_bottle','item_chair','item_stone','item_golden_crate'])
     assert.ok(db.models[key], key)
   for (const [i, [x, z]] of db.sites.entries()) {
     const location = zoneAt(world, x, z)
@@ -157,6 +158,8 @@ test('game coordinates and navigation use Blender world metadata rather than sta
   assert.ok(play.includes('radius=18+ring*10'))
   assert.ok(play.includes('!water(point.x,point.z)'))
   assert.ok(play.includes('const weapon=weaponModels[name]'))
+  assert.ok(play.includes('const itemModel=itemModels[name]'))
+  assert.ok(play.includes("'ข้าวกะเพรา':'item_food'"))
   assert.ok(play.includes('function shoot'))
   assert.ok(play.includes('function water'))
   const net=readFileSync(new URL('../src/game/net.js',import.meta.url),'utf8')
