@@ -38,7 +38,7 @@ export const foods = [
 ]
 export const minLevel = [1, 2, 3, 2, 3, 4, 1, 4]
 export const MAX_COMBAT_LEVEL = 20
-export const combatXpNeeded = (level) => Math.floor(65 + level * 28 + level * level * 3)
+export const combatXpNeeded = (level) => level >= MAX_COMBAT_LEVEL ? 0 : Math.floor(65 + level * 28 + level * level * 3)
 export function awardCombatXp(p, amount) {
   p.combatLevel = clamp(Math.floor(p.combatLevel || 1), 1, MAX_COMBAT_LEVEL)
   p.combatXp = Math.max(0, Math.floor(p.combatXp || 0))
