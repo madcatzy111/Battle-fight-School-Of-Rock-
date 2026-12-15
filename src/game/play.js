@@ -885,15 +885,30 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     // Traffic follows the 64m road centres authored by the Blender generator.
     const roadX = roadCenterAt(world, p.x, 'x')
     const roadZ = roadCenterAt(world, p.z, 'z')
+    const currentRoadZone = db.zones[zoneAt(world, p.x, p.z).index]
     const laneOffsets = [-3, 0, 3]
+    const onEastWestBridge = currentRoadZone?.[0] === 'bridgeX'
     traffic.forEach((car, index) => {
-      const phase = (t * (4.1 + index * 0.45) + index * 16) % 48
-      const z = roadZ + (phase < 24 ? phase - 12 : 36 - phase)
-      const roadZone = db.zones[zoneAt(world, roadX, z).index]
-      const traversable = roadZone && roadZone[0] !== 'water' && roadZone[0] !== 'bridgeX'
-      car.visible = !!traversable && Math.abs(roadX + laneOffsets[index] - p.x) < 92
-      car.position.set(roadX + laneOffsets[index], 0, z)
-      car.rotation.y = phase < 24 ? 0 : PI
+      const phase = (t * (4.1 + index * 0.45) + index * 32) % 96
+      const travelOffset = phase < 48 ? phase - 24 : 72 - phase
+      if (onEastWestBridge) {
+        // BridgeX is a horizontal road deck: rotate traffic onto its X axis.
+        const x = currentRoadZone[1] + travelOffset
+        const z = currentRoadZone[2] - 32 + laneOffsets[index]
+        car.visible = Math.abs(currentRoadZone[1] - p.x) < 132
+        car.position.set(x, 0, z)
+        car.rotation.y = phase < 48 ? PI / 2 : -PI / 2
+      } else {
+        // City streets and BridgeZ both carry traffic along their north/south axis.
+        const z = roadZ + travelOffset
+        const x = currentRoadZone?.[0] === 'bridgeZ'
+          ? currentRoadZone[1] - 32 + laneOffsets[index]
+          : roadX + laneOffsets[index]
+        const traversable = currentRoadZone && currentRoadZone[0] !== 'water'
+        car.visible = !!traversable && Math.abs(x - p.x) < 92
+        car.position.set(x, 0, z)
+        car.rotation.y = phase < 48 ? 0 : PI
+      }
     })
     audio.update(p.mute, velocity, ride, swim || city() === 0 || city() === 5)
   }
