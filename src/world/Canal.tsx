@@ -118,6 +118,57 @@ export function Canal({ length=1800, width=22, depth=5.5, position=[0,0,0] as [n
     return group
   },[])
 
+  // Small Thai long-tail boats moored beside the landing piers.
+  const canalBoats = useMemo(() => {
+    const group = new THREE.Group()
+    const hullMaterials = [
+      new THREE.MeshStandardMaterial({color:'#8b3e2f',roughness:.72}),
+      new THREE.MeshStandardMaterial({color:'#315b68',roughness:.7}),
+      new THREE.MeshStandardMaterial({color:'#c18b35',roughness:.74}),
+      new THREE.MeshStandardMaterial({color:'#496344',roughness:.78})
+    ]
+    const wood = new THREE.MeshStandardMaterial({color:'#a17b4f',roughness:.86})
+    const dark = new THREE.MeshStandardMaterial({color:'#343b3b',metalness:.5,roughness:.55})
+    const stations = [-1536,-512,512,1536]
+    stations.forEach((z,index)=>{
+      const side=index%2===0?-1:1
+      const boat=new THREE.Group()
+      const hull=new THREE.Mesh(new THREE.BoxGeometry(1.35,.42,5.8),hullMaterials[index])
+      hull.position.y=-.58
+      hull.castShadow=true
+      hull.receiveShadow=true
+      boat.add(hull)
+      const bow=new THREE.Mesh(new THREE.ConeGeometry(.68,1.25,4),hullMaterials[index])
+      bow.rotation.x=Math.PI/2
+      bow.rotation.z=Math.PI/4
+      bow.position.set(0,-.57,3.1)
+      bow.castShadow=true
+      boat.add(bow)
+      const gunwale=new THREE.Mesh(new THREE.BoxGeometry(1.52,.12,5.45),wood)
+      gunwale.position.y=-.32
+      boat.add(gunwale)
+      for(const seatZ of [-1.45,.15,1.55]){
+        const seat=new THREE.Mesh(new THREE.BoxGeometry(1.12,.13,.24),wood)
+        seat.position.set(0,-.08,seatZ)
+        boat.add(seat)
+      }
+      const engine=new THREE.Mesh(new THREE.BoxGeometry(.32,.35,.5),dark)
+      engine.position.set(0,-.03,-2.75)
+      boat.add(engine)
+      const longTail=new THREE.Mesh(new THREE.CylinderGeometry(.045,.065,2.5,8),dark)
+      longTail.rotation.x=Math.PI/2
+      longTail.position.set(0,-.02,-3.85)
+      boat.add(longTail)
+      const propeller=new THREE.Mesh(new THREE.BoxGeometry(.42,.07,.12),dark)
+      propeller.position.set(0,-.22,-5.05)
+      boat.add(propeller)
+      boat.position.set(side*5.2,0,z+side*1.5)
+      boat.rotation.y=side===-1?.035:-.035
+      group.add(boat)
+    })
+    return group
+  },[])
+
   // Timber landing piers alternate along both banks, away from road bridge spans.
   const canalDocks = useMemo(() => {
     const group = new THREE.Group()
@@ -217,6 +268,7 @@ export function Canal({ length=1800, width=22, depth=5.5, position=[0,0,0] as [n
       <boxGeometry args={[width-1,.16,length]}/><meshStandardMaterial color="#353d37" roughness={1}/>
     </mesh>
     <primitive object={canalBridges}/>
+    <primitive object={canalBoats}/>
     <primitive object={canalAccessWalks}/>
     <primitive object={canalDocks}/>
     <primitive object={canalGuardrails}/>
