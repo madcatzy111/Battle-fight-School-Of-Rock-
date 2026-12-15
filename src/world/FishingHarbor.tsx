@@ -782,6 +782,97 @@ export function FishingHarbor() {
     hook.position.set(2350,3.65,mainDockZ+8)
     group.add(hook)
 
+    // Boat repair workshop and slipway for the Fishing Jerry fleet.
+    const boatyardCenter={x:2140,z:2460}
+    const yardFloor=new THREE.Mesh(new THREE.BoxGeometry(34,.28,28),concrete)
+    yardFloor.position.set(boatyardCenter.x,.14,boatyardCenter.z)
+    yardFloor.receiveShadow=true
+    group.add(yardFloor)
+    const repairShop=new THREE.Mesh(new THREE.BoxGeometry(22,6.2,15),wallMat)
+    repairShop.position.set(boatyardCenter.x,3.35,boatyardCenter.z)
+    repairShop.castShadow=true
+    repairShop.receiveShadow=true
+    group.add(repairShop)
+    const repairRoof=new THREE.Mesh(new THREE.BoxGeometry(24,.42,17),roofBlue)
+    repairRoof.position.set(boatyardCenter.x,6.65,boatyardCenter.z)
+    repairRoof.castShadow=true
+    group.add(repairRoof)
+    const workshopDoor=new THREE.Mesh(new THREE.BoxGeometry(8,4.4,.22),darkTimber)
+    workshopDoor.position.set(boatyardCenter.x,2.35,boatyardCenter.z+7.62)
+    group.add(workshopDoor)
+    const workshopLintel=new THREE.Mesh(new THREE.BoxGeometry(9,.3,.3),roofRed)
+    workshopLintel.position.set(boatyardCenter.x,4.75,boatyardCenter.z+7.8)
+    group.add(workshopLintel)
+    // Boat cradle rails and timber blocks on the open repair apron.
+    for(const side of [-1,1]){
+      const rail=new THREE.Mesh(new THREE.BoxGeometry(24,.22,.32),darkTimber)
+      rail.position.set(boatyardCenter.x+side*5,.48,boatyardCenter.z+18)
+      group.add(rail)
+      for(let n=0;n<5;n++){
+        const block=new THREE.Mesh(new THREE.BoxGeometry(1.1,.9,1.1),timber)
+        block.position.set(boatyardCenter.x+side*5,.95,boatyardCenter.z+8+n*4)
+        group.add(block)
+      }
+    }
+    const repairHull=new THREE.Mesh(new THREE.BoxGeometry(5,1.5,17),hulls[2])
+    repairHull.position.set(boatyardCenter.x+13,1.05,boatyardCenter.z+14)
+    repairHull.castShadow=true
+    group.add(repairHull)
+    for(let i=0;i<4;i++){
+      const toolChest=new THREE.Mesh(new THREE.BoxGeometry(1.8,1.1,1.2),crate)
+      toolChest.position.set(boatyardCenter.x-12+i*2.4,.7,boatyardCenter.z-10)
+      group.add(toolChest)
+    }
+    const workshopCranePost=new THREE.Mesh(new THREE.BoxGeometry(.45,7,.45),darkTimber)
+    workshopCranePost.position.set(boatyardCenter.x+15,3.5,boatyardCenter.z-9)
+    group.add(workshopCranePost)
+    const workshopCraneArm=new THREE.Mesh(new THREE.BoxGeometry(7,.38,.38),darkTimber)
+    workshopCraneArm.position.set(boatyardCenter.x+12,6.8,boatyardCenter.z-9)
+    group.add(workshopCraneArm)
+    const craneCable=new THREE.Mesh(new THREE.CylinderGeometry(.055,.055,3.4,8),darkTimber)
+    craneCable.position.set(boatyardCenter.x+9,5.0,boatyardCenter.z-9)
+    group.add(craneCable)
+
+    // Insulated seafood cold store with loading dock and refrigeration equipment.
+    const coldCenter={x:2220,z:2460}
+    const coldPad=new THREE.Mesh(new THREE.BoxGeometry(28,.3,22),concrete)
+    coldPad.position.set(coldCenter.x,.15,coldCenter.z)
+    coldPad.receiveShadow=true
+    group.add(coldPad)
+    const coldWalls=new THREE.Mesh(new THREE.BoxGeometry(22,7.2,16),new THREE.MeshStandardMaterial({color:'#d7dedb',roughness:.72}))
+    coldWalls.position.set(coldCenter.x,3.9,coldCenter.z)
+    coldWalls.castShadow=true
+    coldWalls.receiveShadow=true
+    group.add(coldWalls)
+    const coldRoof=new THREE.Mesh(new THREE.BoxGeometry(23,.38,17),gearRoof)
+    coldRoof.position.set(coldCenter.x,7.7,coldCenter.z)
+    group.add(coldRoof)
+    const coldDoor=new THREE.Mesh(new THREE.BoxGeometry(5,4.8,.2),gearDoor)
+    coldDoor.position.set(coldCenter.x,2.55,coldCenter.z+8.1)
+    group.add(coldDoor)
+    for(const x of [coldCenter.x-7,coldCenter.x+7]){
+      const condenser=new THREE.Mesh(new THREE.BoxGeometry(3.4,2.2,1.1),gearGlass)
+      condenser.position.set(x,2.0,coldCenter.z-8.7)
+      group.add(condenser)
+      for(let fan=0;fan<2;fan++){
+        const rotor=new THREE.Mesh(new THREE.CylinderGeometry(.48,.48,.12,12),darkTimber)
+        rotor.rotation.x=Math.PI/2
+        rotor.position.set(x-0.75+fan*1.5,2.0,coldCenter.z-9.3)
+        group.add(rotor)
+      }
+    }
+    const loadingCanopy=new THREE.Mesh(new THREE.BoxGeometry(18,.2,5),roofRed)
+    loadingCanopy.position.set(coldCenter.x,5.2,coldCenter.z+11)
+    group.add(loadingCanopy)
+    for(let i=0;i<4;i++){
+      const iceCrate=new THREE.Mesh(new THREE.BoxGeometry(2.2,1.6,2),iceMat)
+      iceCrate.position.set(coldCenter.x-6+i*4,.95,coldCenter.z+13)
+      group.add(iceCrate)
+    }
+    const palletJack=new THREE.Mesh(new THREE.BoxGeometry(1.2,.22,2.4),roofRed)
+    palletJack.position.set(coldCenter.x+11,.22,coldCenter.z+12)
+    group.add(palletJack)
+
     // Main fish-market sign and a small weighing / auction counter.
     const signBoard=new THREE.Mesh(new THREE.BoxGeometry(25,3.2,.55),roofRed)
     signBoard.position.set(2340,6.4,1320)
