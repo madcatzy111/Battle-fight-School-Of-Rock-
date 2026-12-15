@@ -22,6 +22,10 @@ export function bind($, g) {
     Tab: () => g.menu(0),
     KeyF: g.crime,
     KeyL: g.shoot,
+    KeyQ: g.toggleAim,
+    KeyR: g.toggleSlow,
+    KeyG: g.grapple,
+    KeyB: g.bboySpecial,
   }
   window.addEventListener('keydown', (e) => {
     if (panel.open) return
@@ -38,18 +42,21 @@ export function bind($, g) {
   $('close').onclick = () => panel.close()
   $('cameraBtn').onclick = g.camera
   $('use').onclick = g.use
-  for (const id of ['punch', 'kick', 'run', 'jump', 'shoot']) {
-    const btn = $(id)
-    btn.onpointerdown = (e) => {
+  for(const id of ['punch','kick','run','jump','shoot','aim','slow','grapple']){
+    const btn=$(id)
+    btn.onpointerdown=(e)=>{
       e.preventDefault()
       btn.setPointerCapture(e.pointerId)
-      if (id === 'run') keys.add('ShiftLeft')
-      else if (id === 'jump') g.jump()
-      else if (id === 'shoot') g.shoot()
-      else g.strike(id === 'kick')
+      if(id==='run')keys.add('ShiftLeft')
+      else if(id==='jump')g.jump()
+      else if(id==='shoot')g.shoot()
+      else if(id==='aim')g.toggleAim()
+      else if(id==='slow')g.toggleSlow()
+      else if(id==='grapple')g.grapple()
+      else g.strike(id==='kick')
     }
-    btn.onlostpointercapture = () => {
-      if (id === 'run') keys.delete('ShiftLeft')
+    btn.onlostpointercapture=()=>{
+      if(id==='run')keys.delete('ShiftLeft')
     }
   }
   const pad = $('joy')
