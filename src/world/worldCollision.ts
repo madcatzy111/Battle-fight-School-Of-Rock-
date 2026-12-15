@@ -14,7 +14,8 @@ const ZONE_BUILDINGS:BuildingBounds[][]=Array.from({length:ZONE_COLUMNS*ZONE_ROW
   ]
 })
 
-// Blender's glTF exporter maps Blender +Y to Three.js -Z; campus Z footprints are mirrored accordingly.\nconst CAMPUS_BUILDINGS:BuildingBounds[]=[
+// Blender's glTF exporter maps Blender +Y to Three.js -Z; campus Z footprints are mirrored accordingly.
+const CAMPUS_BUILDINGS:BuildingBounds[]=[
   {x:-285,z:-300,halfWidth:76,halfDepth:42},
   {x:-70,z:-305,halfWidth:87,halfDepth:44},
   {x:245,z:-285,halfWidth:94,halfDepth:58},
