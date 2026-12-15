@@ -541,6 +541,21 @@ def street():
         trim('sandstone',s*14.151,-1.6,0,.315,3.213,54)
     model('canal')
     part('swell','water',0,-.895,0,28.17,.451,64.017)
+    model('bridge')
+    part('slab','asphalt',0,-.14,0,10.8,.34,256)
+    for side in [-1,1]:
+        trim('sandstone',side*5.25,.08,0,.46,.42,256)
+        trim('steel',side*5.04,1.04,0,.18,1.72,256)
+        for z in [-112,112]:
+            part('rod','mortar',side*5.25,1.48,z,.62,2.96,.62)
+            orb('gold',side*5.25,3.04,z,.78,.38,.78)
+        for z in [-110,110]:
+            part('slab','red',0,2.18,z,10.3,.22,.68)
+            for j in range(8):
+                x=(j-3.5)*1.18
+                trim('cream',x,2.18,z-.03,.48,.24,.78,0,0,.12 if j%2 else -.12)
+        for z in [-104,-78,-52,-26,0,26,52,78,104]:
+            orb('lamp',side*5.08,1.36,z,.19,.19,.19)
     model('cliff')
     for j in range(16):
         x=rand.uniform(-5,5)
@@ -555,17 +570,34 @@ def street():
 
 
 TOWNS = ['Riverside City','Western City','Chinatown City','Boyaland','Country Tree','Fishing Jerry','School Of Rock','Industrial District']
-SITES = [(10,4),(3,3),(16,4),(16,10),(3,16),(16,16),(10,10),(3,10)]
+# Eight large playable islands inside a 50 x 50 zone world.
+# Each island has its own road grid, neighbourhood style and central landmark.
+ISLANDS = [
+    (1, 11, 1, 23, 0), (13, 23, 1, 23, 1),
+    (25, 35, 1, 23, 2), (37, 48, 1, 23, 3),
+    (1, 11, 26, 48, 4), (13, 23, 26, 48, 5),
+    (25, 35, 26, 48, 6), (37, 48, 26, 48, 7),
+]
+SITES = [(6, 12), (18, 12), (30, 12), (42, 12),
+         (6, 37), (18, 37), (30, 37), (42, 37)]
 LABELS = ['ช่างกลริมน้ำ','เทคนิคตะวันตก','ช่างศิลป์เยาวราช','บูรพายานยนต์']
 data.update(towns=TOWNS, sites=[], schools=LABELS, unit=256)
 
 
 def district(x,z):
-    if z<7:
-        return 1 if x<7 else 0 if x<14 else 2
-    if z>=14:
-        return 4 if x<7 else 3 if x<14 else 5
-    return 7 if x<8 else 6 if x<12 and z<12 else 3
+    for x0, x1, z0, z1, city in ISLANDS:
+        if x0 <= x <= x1 and z0 <= z <= z1:
+            return city
+    return -1
+
+
+def bridge_axis(x,z):
+    # Causeways connect the island pairs; each crossing is a checkpoint gate.
+    if z in (24, 25) and x in (6, 18, 30, 42):
+        return 0
+    if x in (12, 24, 36) and z in (12, 37):
+        return pi / 2
+    return None
 
 
 def tile(name, town, center=False, rural=False):
@@ -639,16 +671,33 @@ def tile(name, town, center=False, rural=False):
 def world():
     # Instance district templates at kilometre scale, never duplicate mesh data.
     for i,(gx,gz) in enumerate(SITES):
-        data['sites'].append([(gx-10)*256+160-20,(gz-10)*256+160+4])
+        data['sites'].append([(gx-25)*256+128,(gz-25)*256+128])
         tile('main{}'.format(i),i,True)
         tile('zone{}'.format(i),i,False,i in (4,5))
+    # Water is a real Blender mesh. Five overlapping canal sections tile each sea zone.
+    data['tiles']['water'] = [
+        ['canal', offset, 0, 0, 4.25, '', 0]
+        for offset in (-110, -55, 0, 55, 110)
+    ]
+    data['tiles']['bridgeZ'] = [['bridge', 0, 0, 0, 1, 'สะพานตรวจเขต', 0]]
+    data['tiles']['bridgeX'] = [['bridge', 0, 0, pi / 2, 1, 'สะพานตรวจเขต', 0]]
     for ob in list(scene.objects):
         scene.objects.unlink(ob)
-    for gz in range(20):
-        for gx in range(20):
+    for gz in range(50):
+        for gx in range(50):
             t = district(gx,gz)
+            x,z = (gx-25)*256+128,(gz-25)*256+128
+            if t < 0:
+                angle = bridge_axis(gx,gz)
+                name = ('bridgeX' if angle == pi / 2 else 'bridgeZ') if angle is not None else 'water'
+                if angle is not None:
+                    instance('bridge',None,x,0,z,angle)
+                else:
+                    for offset in (-110,-55,0,55,110):
+                        instance('canal',None,x+offset,0,z,0,4.25)
+                data['zones'].append([name,x,z,0])
+                continue
             name = ('main' if SITES[t]==(gx,gz) else 'zone')+str(t)
-            x,z = (gx-10)*256+160,(gz-10)*256+160
             instance(name,None,x,0,z)
             data['zones'].append([name,x,z,t])
     x,z = data['sites'][0]
@@ -689,12 +738,17 @@ def main():
     transit()
     street()
     world()
-    assert len(data['zones'])==400
+    assert len(data['zones'])==2500
+    assert len(data['sites'])==8
+    assert sum(1 for zone in data['zones'] if zone[0]=='bridge') > 0
+    assert sum(1 for zone in data['zones'] if zone[0]=='water') > 0
     assert all(len(k[2])%3==0 for k in data['meshes'].values())
     raw = json.dumps(data,separators=(',',':'),sort_keys=True,allow_nan=False).encode('utf8')
     with open(os.path.join(PUBLIC,'sor279.bin'),'wb') as f:
         f.write(gzip.compress(raw,6))
-    print('Models {} • meshes {} • zones {}'.format(len(prefabs),len(mesh_bank),len(data['zones'])),flush=True)
+    print('Models {} • meshes {} • zones {} • islands {} • bridges {}'.format(
+        len(prefabs),len(mesh_bank),len(data['zones']),len(ISLANDS),
+        sum(1 for zone in data['zones'] if zone[0]=='bridge')),flush=True)
 
 
 if __name__=='__main__':
