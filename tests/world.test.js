@@ -15,14 +15,19 @@ test('80 × 80 extended world preserves the eight original city destinations', a
   assert.equal(world.zoneSize, 256)
   assert.deepEqual([world.originX, world.originZ, world.maxX, world.maxZ], [-6400, -6400, 14080, 14080])
   assert.equal(db.sites.length, 8)
-  assert.equal(db.world.revision, 3)
+  assert.ok(db.zones.some((zone)=>zone.length>=5&&typeof zone[4]==='string'))
+  assert.ok(Object.keys(db.tiles).some(name=>name.startsWith('shoreline')))
+  assert.equal(db.world.revision, 4)
   assert.equal(db.world.islands.length, 8)
   assert.ok(db.zones.some(([key]) => key === 'themepark3'))
   for (const key of ['spawn_hub','spawn_garage','topup_counter','advertising_board',
     'staff_kiosk','gacha_machine','slot_machine','ferris_wheel','roller_coaster',
     'carousel','park_gate','park_lamp','park_board','road_bridge_small','sedan',
     'sports_car','pickup_truck','weapon_pistol','weapon_revolver','weapon_smg',
-    'weapon_rifle','weapon_shotgun','weapon_sniper','weapon_bat','weapon_knife','weapon_grenade'])
+    'weapon_rifle','weapon_shotgun','weapon_sniper','weapon_bat','weapon_knife','weapon_grenade',
+    'boulevard','roundabout','expressway','expressway_bridge','expressway_ramp',
+    'station_concourse','beach_strip','water_scooter','speedboat','fish_tilapia',
+    'fish_catfish','fish_snakehead','fish_carp','fish_gourami'])
     assert.ok(db.models[key], key)
   for (const [i, [x, z]] of db.sites.entries()) {
     const location = zoneAt(world, x, z)
@@ -41,8 +46,10 @@ test('80 × 80 extended world preserves the eight original city destinations', a
   assert.ok(db.models.rail_bridge)
   assert.ok(db.models.station_stairs)
   assert.ok(db.models.road_approach)
-  assert.ok(db.tiles.bridgeZ.some(([key, x]) => key === 'rail_bridge' && x === -32))
-  assert.ok(db.tiles.bridgeX.some(([key, x, z]) => key === 'bridge' && x === 0 && z === -32))
+  assert.ok(db.tiles.bridgeZ.some(([key,x])=>key==='rail_bridge'&&x===-46))
+  assert.ok(db.tiles.bridgeX.some(([key,x,z])=>key==='rail_bridge'&&x===0&&z===-46))
+  assert.ok(db.tiles.bridgeZ.some(([key])=>key==='expressway_bridge'))
+  assert.ok(db.tiles.bridgeX.some(([key])=>key==='expressway_bridge'))
   assert.ok(Object.entries(db.tiles).some(([name,tile]) => name.startsWith('bridgeZ') && tile.some(([key])=>key==='road_approach')))
   assert.ok(Object.entries(db.tiles).some(([name,tile]) => name.startsWith('bridgeX') && tile.some(([key])=>key==='road_approach')))
   assert.ok(Object.keys(db.tiles).some(name=>name.startsWith('river0v')))
@@ -50,6 +57,10 @@ test('80 × 80 extended world preserves the eight original city destinations', a
   assert.ok(Object.keys(db.tiles).some(name=>name.startsWith('zone0v')))
   assert.ok(Object.keys(db.tiles).some(name=>name.startsWith('zone2v')))
   assert.ok(Object.values(db.tiles).some(tile => tile.some(([key]) => key === 'station_stairs')))
+  assert.ok(db.tiles.main0.some(([key,x])=>key==='platform'&&x===-46))
+  assert.ok(db.tiles.main0.some(([key,x])=>key==='station_stairs'&&x===-46))
+  assert.ok(db.tiles.main0.some(([key])=>key==='expressway'))
+  assert.ok(db.tiles.main0.some(([key])=>key==='roundabout'))
   for (const [key, x, z] of db.zones) {
     assert.ok(db.tiles[key])
     assert.ok(x - 160 >= world.minX - 32 && x + 96 <= world.maxX - 32 &&
