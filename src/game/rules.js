@@ -10,7 +10,7 @@ export const jobs = [
   'ขนส่งทางไกล',
   'เข้าเวรอู่',
 ]
-export const loot = ['ไม้หน้าสาม', 'ขวด', 'เก้าอี้', 'ก้อนหิน']
+export const loot = ['ไม้หน้าสาม','ขวด','เก้าอี้','ก้อนหิน','Glock 17','Colt','ไม้เบสบอล']
 export const shop = [
   'Colt',
   'Glock 17',
