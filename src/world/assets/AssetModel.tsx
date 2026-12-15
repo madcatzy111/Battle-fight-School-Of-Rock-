@@ -48,9 +48,9 @@ function ProceduralAsset({ url }: {url:string}) {
     <mesh position={[0,height+.45,0]} castShadow><boxGeometry args={[width+1,.9,depth+1]}/><meshStandardMaterial color={stall?'#b6382e':'#8e4633'} roughness={.85}/></mesh>
     {!stall && <mesh position={[0,height+.95,0]} castShadow><boxGeometry args={[width+1.5,.25,depth+1.5]}/><meshStandardMaterial color="#4b4640"/></mesh>}
     {Array.from({length:tall?3:2},(_,row)=><group key={row}>
-      {[-1,0,1].map((col)=><mesh key={col} position={[col*width*.29,height*(row+1)/(tall?4:3),depth/2+.012]}><boxGeometry args={[width*.17, tall?1.8:1.45,.08]}/><meshStandardMaterial color="#75a9b7" metalness:.18 roughness:.28 emissive="#274d5a" emissiveIntensity={.15}/></mesh>)}
+      {[-1,0,1].map((col)=><mesh key={col} position={[col*width*.29,height*(row+1)/(tall?4:3),depth/2+.012]}><boxGeometry args={[width*.17, tall?1.8:1.45,.08]}/><meshStandardMaterial color="#75a9b7" metalness={.18} roughness={.28} emissive="#274d5a" emissiveIntensity={.15}/></mesh>)}
     </group>)}
-    {!stall && <mesh position={[0,1.45,depth/2+.07]}><boxGeometry args={[1.8,2.9,.14]}/><meshStandardMaterial color="#69432e" roughness:.8}/></mesh>}
+    {!stall && <mesh position={[0,1.45,depth/2+.07]}><boxGeometry args={[1.8,2.9,.14]}/><meshStandardMaterial color="#69432e" roughness={.8}/></mesh>}
     {shop && <mesh position={[0,height+.35,depth/2+.12]}><boxGeometry args={[width*.68,.85,.18]}/><meshStandardMaterial color="#b82f25" emissive="#45100b" emissiveIntensity={.15}/></mesh>}
     {stall && <mesh position={[0,3.3,0]}><boxGeometry args={[width+1,.3,depth+1]}/><meshStandardMaterial color="#d34a32"/></mesh>}
   </group>

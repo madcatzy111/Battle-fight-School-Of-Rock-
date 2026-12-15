@@ -1,13 +1,78 @@
 <!doctype html>
 <html lang="th">
   <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#101820" />
-    <title>Battle Fight: School Of Rock</title>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"
+    />
+    <title>Battle Fight · School Of Rock</title>
+    <meta name="theme-color" content="#101924" />
   </head>
   <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
+    <canvas id="scene" aria-label="เมืองโรงเรียนช่างกล"></canvas>
+    <section id="start">
+      <div id="entry">
+        <div class="eyebrow"><i>⚡</i> THAI OPEN WORLD &nbsp; / &nbsp; 01</div>
+        <h1>BATTLE <em>FIGHT</em><strong>SCHOOL OF ROCK</strong></h1>
+        <form id="enroll">
+          <label for="nickname">ชื่อตัวละคร</label>
+          <div class="input">
+            <input maxlength="18" autocomplete="off" id="nickname" value="Rocker" required /><button
+              type="button"
+              id="hair"
+            >
+              สีผม <i></i>
+            </button>
+          </div>
+          <label>เลือกสถาบัน</label>
+          <div id="colleges"></div>
+          <label id="netlabel"
+            ><input id="online" type="checkbox" /> ออนไลน์กับเพื่อน <small>P2P สาธารณะ</small></label
+          >
+          <p id="privacy" hidden>
+            ใช้ PeerJS เชื่อมต่ออัตโนมัติ ผู้เล่นอื่นอาจเห็น IP ของคุณ ใช้ชื่อเล่นเท่านั้น
+          </p>
+          <button id="go" disabled>กำลังโหลดเมือง…</button>
+        </form>
+      </div>
+      <div id="credit"></div>
+    </section>
+    <section id="hud" hidden>
+      <button id="profile" class="pane">
+        <div id="level">01</div>
+        <div id="bars">
+          <b id="user"></b>
+          <div class="track"><div id="hp"></div></div>
+          <div class="track"><div id="sp"></div></div>
+          <div class="track"><div id="xp"></div></div>
+        </div>
+      </button>
+      <div id="area"><b id="place"></b><small id="status"></small></div>
+      <div id="warning"></div>
+      <button id="mapbtn" class="pane">
+        <canvas width="250" height="250" id="mini"></canvas><span id="clock"></span>
+      </button>
+      <button class="pane" id="menuBtn">☰ &nbsp; เมนู</button>
+      <button id="cameraBtn" aria-label="เปลี่ยนมุมกล้อง" class="pane">◉</button>
+      <div id="quest" class="pane"></div>
+      <div id="joy"><div id="stick"></div></div>
+      <canvas id="art" width="260" height="138" hidden></canvas>
+      <div id="targets"></div>
+      <div id="message" hidden></div>
+      <div id="combo"></div>
+      <button id="use"><kbd>E</kbd> <span></span></button>
+      <div id="moves">
+        <button id="run">วิ่ง</button><button id="jump">โดด</button> <button id="kick">เตะ</button
+        ><button id="punch">ต่อย</button>
+      </div>
+      <div id="keys">WASD เดิน　Shift วิ่ง　Space กระโดด　J / K คอมโบ　E โต้ตอบ　M แผนที่　Tab เมนู</div>
+    </section>
+    <dialog id="panel">
+      <header><strong id="title"></strong><button id="close">✕</button></header>
+      <nav id="tabs"></nav>
+      <div id="content"></div>
+    </dialog>
+    <script type="module" src="/src/game/main.js"></script>
   </body>
 </html>

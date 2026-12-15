@@ -1,0 +1,5 @@
+node_modules/
+dist/
+blender/2_79/output/*.blend1
+__pycache__/
+*.tsbuildinfo

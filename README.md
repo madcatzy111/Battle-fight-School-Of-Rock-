@@ -1,64 +1,59 @@
-# Battle Fight: School Of Rock — Thai Open World
+# Battle Fight · School Of Rock
 
-A React Three Fiber / Three.js third-person world prototype. The environment is being expanded into a 20 × 20-zone Thai city map.
+**ต้นแบบเกมเว็บ 3D เวอร์ชัน 0.3.0** · [เล่นบน GitHub Pages](https://madcatzy111.github.io/Battle-fight-School-Of-Rock-/)
 
-## World scale
+เลือกชื่อ สีผม และสถาบัน จากนั้นกดเริ่มเล่น เดินไปหาอาจารย์ที่จุดสีทองใกล้สกูตเตอร์ เปิดเมนูโรงเรียนเพื่อเรียนและรับเควส ทดสอบทั้ง 4 เวฟและบอสที่เมืองแรกก่อนเดินทาง ข้อมูลตัวละครบันทึกในเบราว์เซอร์หนึ่งช่อง เปลี่ยนชื่อหรือสถาบันแล้วตอบตกลงจะเริ่มเซฟใหม่
 
-- 20 columns × 20 rows = 400 zones.
-- Each zone is 256 m × 256 m.
-- Total playable footprint: 5,120 m × 5,120 m (about 26.2 km²).
-- The central 4 × 4 zone district is reserved for the School Of Rock vocational college.
-- City districts include Western City, Riverside City, Chinatown City, an industrial district, Boyaland, Country Tree and Fishing Jerry.
-- The existing canal and player movement/camera/collision systems remain part of the runtime.
+| การเล่น | คอมพิวเตอร์ | มือถือ |
+| --- | --- | --- |
+| เดินและขับรถ | WASD หรือปุ่มลูกศร | จอยซ้าย |
+| หมุนและปรับกล้อง | ลากเมาส์ ลูกกลิ้ง V | ลากพื้นที่ว่างหรือแตะ ◉ |
+| โต้ตอบและขึ้นลงรถ | E | แตะคำสั่งกลางจอ |
+| วิ่ง กระโดด | Shift, Space | วิ่ง โดด |
+| ต่อคอมโบ | J และ K | ต่อย เตะ |
+| แผนที่และเมนู | M และ Tab | แผนที่มุมขวาและเมนู |
+| ก่อเหตุในเกม | F ใกล้ร้านหรือ NPC | เมนูงาน RP |
 
-## Blender 2.79 asset authoring
+## พื้นที่และความคืบหน้า
 
-The scene and GLB authoring script is:
+- ใช้สเกลเดิม 20 × 20 โซน ขนาดโซนละ 256 ม. รวม 5.12 × 5.12 กม. มี 400 ตำแหน่งจากแม่แบบพื้นที่ 16 ชุด อาคารและถนนใช้ชิ้นส่วนร่วมกัน
+- เดินทางอิสระทุกเมือง เงื่อนไขเลเวลใช้กับเควสเท่านั้น ช่างกลริมน้ำ เทคนิคตะวันตก ช่างศิลป์เยาวราช และบูรพายานยนต์ มีสีเสื้อและชื่อบทต่างกัน ใช้รูปแบบเควสตัวอย่างเดียวกัน
+- หนึ่งวินาทีในเกมเดินเวลา 2 นาที คาบเรียนเริ่มทุกชั่วโมง 08.00–12.00 น. จบ 13.00 น. เมื่ออยู่ในเขตสถาบันตัวเอง กดเข้าเรียนได้คาบละหนึ่งครั้ง พักข้ามไปคาบถัดไปได้
+- งานส่งของมีจุดหมายบนแผนที่ งานประจำจุดใช้เวลาและให้รางวัล ซื้ออาหาร ยา เครื่องแต่งกาย พาหนะ และไอเทมได้ที่เมนู ระบบบ้าน ของตกแต่ง และอุปกรณ์ต่อสู้ยังเป็นสถานะในเซฟ ยังไม่มีห้องแต่งบ้านหรือโมเดลอุปกรณ์แยกทุกชนิด
+- Battle Royale และ 4 vs 4 เป็นสนามทดลอง มีบอตที่จำลองแยกในเครื่อง แข่งรถเป็นการจับเวลาผ่านสามจุด ยังไม่มีลีกหรืออันดับกลาง
 
-`blender/2_79/build_world_assets.py`
+## เล่นกับเพื่อน
 
-This script is specifically written for the Blender 2.79 Python API. It builds:
-- the 20 × 20 world terrain, asphalt road grid and raised sidewalks;
-- a deep 5.5 m canal with animated reflective water, sloped concrete banks, a submerged bed and instanced access ladders for entering and exiting the water;
-- a large vocational campus with separate administration, classroom, engineering, mechanical, computer, canteen and automotive buildings;
-- football field, basketball court, campus roads, parking bays, gate and guardhouse;
-- convenience store, Thai local shop, gas station, shophouses, apartments, mechanic workshop, market stall and bus stop;
-- tropical trees, palms, bushes, street lamps and electric poles;
-- GLB export targets for the runtime asset registry.
+เลือก **ออนไลน์กับเพื่อน** ก่อนเข้าเมือง ระบบใช้ PeerJS จับคู่กลุ่มสาธารณะอัตโนมัติ โฮสต์หนึ่งคนและผู้ร่วมอีกสูงสุดเจ็ดคน ใช้ชื่อเล่น ผู้เข้าร่วมอาจเห็น IP ของกันและกัน หากต่อไม่ได้ยังเล่นคนเดียวได้ สำหรับการนัดพบ ให้เลือกเมืองเดียวกันบนแผนที่แล้วดูจำนวนผู้เล่นที่แถบด้านบน
 
-Run it from the repository root using Blender 2.79:
+ส่งตำแหน่ง ท่าทาง HP การท้าสู้ และเหตุการณ์ตลาดและพื้นที่ระหว่างไคลเอนต์ ผู้เล่นคนแรกทำหน้าที่โฮสต์ โหมดโลกอิสระเปิด PvP ต่างสถาบัน ยกเว้นแก๊งเดียวกัน โฮสต์อาจหลุดหรือเปลี่ยนได้ การเชื่อมต่อขึ้นอยู่กับเครือข่ายและบริการจับคู่ บางเครือข่ายอาจเข้าร่วมไม่ได้
 
-```bash
-blender -b --python blender/2_79/build_world_assets.py
+เควส NPC เวลา ตำรวจ บอต ยานพาหนะของโลก และเศรษฐกิจยังจำลองในเครื่อง การซื้อขายและยึดพื้นที่เป็นการสาธิตชั่วคราว ไม่มีระบบยืนยันธุรกรรมถาวรหรือเซิร์ฟเวอร์ตัดสินผล หลีกเลี่ยงของมูลค่าจริงและข้อมูลส่วนบุคคล ยังเป็นต้นแบบกลุ่มเล็กสำหรับทดสอบ
+
+## สร้างฉากด้วย Blender 2.79b
+
+รันจากรากของโปรเจกต์ด้วย Blender 2.79b ที่ใช้ Python 3.5.3 ในตัว
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P blender/2_79/build_world_assets.py
 ```
 
-The script saves the editable scene to `blender/2_79/output/BattleFightWorld20x20.blend`.
+- [สคริปต์สร้างเมือง](blender/2_79/build_world_assets.py) ใช้ BMesh, Cycles, Principled, Bump และ Emission สร้างชิ้นส่วนแยก ส่งข้อมูล mesh, normal, PBR, joint และ placement โดยตรง
+- [ฉาก Blender](blender/2_79/output/SchoolOfRock279.blend) เปิดฉาก School of Rock เพื่อดูโลก กลุ่มโมเดลแก้ไขได้ใน Outliner การรันสคริปต์ใหม่จะเขียนทับไฟล์ผลลัพธ์ ควรเก็บงานแก้ด้วยมือแยกต่างหาก
+- [แพ็กเว็บ](public/world/sor279.bin) คือ JSON บีบอัดแบบ gzip ที่เก็บดัชนีสามเหลี่ยมของเมชต้นทาง โหลดครั้งเดียวแล้วใช้ instance และคัดพื้นที่นอกกล้อง ไม่ใช้ตัวลดจำนวนหน้า พื้นผิวและแสงในเว็บใช้ shader แบบเรียลไทม์ รูปลักษณ์จึงต่างจากภาพเรนเดอร์ Cycles
+- แกนในข้อมูลเว็บเป็นเมตร +Y ขึ้น +Z ใต้ ฉาก Blender แปลงเป็น Z ขึ้น ป้ายภาษาไทยบนเว็บวาดด้วยฟอนต์ Kanit ป้ายในฉากต้นทางเป็นแผ่นสำหรับวางข้อความ เสียงในเกมสังเคราะห์ด้วย Web Audio
 
-The build script also renders two real Blender 2.79 Cycles previews after saving the scene: `blender/2_79/output/BattleFight_Campus_Preview.png` (1280×720, campus camera) and `blender/2_79/output/BattleFight_City20x20_Overview.png` (1600×900, orthographic city overview framed to the 5.12km map), each at 16 samples. Both camera objects are retained in the saved `.blend` project; the campus camera is left active.` and attempts to export the GLB models to `public/assets/models/`.
+## เว็บและการทดสอบ
 
-**Blender compatibility:** use Blender 2.79 and a glTF 2.0 exporter addon compatible with that Blender version. The script has not been validated in a live Blender 2.79 session yet. The Blender-to-glTF axis conversion is accounted for in the school entrance spawn and collision footprints.
+ใช้ Node 22 ขึ้นไป เว็บเข้าใช้งานผ่าน index.html และ src/game/main.js ส่วน React เดิมเก็บไว้เป็นต้นแบบอ้างอิงและยังผ่านการตรวจชนิดข้อมูล
 
-## Real-world asset and PBR texture requirements
-
-The procedural builder creates detailed mesh-based starter assets. For photorealistic production quality, supply licensed, high-quality PBR texture maps and replace hero assets with licensed production GLBs as appropriate. The script generates deterministic 256×256 tiling starter PBR maps for asphalt, grass, concrete and brick when artist-supplied maps are absent. It also creates UVs on box-based meshes before GLB export. These generated maps are procedural starter materials, not photographic scans. For final photorealistic quality, replace them with licensed scanned PBR textures. The script can also read artist-supplied source textures from:
-
-`assets_src/textures/`
-
-Expected source names include `asphalt_basecolor.jpg`, `asphalt_normal.jpg`, `asphalt_roughness.jpg`, and corresponding `grass_*`, `concrete_*`, `brick_*`, `glass_*` and `metal_*` maps. Check each third-party asset licence before committing it.
-
-Recommended sources for properly licensed materials and models:
-- https://polyhaven.com/
-- https://ambientcg.com/
-
-## Runtime
-
-```bash
-npm install
+```sh
+npm ci
+npm test
+npm run build
 npm run dev
 ```
 
-The temporary prototype HUD/menu overlays have been removed. The Canvas, player controller, third-person camera, world streaming and canal remain. The new combat/MMO HUD is intentionally deferred until the city layout and assets are established.
+รัน build เพื่อทดสอบข้อมูลโลก กฎเกม และสร้าง dist สำหรับ GitHub Pages หรือ Cloudflare Pages ด้วย relative base ใช้ Node 22, คำสั่ง npm run build และโฟลเดอร์ dist เมื่อเตรียมไว้บนโฮสต์อื่น การเผยแพร่เวอร์ชันนี้ใช้เฉพาะ GitHub Pages จาก main ผ่าน workflow เดิม ตัวแปร VITE_PEER_HOST ใช้กับ PeerServer ภายในเครื่องพอร์ต 9000 สำหรับทดสอบเท่านั้น ให้เว้นว่างสำหรับเว็บสาธารณะ
 
-## Asset status
-
-The repository contains the GLB loader and the asset manifest. The generated binary GLB files and real downloaded PBR images are not checked in by this change. Run the Blender script and provide the optional licensed texture maps before expecting the detailed models to appear in the browser.
+ทดสอบบนเบราว์เซอร์ที่รองรับ WebGL 2 การจำลองขนาดจอมือถือใช้ตรวจตำแหน่งปุ่มและการสัมผัส ยังต้องวัด FPS อุณหภูมิ และหน่วยความจำบนมือถือจริงก่อนกำหนดสเปกขั้นต่ำ

@@ -1,0 +1,1282 @@
+import { Vector3 } from 'three'
+import { uniforms, pose } from './view.js'
+import { bind } from './controls.js'
+import { lobby } from './net.js'
+import { sound } from './sound.js'
+import {
+  attend,
+  canDuel,
+  clamp,
+  courses,
+  foods,
+  gain,
+  initial,
+  jobs,
+  lesson,
+  loot,
+  minLevel,
+  shop,
+  story,
+} from './rules.js'
+
+const { PI, sin, cos, hypot, atan2, floor, abs } = Math
+const timeString = (m) =>
+  [floor(m / 60) % 24, floor(m) % 60].map((n) => String(n).padStart(2, '0')).join(':')
+const modes = ['โลกอิสระ', 'Battle Royale', '4 vs 4', 'แข่งรถ']
+const rivals = ['นักเลงข้างถนน', 'เด็กแว้น', 'แก๊งขาสั้น', 'แก๊งมาเฟีย', 'หัวหน้าแก๊ง']
+const tabs = ['ตัวละคร', 'แผนที่', 'โรงเรียน', 'งาน RP', 'ร้านค้า', 'อุปกรณ์', 'แก๊ง', 'แข่งขัน', 'ตลาด']
+export function play({ db, view, player, scooter, taxi, train, $, key, save, profile, online }) {
+  const p = Object.assign(initial(profile), save, profile),
+    panel = $('panel'),
+    audio = sound()
+  const peers = new Map(),
+    cam = view.camera,
+    scene = view.scene
+  const hairTones = ['#382332', '#134c79', '#9a452a', '#342144', '#142326']
+  const places = db.sites,
+    home = () => places[p.school],
+    v = new Vector3()
+  const distance = (o) => hypot(p.x - o.x, p.z - o.z)
+  let theta = -0.26,
+    tilt = 0.65,
+    zoom = 10,
+    targetAngle = PI,
+    angle = PI,
+    mode = 0,
+    team = 0
+  let jumpY = 0,
+    vy = 0,
+    swim = false,
+    ride = 0,
+    velocity = 0,
+    speed = 0,
+    steps = 0,
+    action = 0,
+    didKick = false,
+    chain = 0
+  let t = 0,
+    lastHit = -10,
+    lastSave = 0,
+    lastUI = -1,
+    lastNet = -1,
+    noticeTimer,
+    foes = [],
+    civilians = [],
+    drops = [],
+    quest,
+    job,
+    match
+  let wanted = 0,
+    police = null,
+    guide,
+    station,
+    topic = 0,
+    selected,
+    flag = -1,
+    sale = '',
+    buy = '',
+    sold = '',
+    item = '',
+    stamp = 0,
+    target = ''
+  const notice = (text) => {
+    clearTimeout(noticeTimer)
+    $('message').textContent = text
+    $('message').hidden = false
+    noticeTimer = setTimeout(() => ($('message').hidden = true), 2850)
+    if (panel.open) $('title').textContent = text
+  }
+  const net = online ? lobby(receive, notice) : null
+  const liveCanvas = $('art'),
+    brush = liveCanvas.getContext('2d')
+  function artwork(fraction) {
+    liveCanvas.hidden = false
+    const w = liveCanvas.width,
+      h = liveCanvas.height
+    brush.fillStyle = '#eeddc4'
+    brush.fillRect(0, 0, w, h)
+    brush.save()
+    brush.beginPath()
+    brush.rect(0, 0, w * fraction, h)
+    brush.clip()
+    const sunset = brush.createLinearGradient(0, 0, 0, h)
+    sunset.addColorStop(0, '#8057af')
+    sunset.addColorStop(0.55, '#ffa067')
+    sunset.addColorStop(1, '#268697')
+    brush.fillStyle = sunset
+    brush.fillRect(0, 0, w, h)
+    brush.beginPath()
+    brush.arc(w * 0.63, h * 0.45, 21, 0, PI * 2)
+    brush.fillStyle = '#ffdf93'
+    brush.fill()
+    for (let j = 0; j < 22; j++) {
+      const y = 30 + sin(j * 4.8) * 27 + 22
+      brush.fillStyle = '#24344f'
+      brush.fillRect(j * 12, y, 12, 92 - y)
+      brush.fillStyle = '#ffcc77'
+      brush.fillRect(j * 12 + 4, y + 4, 4, 3)
+      brush.fillStyle = '#ffde9188'
+      brush.fillRect(w * 0.53 + sin(j) * 18, 95 + j * 2, 19, 1)
+    }
+    brush.restore()
+  }
+  const saveGame = () => {
+    try {
+      localStorage.setItem(key, JSON.stringify(p))
+    } catch {
+      notice('บันทึกไม่ได้ โปรดตรวจพื้นที่จัดเก็บ')
+    }
+  }
+  const city = () =>
+    db.zones[clamp(floor((p.z + 2560) / 256), 0, 19) * 20 + clamp(floor((p.x + 2560) / 256), 0, 19)][3]
+  const at = (site, r) => hypot(site[0] - p.x, site[1] - p.z) < r
+  function collect(xp, cash) {
+    const before = p.level
+    gain(p, xp, cash)
+    audio.tone(360, 0.25, 880)
+    notice(`${p.level > before ? 'เลเวลอัป!  ' : ''}+${xp} EXP  •  +฿${cash}`)
+    saveGame()
+  }
+  const addModel = (k) => {
+    const ob = view.mesh(k)
+    scene.add(ob)
+    return ob
+  }
+  const ring = addModel('drop'),
+    traffic = addModel('taxi')
+  ring.visible = false
+  function actor(name, color, x, z, kind, hp = 100) {
+    const variant = kind === 'peer' ? 0 : name.charCodeAt(name.length - 1) % 5
+    const av = view.human(color, hairTones[variant]),
+      tag = document.createElement('span')
+    av.root.scale.setScalar(kind === 'guide' ? 1.07 : kind === 'npc' ? 0.91 + variant * 0.036 : 1)
+    av.bag.visible = kind === 'npc' && variant % 2 === 0
+    av.root.position.set(x, 0, z)
+    av.root.rotation.y = PI
+    av.cap.visible = kind === 'guide' || kind === 'police'
+    $('targets').append(tag)
+    tag.style.setProperty('--c', color)
+    return { ...av, name, kind, x, z, tag, hp, max: hp, hit: -10, spawnX: x, spawnZ: z }
+  }
+  function erase(a) {
+    if (!a) return
+    scene.remove(a.root)
+    a.tag.remove()
+    if (a.car) scene.remove(a.car)
+  }
+  function clear(a) {
+    a.forEach(erase)
+    a.length = 0
+  }
+  function replaceAvatar() {
+    scene.remove(player.root)
+    player = view.human(
+      p.uniform ? ['', '#17202a', '#ffe5b5', '#ae404a'][p.uniform] : uniforms[p.school],
+      hairTones[p.hair],
+    )
+    player.cap.visible = p.cap
+    player.bag.visible = p.bag
+  }
+  replaceAvatar()
+  function populate() {
+    erase(guide)
+    guide = null
+    clear(civilians)
+    drops.forEach((d) => scene.remove(d.mesh))
+    drops = []
+    const i = city(),
+      [a, b] = places[i]
+    const near = at([a, b], 65),
+      x = near ? a : p.x,
+      z = near ? b : p.z
+    station = [x, z]
+    if (near)
+      guide = actor(i < 4 ? 'อาจารย์ • รับเควส' : 'หัวหน้าชุมชน', '#dd8939', a + 1.5, b - 4.3, 'guide')
+    for (let j = 0; j < 3; j++) {
+      const n = actor(
+        ['พ่อค้า', 'ชาวเมือง', 'ช่างฝึกงาน'][j],
+        ['#1c9387', '#9e3e53', '#4a7194'][j],
+        x + (j === 0 ? -3 : 1.1),
+        z - 10 + j * 9.8,
+        'npc',
+      )
+      n.phase = j * 2
+      civilians.push(n)
+    }
+    loot.forEach((name, j) => {
+      const mesh = addModel('drop'),
+        d = { name, x: x - 2 + (j % 2) * 4, z: z + 4 + floor(j / 2) * 6, mesh }
+      mesh.position.set(d.x, 0.12, d.z)
+      drops.push(d)
+    })
+    if (!quest && !match) {
+      clear(foes)
+      foes.push(actor(rivals[i % 4], '#a7263c', x - 1, z - 12, 'enemy', 60))
+    }
+  }
+  function travel(x, z) {
+    p.x = x
+    p.z = z
+    view.stream(x, z, true)
+    ride = 0
+    velocity = jumpY = vy = 0
+    scooter.position.set(x - 1.62, 0, z - 0.68)
+    scooter.rotation.y = PI - 0.25
+    taxi.position.set(x - 9.4, 0, z - 2)
+    taxi.rotation.y = PI
+    theta = -0.26
+    angle = targetAngle = PI
+    populate()
+    saveGame()
+  }
+  travel(...(Number.isFinite(p.x) && Number.isFinite(p.z) ? [p.x, p.z] : home()))
+  const netState = () => ({
+    x: p.x,
+    z: p.z,
+    hp: p.hp,
+    angle,
+    school: p.school,
+    name: p.name,
+    crew: p.crew,
+    mode,
+    team,
+    cap: p.cap,
+    bag: p.bag,
+    ride,
+    speed,
+    attack: action,
+    kick: didKick,
+    stamp,
+    target,
+    flag,
+    sale,
+    buy,
+    sold,
+    item,
+  })
+  function receive(id, m) {
+    let a = peers.get(id)
+    if (!a) {
+      a = actor(m.name, uniforms[m.school], m.x, m.z, 'peer')
+      peers.set(id, a)
+      notice(m.name + ' เข้าร่วมเมือง')
+    }
+    a.last = t
+    a.info = m
+    a.x = m.x
+    a.z = m.z
+    a.hp = m.hp
+    a.cap.visible = m.cap
+    a.bag.visible = m.bag
+    if (a.ride !== m.ride) {
+      if (a.car) scene.remove(a.car)
+      a.ride = m.ride
+      a.car = m.ride ? addModel(m.ride === 1 ? 'scooter' : 'taxi') : null
+    }
+    if (
+      m.target === net.id &&
+      m.stamp !== a.stamp &&
+      distance(a) < 3.7 &&
+      canDuel(m, netState()) &&
+      t - (a.damage ?? -1) > 0.3
+    ) {
+      a.stamp = m.stamp
+      a.damage = t
+      hurt(m.kick ? 15 : 11)
+    }
+    if (m.crew && m.flag >= 0 && m.flag < 8) p.land[m.flag] = m.crew
+    if (sale && m.item === sale && m.buy === net.id && p.items.includes(sale)) {
+      const old = sale
+      sale = ''
+      p.items.splice(p.items.indexOf(old), 1)
+      if (p.gear === old) p.gear = ''
+      sold = id
+      item = old
+      p.money += 100
+      notice('ขาย ' + old + ' แล้ว')
+      saveGame()
+      setTimeout(() => {
+        sold = ''
+        item = ''
+      }, 2400)
+    }
+    if (m.sold === net.id && buy === id && m.item === a.order && p.money >= 100) {
+      buy = ''
+      p.money -= 100
+      p.items.push(m.item)
+      notice('รับ ' + m.item + ' แล้ว')
+      saveGame()
+    }
+  }
+  function water(x, z) {
+    return view.nearby.some((o) => o.type === 'water' && abs(x - o.x) < 13.97 && abs(z - o.z) < 27)
+  }
+  function blocked(x, z) {
+    const radius = ride === 2 ? 1.08 : ride ? 0.52 : 0.3
+    return (
+      abs(x) > 2558 ||
+      abs(z) > 2558 ||
+      (ride && water(x, z)) ||
+      view.blockers.some(([a, b, w, h]) => abs(a - x) < w + radius && abs(b - z) < h + radius)
+    )
+  }
+  function move(dx, dz) {
+    if (!blocked(p.x + dx, p.z)) p.x += dx
+    if (!blocked(p.x, p.z + dz)) p.z += dz
+  }
+  function drive(id) {
+    ride = id
+    velocity = 0
+    if (!id) {
+      for (const [dx, dz] of [
+        [1.65, 0],
+        [-1.65, 0],
+        [0, 2.8],
+        [0, -2.8],
+      ]) {
+        if (!blocked(p.x + dx, p.z + dz)) {
+          p.x += dx
+          p.z += dz
+          break
+        }
+      }
+    } else {
+      const ob = ride === 1 ? scooter : taxi
+      p.x = ob.position.x
+      p.z = ob.position.z
+      targetAngle = angle = ob.rotation.y
+      theta = angle - PI
+      notice('W / S เร่ง–ถอย • A / D เลี้ยว • E ลงรถ')
+    }
+  }
+  function crime() {
+    if (ride || match || quest || job) return
+    const o = [
+      ...civilians,
+      ...view.nearby.filter((n) => ['inn', 'hall', 'mini', 'garage', 'cart'].includes(n.type)),
+    ].find((n) => distance(n) < 3.5)
+    if (!o || wanted > 0) return notice('เข้าใกล้ร้านหรือ NPC เมื่อไม่มีดาว')
+    if (o.kind === 'npc') o.flee = t + 7
+    p.money += o.name === 'ธนาคาร' ? 480 : o.name === 'ร้านทอง' ? 310 : 125
+    alertPolice()
+  }
+  function alertPolice() {
+    wanted = 28
+    if (!police) police = actor('ตำรวจ', '#584234', p.x - 2, p.z + 10, 'police')
+    notice('ถูกตามจับ • ออกจากพื้นที่ให้พ้นระยะ')
+  }
+  function release() {
+    erase(police)
+    police = null
+    wanted = 0
+  }
+  function fail(reason) {
+    clear(foes)
+    clear(allies)
+    quest = match = job = null
+    mode = 0
+    release()
+    p.hp = p.sp = 100
+    p.money = Math.max(0, p.money - 80)
+    travel(...home())
+    notice(reason + ' • กลับสถาบัน −฿80')
+  }
+  function hurt(n) {
+    const shield = Math.min(n, p.armor)
+    p.armor -= shield
+    p.hp = clamp(p.hp - n + shield)
+    $('profile').animate([{ filter: 'brightness(2) sepia(1)' }, { filter: 'none' }], 230)
+    if (!p.hp) fail('หมดแรง')
+  }
+  function wave() {
+    const j = quest.wave
+    const n = j === 5 ? 1 : 1 + floor(j / 2)
+    for (let k = 0; k < n; k++) {
+      const f = actor(
+        rivals[j - 1],
+        j === 5 ? '#2d2232' : '#a4343b',
+        p.x + (k - (n - 1) * 0.5) * 2.1,
+        p.z - 5 - k,
+        'enemy',
+        j === 5 ? 130 : 28 + 6 * j,
+      )
+      if (j === 5) {
+        f.root.scale.setScalar(1.24)
+        f.cap.visible = true
+      }
+      foes.push(f)
+    }
+    notice(j === 5 ? 'LAST BOSS' : 'WAVE ' + j + ' / 4')
+  }
+  function accept() {
+    if (quest || job || match || wanted || ride) return notice('จบกิจกรรมเดิมและลงรถก่อน')
+    if (!guide || distance(guide) > 3.4) return notice('ไปหาอาจารย์หรือหัวหน้าชุมชน')
+    if (p.level < minLevel[city()]) return notice('ปลดล็อกเลเวล ' + minLevel[city()])
+    clear(foes)
+    quest = { name: story[p.school], wave: 1 }
+    panel.close()
+    wave()
+  }
+  function strike(kick) {
+    if (ride || swim || p.sp < 7 || t - lastHit < 0.34 || panel.open) return
+    chain = t - lastHit < 1.18 ? (chain % 4) + 1 : 1
+    didKick = kick
+    lastHit = t
+    action = 0.01
+    p.sp -= 7
+    audio.tone(kick ? 173 : 145, 0.157, 38, 0.4)
+    const options = [
+      ...foes,
+      ...[...peers.values()].filter((a) => canDuel(a.info, netState())),
+      ...(police ? [police] : []),
+    ]
+    const reach = shop.slice(0, 12).includes(p.gear) && p.condition > 0 ? 10 : 2.64
+    const a = options
+      .filter((n) => n.hp > 0 && distance(n) < (n.kind === 'peer' ? 2.64 : reach))
+      .sort((a, b) => distance(a) - distance(b))[0]
+    if (!a) return
+    if (p.gear) p.condition = clamp(p.condition - 2)
+    angle = targetAngle = atan2(a.x - p.x, a.z - p.z)
+    if (a.kind === 'peer') {
+      target = [...peers].find(([, n]) => n === a)[0]
+      stamp++
+      return
+    }
+    a.hp -= (kick ? 16 : 12) + chain * 3 + p.power * 3 + (p.gear && p.condition > 0 ? 8 + p.finish : 0)
+    a.root.rotation.z = 0.19
+    a.stun = t + 0.27
+    if (a.hp <= 0) {
+      if (a === police) {
+        erase(police)
+        police = null
+        alertPolice()
+        return
+      }
+      erase(a)
+      foes.splice(foes.indexOf(a), 1)
+      collect(16, 28)
+      if (!foes.length && quest) {
+        if (quest.wave < 5) {
+          p.sp = clamp(p.sp + 65)
+          p.hp = clamp(p.hp + 15)
+          quest.wave++
+          wave()
+        } else {
+          quest = null
+          p.items.push('ตราสถาบัน')
+          collect(160, 420)
+        }
+      }
+    }
+  }
+  function updateAI(dt) {
+    for (const a of [...foes, ...(police ? [police] : [])]) {
+      const d = distance(a),
+        cop = a === police
+      const chasing = d < (cop ? 32 : quest || match ? 46 : 6) && !swim
+      a.root.rotation.z *= 0.78
+      let pace = 0
+      if (chasing && !(a.stun > t)) {
+        a.root.rotation.y = atan2(p.x - a.x, p.z - a.z)
+        if (d > 1.36) {
+          const k = (dt * (cop ? 3.92 : 2.1)) / d
+          a.x += (p.x - a.x) * k
+          a.z += (p.z - a.z) * k
+          pace = 1
+        } else if (t - a.hit > 1.42) {
+          if (cop) {
+            fail('ถูกจับ')
+            return
+          }
+          a.hit = t
+          hurt(quest?.wave === 5 ? 11 : 6)
+          if (!foes.includes(a)) return
+        }
+      }
+      a.root.position.set(a.x, 0, a.z)
+      pose(a, t, pace, clamp((t - a.hit) * 2.74, 0, 1))
+      if (cop) {
+        wanted = Math.max(0, wanted - dt * (d > 14 ? 3 : 1))
+        if (!wanted) {
+          release()
+          notice('พ้นการตามจับแล้ว')
+        }
+      }
+    }
+    if (guide) {
+      if (distance(guide) < 9) guide.root.rotation.y = atan2(p.x - guide.x, p.z - guide.z)
+      pose(guide, t, 0)
+    }
+    for (const n of civilians) {
+      const fleeing = t < n.flee
+      n.z = n.spawnZ + sin(t * 0.52 + n.phase) * 2.46 + (fleeing ? 5 : 0)
+      n.root.position.z = n.z
+      n.root.rotation.y = cos(t * 0.52 + n.phase) > 0 ? 0 : PI
+      pose(n, t, 0.48)
+    }
+    for (const d of drops) d.mesh.rotation.y = t * 2
+    for (const [id, a] of peers) {
+      if (t - a.last > 9) {
+        erase(a)
+        peers.delete(id)
+        continue
+      }
+      const m = a.info
+      a.root.visible = m.ride !== 2 && distance(a) < 52
+      a.root.position.lerp(v.set(m.x, 0, m.z), Math.min(1, dt * 16))
+      a.root.rotation.y = m.angle
+      if (a.car) {
+        a.car.visible = distance(a) < 52
+        a.car.position.copy(a.root.position)
+        a.car.rotation.y = m.angle
+      }
+      pose(a, t, m.speed, m.attack, m.kick, 0, 0, false, !!m.ride)
+    }
+
+    if (hypot(station[0] - p.x, station[1] - p.z) > 55 && !quest && !match) populate()
+  }
+  function interact() {
+    if (ride) return { label: 'ลงรถ', run: () => drive(0) }
+    const opts = []
+    function option(o, label, run, r = 3.1) {
+      if (o && distance(o) <= r) opts.push({ label, run, d: distance(o) })
+    }
+    if (!quest && (!match || mode === 3))
+      option(scooter.position, 'ขี่สกูตเตอร์', () =>
+        p.wear > 0 ? drive(1) : notice('ซ่อมรถที่เมนูโรงเรียน'),
+      )
+    if (!match && !quest)
+      option(
+        taxi.position,
+        p.garage ? 'ขับรถ' : 'ชิงรถ NPC',
+        () => {
+          drive(2)
+          if (!p.garage) alertPolice()
+        },
+        3.7,
+      )
+    option(guide, guide?.name, () => menu(2), 3.4)
+    for (const d of drops)
+      option(
+        d,
+        'เก็บ ' + d.name,
+        () => {
+          p.items.push(d.name)
+          p.gear = d.name
+          scene.remove(d.mesh)
+          drops.splice(drops.indexOf(d), 1)
+          notice('เก็บ ' + d.name)
+        },
+        1.72,
+      )
+    for (const o of view.nearby) {
+      if (['water', 'lamp'].includes(o.type)) continue
+      option(
+        o,
+        o.type === 'platform' ? 'สถานีรถไฟฟ้า' : o.name,
+        () => menu(o.type === 'college' ? 2 : o.type === 'platform' ? 1 : 4),
+        o.type === 'platform' ? 4 : 3.3,
+      )
+    }
+    return opts.sort((a, b) => a.d - b.d)[0]
+  }
+  function use() {
+    interact()?.run()
+  }
+  function jump() {
+    if (!ride && !vy && !jumpY && !swim && p.sp >= 11) {
+      vy = 6.26
+      p.sp -= 11
+      audio.tone(180, 0.17, 380)
+    }
+  }
+  const input = bind($, {
+    jump,
+    use,
+    menu,
+    strike,
+    crime,
+    camera() {
+      tilt = tilt > 0.5 ? 0.23 : 0.74
+      zoom = tilt > 0.5 ? 11 : 5.7
+    },
+    turn(a, b) {
+      theta += a
+      tilt = clamp(tilt + b, 0.12, 1.29)
+    },
+    zoom(a) {
+      zoom = clamp(zoom + a, 3.4, 18)
+    },
+  })
+  function motion(dt) {
+    const [right, down, run] = input(),
+      mag = hypot(right, down),
+      k = Math.max(1, mag)
+    swim = water(p.x, p.z) && !jumpY && !ride
+    const sprint = run && p.sp > 1
+    speed = mag ? Math.min(1, mag) * (sprint ? 1 : 0.72) : 0
+    if (ride) {
+      const ob = ride === 1 ? scooter : taxi,
+        maxSpeed = (ride === 1 ? 16 : 26) + Math.min(6, p.rideStyle)
+      velocity = clamp(velocity - down * dt * 12, -6, maxSpeed)
+      velocity *= Math.exp(-dt * (down ? 0.22 : 2.1))
+      angle -= right * dt * 1.88 * (velocity < 0 ? -1 : 1)
+      targetAngle = angle
+      const diff = angle - PI - theta
+      if (mag) theta += atan2(sin(diff), cos(diff)) * Math.min(1, dt * 4)
+      const steps = Math.ceil((abs(velocity) * dt) / 0.35)
+      for (let i = 0; i < steps; i++)
+        move((sin(angle) * velocity * dt) / steps, (cos(angle) * velocity * dt) / steps)
+      ob.position.set(p.x, 0, p.z)
+      ob.rotation.y = angle
+      if (ride === 1) {
+        p.wear = clamp(p.wear - abs(velocity) * dt * 0.008)
+        if (!p.wear) drive(0)
+      }
+    } else if (mag && t - lastHit > 0.19) {
+      const dx = (right * cos(theta) + down * sin(theta)) / k,
+        dz = (down * cos(theta) - right * sin(theta)) / k
+      const rate = swim ? 2.44 : sprint ? 6.9 : 3.84
+      move(dx * rate * dt, dz * rate * dt)
+      targetAngle = atan2(dx, dz)
+      const diff = targetAngle - angle
+      angle += atan2(sin(diff), cos(diff)) * Math.min(1, dt * 16)
+      steps += dt * rate
+      if (steps > 1.5) {
+        steps = 0
+        audio.tone(swim ? 185 : 90, 0.092, 37, 0.11)
+      }
+    }
+    if (vy || jumpY) {
+      vy -= 16 * dt
+      jumpY += vy * dt
+      if (jumpY <= 0) {
+        jumpY = 0
+        vy = 0
+      }
+    }
+    const tired = Math.min(p.food, p.rest, p.water) < 10
+    const drain = swim ? 3 : !ride && mag && sprint ? 9 : t - lastHit > 0.6 ? (tired ? -3 : -10) : 0
+    p.sp = clamp(p.sp - drain * dt)
+    if (swim && !p.sp) {
+      p.sp = 40
+      travel(...home())
+      notice('หมดแรงในน้ำ • กลับสถาบัน')
+    }
+    p.food = clamp(p.food - 0.036 * dt)
+    p.water = clamp(p.water - 0.057 * dt)
+    p.rest = clamp(p.rest - 0.024 * dt)
+    player.root.position.set(p.x, jumpY - (swim ? 0.98 : 0), p.z)
+    player.root.rotation.y = angle
+    player.root.visible = ride !== 2
+    action = clamp((t - lastHit) / 0.36, 0, 1)
+    pose(player, t * (sprint ? 1.35 : 1), speed, action, didKick, chain, jumpY * 0.82, swim, !!ride)
+    if (didKick && chain === 4 && action < 1) player.root.rotation.y += action * PI * 2
+    const radius = zoom * (ride ? 1.27 : 1)
+    cam.position.set(
+      p.x + sin(theta) * cos(tilt) * radius,
+      0.89 + sin(tilt) * radius,
+      p.z + cos(theta) * cos(tilt) * radius,
+    )
+    cam.lookAt(p.x, 0.91 + jumpY * 0.27, p.z)
+    const column = 128 + Math.round((p.x - 128) / 256) * 256
+    train.position.set(column, 7.83, p.z + ((((t * 11 - p.z) % 174) + 174) % 174) - 87)
+    train.visible =
+      view.nearby.some((n) => n.type === 'platform' && abs(n.x - column) < 7) ||
+      ([0, 1, 2, 6].includes(city()) && abs(column - p.x) < 55)
+    traffic.position.set(
+      Math.round(p.x / 64) * 64 + 2.48,
+      0,
+      p.z + ((((t * 6 - p.z) % 100) + 100) % 100) - 50,
+    )
+    audio.update(p.mute, velocity, ride, swim || city() === 0 || city() === 5)
+  }
+
+  function startJob(i) {
+    if (match || quest || wanted || job) return notice('ทำกิจกรรมเดิมให้จบก่อน')
+    const x = p.x,
+      z = p.z,
+      far = places[city() === 0 ? 6 : 0],
+      angle = Math.round((x - 12) / 64) * 64 + 32
+    const list = [
+      [angle - 20, z - 42],
+      [angle - 20, z + 73],
+      [angle - 20, z - 118],
+      [x, z],
+      [x, z],
+      [x, z],
+      far,
+      [x, z],
+    ]
+    const goal = list[i]
+    if (i < 3) {
+      const sign = goal[1] < 0 ? -1 : 1
+      if (abs(goal[1]) > 2530) goal[1] = z - sign * 42
+      if (abs(goal[0]) > 2530) goal[0] -= Math.sign(goal[0]) * 64
+    }
+    job = {
+      name: jobs[i],
+      id: i,
+      x: clamp(goal[0], -2540, 2540),
+      z: clamp(goal[1], -2540, 2540),
+      duration: [0, 0, 0, 9, 15, 12, 0, 20][i],
+      done: 0,
+    }
+    panel.close()
+    notice(jobs[i] + (job.duration ? ' • อยู่บริเวณนี้จนเสร็จ' : ' • ตามจุดสีทองบนแผนที่'))
+  }
+  const allies = []
+  function begin(i) {
+    if (quest || job || wanted || match) return notice('ทำกิจกรรมเดิมให้จบก่อน')
+    panel.close()
+    clear(foes)
+    mode = i
+    team = p.school % 2
+    const [x, z] = places[6]
+    const active = [...peers.values()].filter((a) => a.info.mode === i)
+    if (i === 2 && active.length)
+      team = active.filter((a) => a.info.team === 0).length > active.length / 2 ? 1 : 0
+    travel(x, z + (i === 2 && team ? -6 : 0))
+    clear(foes)
+    match = { x, z, start: t, count: 0, participants: new Set() }
+    if (i === 3) {
+      scooter.position.set(x - 9.5, 0, z)
+      scooter.rotation.y = PI
+      drive(1)
+      match.path = [
+        [x - 9.5, z - 65],
+        [x - 9.5, z - 133],
+        [x - 9.5, z - 204],
+      ]
+      notice('ขี่ผ่าน 3 จุดใน 35 วินาที')
+    } else {
+      const other = [...peers.values()].filter((a) => a.info.mode === i)
+      const slots = i === 1 ? 7 : 4
+      let n = slots - other.filter((a) => i === 1 || a.info.team !== team).length
+      for (let j = 0; j < n; j++)
+        foes.push(actor(rivals[j % 4], '#b03737', x + (j % 2 ? 2 : -2), z - 7 - j * 2, 'enemy', 46))
+      if (i === 2)
+        for (let j = 0; j < 3 - other.filter((a) => a.info.team === team).length; j++) {
+          allies.push(actor('ทีมเรา ' + (j + 1), '#1789bf', x - 2 + j * 2, z + 1, 'ally'))
+        }
+      match.participants = new Set([...peers].filter(([, a]) => a.info.mode === i).map(([id]) => id))
+      notice(i === 1 ? 'อยู่ในวงจนเป็นคนสุดท้าย' : 'ทีมสีน้ำเงิน • บอตเติมตำแหน่งว่าง')
+    }
+  }
+  function cancel() {
+    mode = 0
+    quest = job = match = null
+    clear(foes)
+    clear(allies)
+    ring.visible = false
+  }
+  function win() {
+    cancel()
+    collect(95, 210)
+  }
+  function progress(dt) {
+    ring.visible = false
+    liveCanvas.hidden = job?.id !== 5
+    if (job?.id === 5) artwork(job.done / 12)
+    if (job) {
+      if (distance(job) < 4) {
+        job.done += dt
+        if (job.done >= job.duration) {
+          const i = job.id
+          job = null
+          if (i === 3 || i === 4) p.resources++
+          if (i === 5) p.items.push('ภาพวาด')
+          collect(i === 6 ? 170 : 36, i === 6 ? 850 : 85 + i * 9)
+        }
+      }
+    }
+    if (match && mode === 3) {
+      const [x, z] = match.path[match.count]
+      if (ride && hypot(p.x - x, p.z - z) < 4) match.count++
+      if (match.count === 3) {
+        win()
+        return
+      }
+      if (t - match.start > 35) {
+        cancel()
+        notice('หมดเวลา')
+        return
+      }
+    } else if (match) {
+      if (mode === 1 && hypot(p.x - match.x, p.z - match.z) > Math.max(3, 36 - (t - match.start) * 0.64))
+        hurt(dt * 11)
+      if (!match) return
+      for (const a of allies) {
+        const e = foes[0]
+        if (!e) break
+        const d = hypot(e.x - a.x, e.z - a.z)
+        a.root.rotation.y = atan2(e.x - a.x, e.z - a.z)
+        if (d > 1.43) {
+          a.x += ((e.x - a.x) * dt * 2.42) / d
+          a.z += ((e.z - a.z) * dt * 2.42) / d
+        } else if (t - a.hit > 1.21) {
+          a.hit = t
+          e.hp -= 7
+          if (e.hp <= 0) {
+            erase(e)
+            foes.shift()
+          }
+        }
+        a.root.position.set(a.x, 0, a.z)
+        pose(a, t, d > 1.43 ? 0.74 : 0, clamp((t - a.hit) * 3, 0, 1))
+      }
+      let competing = 0
+      for (const [id, a] of peers) {
+        if (a.info.mode !== mode) continue
+        const opponent = canDuel(a.info, netState())
+        if (opponent) competing++
+        if (!match.participants.has(id)) {
+          match.participants.add(id)
+          const pool = opponent ? foes : allies
+          if (pool.length) erase(pool.pop())
+        }
+      }
+      if (!foes.length && !competing) win()
+    }
+    const goal = destination()
+    if (goal && distance(goal) < 70) {
+      ring.visible = true
+      ring.position.set(goal.x, 1.09 + 0.16 * sin(t * 4), goal.z)
+      ring.rotation.y = t * 2
+    }
+  }
+  function destination() {
+    if (job && !job.duration) return job
+    if (match && mode === 3) {
+      const [x, z] = match.path[match.count]
+      return { x, z }
+    }
+    return null
+  }
+  function portrait(a) {
+    const pos = a.root.position
+    v.copy(pos)
+    v.y += a.kind === 'enemy' ? 2.66 : 2.27
+    v.project(cam)
+    const top = ((1 - v.y) * innerHeight) / 2
+    const show =
+      distance(a) < 20 &&
+      a.root.visible &&
+      abs(v.z) < 1 &&
+      abs(v.x) < 0.97 &&
+      abs(v.y) < 0.95 &&
+      top > (abs(v.x) < 0.38 ? 92 : 130)
+    a.tag.hidden = !show
+    if (show) {
+      a.tag.style.left = (v.x + 1) * 50 + '%'
+      a.tag.style.top = (1 - v.y) * 50 + '%'
+      a.tag.textContent =
+        a.name + (a.kind === 'enemy' || a.kind === 'peer' ? '  ' + Math.ceil(a.hp) + ' HP' : '')
+    }
+  }
+  function map(canvas, full = false) {
+    const c = canvas.getContext('2d'),
+      w = canvas.width
+    c.fillStyle = '#233f42'
+    c.fillRect(0, 0, w, w)
+    const scale = full ? w / 5120 : w / 121
+    const mx = (x) => w / 2 + (x - (full ? 0 : p.x)) * scale,
+      mz = (z) => w / 2 + (z - (full ? 0 : p.z)) * scale
+    const dot = (x, z, color, r) => {
+      const a = clamp(mx(x), 7, w - 7),
+        b = clamp(mz(z), 7, w - 7)
+      c.fillStyle = color
+      c.beginPath()
+      c.arc(a, b, r, 0, PI * 2)
+      c.fill()
+    }
+    if (full) {
+      const colors = [
+        '#235f77',
+        '#6d5742',
+        '#8d4647',
+        '#4c4b77',
+        '#367455',
+        '#276578',
+        '#896e36',
+        '#536673',
+      ]
+      for (const [, cx, cz, id] of db.zones) {
+        c.fillStyle = colors[id]
+        c.fillRect(mx(cx - 160), mz(cz - 160), w / 20 - 1, w / 20 - 1)
+      }
+      places.forEach(([x, z], i) => {
+        c.fillStyle = 'white'
+        c.font = '500 18px Kanit'
+        c.textAlign = 'center'
+        c.fillText(db.towns[i], mx(x), mz(z))
+      })
+    } else {
+      c.fillStyle = '#299d9f'
+      for (const o of view.nearby)
+        if (o.type === 'water') c.fillRect(mx(o.x - 14), mz(o.z - 32), 28 * scale, 64 * scale)
+      c.fillStyle = '#938670'
+      for (let j = -1; j <= 1; j++) {
+        c.fillRect(mx((Math.round(p.x / 64) + j) * 64 - 5), 0, 10 * scale, w)
+        c.fillRect(0, mz((Math.round(p.z / 64) + j) * 64 - 5), w, 10 * scale)
+      }
+      for (const [x, z, a, b] of view.blockers)
+        if (a > 3) {
+          c.fillStyle = '#c6b390'
+          c.fillRect(mx(x - a), mz(z - b), a * 2 * scale, b * 2 * scale)
+        }
+      if (guide) dot(guide.x, guide.z, '#ffcf42', 8)
+      for (const a of foes) dot(a.x, a.z, '#f74751', 6)
+      if (police) dot(police.x, police.z, '#4d8cff', 7)
+      for (const a of peers.values()) dot(a.x, a.z, '#84ef87', 6)
+      dot(scooter.position.x, scooter.position.z, '#e0c4fa', 5)
+      c.fillStyle = '#fff'
+      c.font = 'bold 20px Arial'
+      c.fillText('N', 10, 24)
+    }
+    const goal = destination()
+    if (goal) dot(goal.x, goal.z, '#ffc42b', 10)
+    c.save()
+    c.translate(mx(p.x), mz(p.z))
+    c.rotate(-angle)
+    c.fillStyle = '#fff'
+    c.beginPath()
+    c.moveTo(0, 15)
+    c.lineTo(-11, -10)
+    c.lineTo(11, -10)
+    c.fill()
+    c.restore()
+  }
+  function updateUI() {
+    $('user').textContent = p.name + '  ·  ฿' + p.money
+    $('level').textContent = String(p.level).padStart(2, '0')
+    $('hp').style.width = p.hp + '%'
+    $('sp').style.width = p.sp + '%'
+    $('xp').style.width = p.xp / p.level + '%'
+    $('place').textContent = db.towns[city()]
+    $('status').textContent =
+      (net ? net.status + ' • ' + (peers.size + 1) + ' คน' : 'เล่นคนเดียว') +
+      (ride ? ' • ' + Math.round(abs(velocity) * 3.6) + ' กม./ชม.' : '')
+    $('clock').textContent = timeString(p.minutes) + ' • ' + floor(p.hp) + ' HP'
+    $('warning').textContent = wanted ? '★ ★ ' + Math.ceil(wanted) : ''
+    $('combo').textContent = t - lastHit < 0.9 && chain > 1 ? chain + ' × COMBO' : ''
+    selected = interact()
+    $('use').hidden = !selected
+    $('use').querySelector('span').textContent = selected?.label || ''
+    const i = lesson(p.minutes),
+      needs = p.food < 15 ? 'หิว' : p.water < 15 ? 'กระหายน้ำ' : p.rest < 15 ? 'ง่วง' : ''
+    $('quest').textContent = quest
+      ? quest.name +
+        ' · ' +
+        (quest.wave === 5 ? 'BOSS' : 'WAVE ' + quest.wave + '/4') +
+        ' • ' +
+        foes.length +
+        ' คน'
+      : job
+        ? job.name +
+          ' • ' +
+          (job.duration ? Math.ceil(job.duration - job.done) + ' วิ' : Math.ceil(distance(job)) + ' ม.')
+        : match
+          ? modes[mode] +
+            ' • ' +
+            (mode === 3
+              ? match.count + '/3  ' + Math.ceil(35 - t + match.start) + ' วิ'
+              : foes.length +
+                ' คู่ต่อสู้' +
+                (mode === 1 ? ' • วง ' + Math.max(3, floor(36 - (t - match.start) * 0.64)) + ' ม.' : ''))
+          : needs ||
+            (i >= 0 && floor(p.minutes / 60) !== p.lastClass
+              ? 'คาบเรียน • ' + courses[i] + '  › เมนูโรงเรียน'
+              : 'ไปที่จุดสีทองเพื่อรับเควส')
+    map($('mini'))
+    for (const a of [...civilians, ...foes, ...allies, ...peers.values(), guide, police]) if (a) portrait(a)
+  }
+  function menu(index) {
+    topic = index
+    if (!panel.open) panel.showModal()
+    $('tabs').replaceChildren()
+    $('content').replaceChildren()
+    $('title').textContent = tabs[topic] + '  •  ฿' + p.money
+    const el = (tag, txt, node = $('content')) => {
+      const ob = document.createElement(tag)
+      ob.textContent = txt
+      node.append(ob)
+      return ob
+    }
+    tabs.forEach((label, i) => {
+      const b = el('button', label, $('tabs'))
+      b.onclick = () => menu(i)
+      if (i === index) b.className = 'active'
+    })
+    const info = (text) => el('p', text)
+    const row = (text, caption, fn) => {
+      const r = el('div', '')
+      r.className = 'row'
+      el('span', text, r)
+      const b = el('button', caption, r)
+      b.onclick = () => {
+        const result = fn()
+        saveGame()
+        if (panel.open) {
+          menu(topic)
+          if (typeof result === 'string') notice(result)
+        }
+      }
+    }
+    function purchase(name, cost, action) {
+      row(name, '฿' + cost, () => {
+        if (p.money < cost + (buy ? 100 : 0)) return 'เงินไม่พอ'
+        p.money -= cost
+        action()
+        audio.tone(445, 0.16, 777)
+        return 'สำเร็จ • เหลือ ฿' + p.money
+      })
+    }
+    if (index === 0) {
+      info(
+        p.name +
+          '  •  ' +
+          db.schools[p.school] +
+          '  •  LV ' +
+          p.level +
+          '  •  EXP ' +
+          p.xp +
+          '/' +
+          p.level * 100,
+      )
+      info(`HP ${floor(p.hp)}  •  เกราะ ${p.armor}  •  สตามินา ${floor(p.sp)}`)
+      info(`อิ่ม ${floor(p.food)}  •  น้ำ ${floor(p.water)}  •  พักผ่อน ${floor(p.rest)}`)
+      row('เสียงเมืองและเอฟเฟกต์', p.mute ? 'เปิด' : 'ปิด', () => {
+        p.mute = !p.mute
+      })
+      row('เสื้อผ้า', ['ช็อปสถาบัน', 'แจ็กเก็ตดำ', 'เสื้อครีม', 'เสื้อแดง'][p.uniform], () => {
+        p.uniform = (p.uniform + 1) % 4
+        replaceAvatar()
+      })
+      for (const [k, name] of [
+        ['cap', 'หมวก'],
+        ['bag', 'กระเป๋า'],
+      ]) {
+        if (p.items.includes(name))
+          row(name, p[k] ? 'ถอด' : 'สวม', () => {
+            p[k] = !p[k]
+            replaceAvatar()
+          })
+        else
+          purchase(name, 90, () => {
+            p.items.push(name)
+            p[k] = true
+            replaceAvatar()
+          })
+      }
+      if (p.power < 4) purchase('คอมโบเตะต่อย ระดับ ' + (p.power + 1), 120 + p.power * 80, () => p.power++)
+      row('บันทึกในเครื่องอัตโนมัติ', 'กลับหน้าแรก', () => {
+        saveGame()
+        location.reload()
+      })
+      info('ลากเพื่อหมุนกล้อง • แตะ ◉ สลับมุม • จอยซ้ายเดินหรือขับ • E ขึ้นลงรถและโต้ตอบ • F ก่อเหตุ')
+    }
+    if (index === 1) {
+      const cn = el('canvas', '')
+      cn.width = cn.height = 540
+      map(cn, true)
+      info('เดินทางได้ทุกเมือง • เลเวลกำหนดเฉพาะเควส')
+      places.forEach(([x, z], i) =>
+        row(db.towns[i] + ' · เควส Lv.' + minLevel[i], 'เดินทาง', () => {
+          if (wanted || quest || job || match) return 'จบกิจกรรมก่อนเดินทาง'
+          travel(x, z)
+          panel.close()
+        }),
+      )
+    }
+    if (index === 2) {
+      info(timeString(p.minutes) + ' • เข้าเรียน 08.00–13.00 น. ทุกสถาบัน')
+      info(courses.map((c, i) => c + ' ' + p.skills[i]).join(' / '))
+      row(lesson(p.minutes) < 0 ? 'นอกเวลาเรียน' : courses[lesson(p.minutes)], 'เข้าเรียน', () => {
+        if (!at(home(), 35) || ride) return 'ลงรถที่แคมปัสของตนเอง'
+        return attend(p)
+      })
+      row('พักถึงคาบถัดไป', 'พัก', () => {
+        if (match || quest || wanted || job || !at(home(), 35)) return 'พักได้ที่สถาบันเมื่อว่าง'
+        const hour = floor(p.minutes / 60) % 24
+        p.minutes = (floor(p.minutes / 60) + (hour >= 12 ? 32 - hour : hour < 8 ? 8 - hour : 1)) * 60
+        p.rest = 100
+      })
+      row('สกูตเตอร์ ' + floor(p.wear) + '%', 'ซ่อม', () => {
+        if (!p.skills[0]) return 'เรียนซ่อมรถก่อน'
+        p.wear = 100
+      })
+      row('สภาพไอเทม ' + p.condition + '%', 'บำรุง', () => {
+        if (!p.skills[1]) return 'เรียนซ่อมบำรุงก่อน'
+        p.condition = 100
+      })
+      row('วัสดุ ' + p.resources + ' • ต้องใช้ 1 ชิ้น', 'สร้างเกราะ', () => {
+        if (!p.skills[2] || !p.resources) return 'ใช้ทักษะ DIY และวัสดุจากงานเกษตรหรือตัดไม้'
+        p.resources--
+        p.armor = 50
+      })
+      row('อุปกรณ์ฝึกในเกม', 'ประดิษฐ์', () => {
+        if (!p.skills[2] || !p.resources) return 'ต้องมี DIY และวัสดุ'
+        p.resources--
+        p.items.push('ไม้ฝึก')
+      })
+      row(story[p.school] + ' · 4 เวฟ + บอส', 'รับเควส', accept)
+      info('คุยกับ NPC จุดสีทองเพื่อเริ่มต่อสู้ รับ EXP เงิน และตราสถาบัน')
+    }
+    if (index === 3) {
+      if (job) {
+        info(job.name)
+        if (job.id === 5) {
+          const art = el('progress', '')
+          art.max = 12
+          art.value = job.done
+        }
+      }
+      jobs.forEach((j, i) => row(j, i === 6 ? 'ข้ามเมือง' : 'เริ่มงาน', () => startJob(i)))
+      row('ร้านค้าและ NPC ใกล้ตัว', 'ปล้น', () => {
+        panel.close()
+        crime()
+      })
+    }
+    if (index === 4) {
+      for (const [name, cost, attr] of foods)
+        purchase(name, cost, () => {
+          p[attr] = clamp(p[attr] + 55)
+        })
+      if (!p.garage)
+        purchase('ซื้อรถส่วนตัว', 1500, () => {
+          p.garage = true
+          taxi.position.set(p.x + 3, 0, p.z)
+        })
+      if (!p.home) purchase('ห้องพัก', 900, () => (p.home = 1))
+      if (p.home < 2) purchase('บ้าน', 3000, () => (p.home = 2))
+      if (p.home)
+        row(p.home === 1 ? 'ห้องพัก' : 'บ้าน', 'พักฟื้น', () => {
+          p.rest = p.hp = 100
+        })
+      if (p.home) purchase('ชุดตกแต่งห้อง ' + (p.decor + 1), 95, () => p.decor++)
+      row('เรียกสกูตเตอร์', 'เรียกรถ', () => {
+        if (!ride && !swim && !blocked(p.x - 1.5, p.z)) scooter.position.set(p.x - 1.5, 0, p.z)
+        else return 'ต้องมีที่ว่างด้านซ้าย'
+      })
+      purchase('ปรับแต่งรถ ระดับ ' + (p.rideStyle + 1), 140, () => p.rideStyle++)
+    }
+    if (index === 5) {
+      info('ช่องใช้งาน • ' + (p.gear || 'มือเปล่า') + '  /  แต่งไอเทม +' + p.finish)
+      row('มือเปล่า', 'เลือก', () => {
+        p.gear = ''
+      })
+      for (const name of new Set(p.items.filter((i) => [...shop, ...loot, 'ไม้ฝึก'].includes(i))))
+        row(name, 'เลือก', () => {
+          p.gear = name
+        })
+      if (p.gear) purchase('อัปเกรดไอเทม', 150, () => p.finish++)
+      if (sale !== 'ไม้ฝึก' && p.items.includes('ไม้ฝึก'))
+        row('ไม้ฝึก', 'ขาย ฿150', () => {
+          p.items.splice(p.items.indexOf('ไม้ฝึก'), 1)
+          if (p.gear === 'ไม้ฝึก') p.gear = ''
+          p.money += 150
+        })
+      if (sale !== 'ภาพวาด' && p.items.includes('ภาพวาด'))
+        row('ภาพวาด', 'ขาย ฿95', () => {
+          p.items.splice(p.items.indexOf('ภาพวาด'), 1)
+          p.money += 95
+        })
+      info('ร้านอุปกรณ์ในเกม • ไอเทมแบบค่าสถานะ')
+      shop.forEach((name, i) => {
+        if (!p.items.includes(name))
+          purchase(name, 130 + 35 * i, () => {
+            p.gear = name
+            p.items.push(name)
+          })
+      })
+    }
+    if (index === 6) {
+      const field = el('input', '')
+      field.maxLength = 14
+      field.placeholder = 'ตั้งชื่อแก๊งหรือกรอกชื่อเดียวกับเพื่อน'
+      field.value = p.crew
+      row('สังกัด ' + (p.crew || 'อิสระ'), 'เข้าร่วม', () => {
+        p.crew = field.value.trim()
+        flag = -1
+      })
+      row(db.towns[city()] + ' • ' + (p.land[city()] || 'พื้นที่ว่าง'), 'ยึดพื้นที่', () => {
+        if (!p.crew) return 'สร้างแก๊งก่อน'
+        const nearby = [...peers.values()].filter((a) => distance(a) < 30)
+        if (
+          1 + nearby.filter((a) => a.info.crew === p.crew).length <=
+          nearby.filter((a) => a.info.crew && a.info.crew !== p.crew).length
+        )
+          return 'จำนวนสมาชิกฝ่ายเราไม่พอ'
+        flag = city()
+        p.land[flag] = p.crew
+        setTimeout(() => (flag = -1), 3000)
+      })
+      info('ผู้เล่นใกล้ตัวภายใน 30 ม. นับเป็นกำลังของแก๊ง')
+      row('ผู้เล่นออนไลน์ ' + peers.size, 'ดูรายชื่อ', () => {})
+      for (const a of peers.values())
+        info(a.name + ' • ' + db.schools[a.info.school] + ' • ' + Math.ceil(distance(a)) + ' ม.')
+    }
+    if (index === 7) {
+      info('โลกอิสระเปิด PvP ต่างสถาบัน • โหมดทดลองใช้บอตเมื่อผู้เล่นไม่ครบ')
+      modes.slice(1).forEach((m, i) => row(m, 'ลงสนาม', () => begin(i + 1)))
+    }
+    if (index === 8) {
+      info('ตลาด P2P • ผู้เล่นที่เชื่อมต่อกัน • ราคาต่อชิ้น ฿100')
+      if (!net) info('เปิดออนไลน์ที่หน้าแรกเพื่อแลกเปลี่ยนกับผู้อื่น')
+      else {
+        if (sale)
+          row(sale, 'ยกเลิกขาย', () => {
+            sale = ''
+          })
+        else
+          for (const name of new Set(
+            p.items.filter((n) => ['ไม้ฝึก', 'ตราสถาบัน', 'ภาพวาด', ...loot].includes(n)),
+          ))
+            row(name, 'ลงขาย', () => {
+              sale = name
+            })
+        for (const [id, a] of peers)
+          if (a.info.sale)
+            row(a.name + ' · ' + a.info.sale, 'ซื้อ', () => {
+              if (p.money < 100 || buy) return 'เงินไม่พอหรือกำลังรอรายการ'
+              buy = id
+              item = a.info.sale
+              a.order = a.info.sale
+              setTimeout(() => (buy = ''), 2500)
+              return 'ส่งคำขอแล้ว'
+            })
+      }
+    }
+    if (match || job || quest) row('กิจกรรมปัจจุบัน', 'ยกเลิก', cancel)
+  }
+  window.addEventListener('pagehide', saveGame)
+  return {
+    tick(dt) {
+      const pause = panel.open && !net
+      if (pause) {
+        audio.update(p.mute, 0, false, false)
+        return
+      }
+      t += dt
+      p.minutes += dt * 2
+      view.stream(p.x, p.z)
+      motion(dt)
+      updateAI(dt)
+      progress(dt)
+      if (net && t - lastNet > 0.095) {
+        lastNet = t
+        net.send(netState())
+      }
+      if (t - lastSave > 5) {
+        lastSave = t
+        saveGame()
+      }
+      view.render(p.x, p.z, (p.minutes / 60) % 24, t)
+      if (t - lastUI > 0.083) {
+        lastUI = t
+        updateUI()
+      }
+    },
+  }
+}
