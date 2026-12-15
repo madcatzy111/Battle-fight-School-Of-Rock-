@@ -1498,35 +1498,37 @@ export function play({ db, view, player, scooter, taxi, train, waterScooter, boa
       }
       // Draw the actual exported Blender road, boulevard, expressway and rail
       // placements instead of imposing a uniform grid on the whole map.
-      const roadTypes=new Set(['road','boulevard','junction','bridge','road_approach','road_bridge_small'])
+      const roadTypes=new Set(['road','junction','bridge','road_approach','road_bridge_small'])
       const highwayTypes=new Set(['expressway','expressway_bridge','expressway_ramp'])
       const railTypes=new Set(['track','rail_bridge'])
+      const routes={local:[],boulevard:[],highway:[],rail:[]}
       c.lineCap='round'
       for(let index=0;index<db.zones.length;index++){
         const [zone,cx,cz]=db.zones[index]
-        const placements=db.tiles[zone]||[]
-        for(const [kind,dx,dz,rotation,assetScale] of placements){
-          let length=54,width=2.1,color='#d8d1b9'
-          if(kind==='boulevard'){length=54;width=3.9;color='#eee4c9'}
-          else if(highwayTypes.has(kind)){length=kind==='expressway_ramp'?176:256;width=4.5;color='#aab4b8'}
-          else if(railTypes.has(kind)){length=kind==='rail_bridge'?256:54;width=2;color='#e8bf68'}
-          else if(kind==='junction'){length=24;width=2;color='#d8d1b9'}
+        for(const [kind,dx,dz,rotation,assetScale] of db.tiles[zone]||[]){
+          let route='local',length=54
+          if(kind==='boulevard'){route='boulevard'}
+          else if(highwayTypes.has(kind)){route='highway';length=kind==='expressway_ramp'?176:256}
+          else if(railTypes.has(kind)){route='rail';length=kind==='rail_bridge'?256:54}
+          else if(kind==='junction'){length=24}
           else if(!roadTypes.has(kind))continue
-          const x=cx+dx,z=cz+dz
-          const half=length*assetScale*.5
+          const x=cx+dx,z=cz+dz,half=length*assetScale*.5
           const ex=Math.sin(rotation)*half,ez=Math.cos(rotation)*half
-          c.beginPath()
-          c.moveTo(mx(x-ex),mz(z-ez))
-          c.lineTo(mx(x+ex),mz(z+ez))
-          c.strokeStyle=color
-          c.lineWidth=Math.max(.55,width*scale)
-          c.stroke()
-          if(kind==='junction'){
-            c.beginPath()
-            c.moveTo(mx(x-12),mz(z));c.lineTo(mx(x+12),mz(z))
-            c.strokeStyle='#d8d1b9';c.lineWidth=Math.max(.55,2.1*scale);c.stroke()
-          }
+          routes[route].push([x-ex,z-ez,x+ex,z+ez])
+          if(kind==='junction')routes.local.push([x-12,z,x+12,z])
         }
+      }
+      // Batch canvas strokes by road class: detailed route geometry stays cheap
+      // to draw even on mobile when the full 6,400-zone map opens.
+      for(const [route,color,width] of [
+        ['local','#d8d1b9',2.1],['boulevard','#f0e2c0',3.8],
+        ['highway','#aab4b8',4.5],['rail','#e8bf68',2.0]
+      ]){
+        c.beginPath()
+        for(const [x1,z1,x2,z2] of routes[route]){
+          c.moveTo(mx(x1),mz(z1));c.lineTo(mx(x2),mz(z2))
+        }
+        c.strokeStyle=color;c.lineWidth=Math.max(.55,width*scale);c.stroke()
       }
       // Mark stations, public service places and the four-store delivery routes.
       for(const [x,z] of places)dot(x,z,'#fff0bd',3.8)
