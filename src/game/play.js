@@ -28,7 +28,15 @@ const timeString = (m) =>
   [floor(m / 60) % 24, floor(m) % 60].map((n) => String(n).padStart(2, '0')).join(':')
 const modes = ['โลกอิสระ', 'Battle Royale', '4 vs 4', 'แข่งรถ']
 const rivals = ['นักเลงข้างถนน', 'เด็กแว้น', 'แก๊งขาสั้น', 'แก๊งมาเฟีย', 'หัวหน้าแก๊ง', 'แก๊งไบค์เกอร์', 'นักเลงตลาด', 'แก๊งช่างกล']
-const tabs = ['ตัวละคร', 'แผนที่', 'โรงเรียน', 'งาน RP', 'ร้านค้า', 'อุปกรณ์', 'แก๊ง', 'แข่งขัน', 'ตลาด']
+const tabs = ['ตัวละคร', 'แผนที่', 'โรงเรียน', 'งาน RP', 'ร้านค้า', 'อุปกรณ์', 'แก๊ง', 'แข่งขัน', 'ตลาด', 'Official Spawn', 'คลังอาวุธ']
+const weaponModels = {
+  Colt: 'weapon_revolver', 'Glock 17': 'weapon_pistol', 'ลูกโม่': 'weapon_revolver',
+  M4A1: 'weapon_rifle', M16: 'weapon_rifle', Shotgun: 'weapon_shotgun',
+  'Combat Shotgun': 'weapon_shotgun', Uzi: 'weapon_smg', 'Mini Uzi': 'weapon_smg',
+  RPG: 'weapon_rifle', Minigun: 'weapon_smg', Sniper: 'weapon_sniper',
+  'ไม้เบสบอล': 'weapon_bat', 'สนับมือ': 'weapon_bat', 'ระเบิด': 'weapon_grenade',
+  'ระเบิดขวด': 'weapon_grenade', 'ระเบิดแฟลช': 'weapon_grenade'
+}
 
 function buildGym(scene, site, index) {
   const root = new Group()
@@ -122,8 +130,38 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
   const places = db.sites,
     home = () => places[p.school],
     v = new Vector3()
+  const worldRevision = Number(db.world?.revision || 0)
+  if (p.worldRevision !== worldRevision) {
+    const spawn = home()
+    p.x = spawn[0]
+    p.z = spawn[1]
+    p.worldRevision = worldRevision
+  }
+  let waypoint = null, populationZone = -1, cityBanner = -1, cityBannerUntil = 0
+  let weaponRoot = null, lastShot = -10, wheelieUntil = 0
   const gyms = places.slice(0, 4).map((site, index) => buildGym(scene, site, index))
   const distance = (o) => hypot(p.x - o.x, p.z - o.z)
+  const roadLane = (x,z) =>
+    abs(x-roadCenterAt(world,x,'x'))<6.6 || abs(z-roadCenterAt(world,z,'z'))<6.6
+  function safePedPosition(x,z,seed=0) {
+    const offsets = [
+      [15,15],[-15,15],[15,-15],[-15,-15],[21,6],[-21,6],[21,-6],[-21,-6],
+      [6,21],[-6,21],[6,-21],[-6,-21],[25,18],[-25,18],[25,-18],[-25,-18],
+      [0,25],[0,-25],[25,0],[-25,0],[0,0]
+    ]
+    const start=Math.abs(Math.floor(seed))%offsets.length
+    let fallback={x,z}
+    for(let i=0;i<offsets.length;i++){
+      const [dx,dz]=offsets[(start+i)%offsets.length]
+      const point={x:x+dx,z:z+dz}
+      if(!insideWorld(world,point.x,point.z,8)||water(point.x,point.z))continue
+      fallback=point
+      if(roadLane(point.x,point.z))continue
+      if(view.blockers.some(([a,b,w,h])=>abs(a-point.x)<w+1.1&&abs(b-point.z)<h+1.1))continue
+      return point
+    }
+    return fallback
+  }
   let theta = -0.26,
     tilt = 0.65,
     zoom = 10,
@@ -232,9 +270,19 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     return ob
   }
   const ring = addModel('drop')
-  const traffic = [addModel('taxi'), addModel('thai_pickup'), addModel('thai_bus')]
-  traffic[2].scale.setScalar(0.82)
+  const traffic = [
+    addModel('sedan'), addModel('pickup_truck'), addModel('sports_car'),
+    addModel('taxi'), addModel('thai_bus')
+  ]
+  traffic[2].scale.setScalar(0.92)
+  traffic[4].scale.setScalar(0.78)
   traffic.forEach((car) => (car.visible = false))
+  const trafficDrivers = traffic.map((car,index) => {
+    const driver=view.human(['#d7a06a','#263b59','#7d3a42','#243c38','#b7b9b7'][index],hairTones[index])
+    driver.root.scale.setScalar(.78)
+    driver.root.visible=false
+    return driver
+  })
   ring.visible = false
   function actor(name, color, x, z, kind, hp = 100, level = 1) {
     const variant = kind === 'peer' ? 0 : name.charCodeAt(name.length - 1) % 5
@@ -242,6 +290,16 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       tag = document.createElement('span')
     av.root.scale.setScalar(kind === 'guide' ? 1.07 : kind === 'npc' ? 0.91 + variant * 0.036 : 1)
     av.bag.visible = kind === 'npc' && variant % 2 === 0
+    if(kind==='shopkeeper'){
+      if(water(x,z)||roadLane(x,z)){
+        const safe=safePedPosition(x,z,name.length)
+        x=safe.x;z=safe.z
+      }
+    }else if(kind!=='peer'){
+      const safe=safePedPosition(x,z,name.length+kind.length)
+      x=safe.x
+      z=safe.z
+    }
     av.root.position.set(x, 0, z)
     av.root.rotation.y = PI
     av.cap.visible = kind === 'guide' || kind === 'police'
@@ -259,6 +317,31 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     a.forEach(erase)
     a.length = 0
   }
+  function drawPortrait() {
+    const canvas=$('portrait')
+    if(!canvas)return
+    const c=canvas.getContext('2d')
+    const w=canvas.width,h=canvas.height
+    c.clearRect(0,0,w,h)
+    const bg=c.createLinearGradient(0,0,w,h)
+    bg.addColorStop(0,'#30465b')
+    bg.addColorStop(1,'#0c1928')
+    c.fillStyle=bg;c.fillRect(0,0,w,h)
+    c.fillStyle='#263847'
+    c.beginPath();c.ellipse(w*.5,h*.98,w*.48,h*.35,0,0,Math.PI*2);c.fill()
+    c.fillStyle='#d69b72'
+    c.beginPath();c.ellipse(w*.5,h*.49,w*.25,h*.30,0,0,Math.PI*2);c.fill()
+    c.fillStyle=hairTones[p.hair%hairTones.length]
+    c.beginPath();c.ellipse(w*.5,h*.34,w*.27,h*.22,0,Math.PI,Math.PI*2);c.fill()
+    c.beginPath();c.moveTo(w*.23,h*.36);c.quadraticCurveTo(w*.18,h*.12,w*.47,h*.16)
+    c.quadraticCurveTo(w*.74,h*.12,w*.78,h*.37);c.quadraticCurveTo(w*.58,h*.27,w*.43,h*.32)
+    c.quadraticCurveTo(w*.32,h*.45,w*.23,h*.36);c.fill()
+    c.fillStyle='#352b2b'
+    for(const x of [.41,.59]){c.beginPath();c.ellipse(w*x,h*.49,2.6,3.5,0,0,Math.PI*2);c.fill()}
+    c.strokeStyle='#6b3c37';c.lineWidth=2;c.beginPath();c.arc(w*.5,h*.59,5,.1,Math.PI-.1);c.stroke()
+    if(p.cap){c.fillStyle='#e8b43b';c.beginPath();c.ellipse(w*.5,h*.28,w*.32,5,0,0,Math.PI*2);c.fill()}
+    c.strokeStyle='#ffd777';c.lineWidth=2;c.strokeRect(1,1,w-2,h-2)
+  }
   function replaceAvatar() {
     scene.remove(player.root)
     player = view.human(
@@ -267,6 +350,18 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     )
     player.cap.visible = p.cap
     player.bag.visible = p.bag
+    equipWeapon()
+    drawPortrait()
+  }
+  function equipWeapon() {
+    if(weaponRoot){weaponRoot.parent?.remove(weaponRoot);weaponRoot=null}
+    const model=weaponModels[p.gear]
+    if(!model||!player?.bones?.wristR)return
+    weaponRoot=view.mesh(model)
+    weaponRoot.scale.setScalar(model==='weapon_bat'?.48:.34)
+    weaponRoot.position.set(0,-.08,.12)
+    weaponRoot.rotation.set(.08,0,Math.PI*.5)
+    player.bones.wristR.add(weaponRoot)
   }
   replaceAvatar()
   function policeUnits() {
@@ -274,39 +369,56 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
   }
   function populate() {
     erase(guide)
-    guide = null
+    guide=null
     clear(civilians)
-    drops.forEach((d) => scene.remove(d.mesh))
-    drops = []
-    const i = city(),
-      [a, b] = places[i]
-    const near = at([a, b], 65),
-      x = near ? a : p.x,
-      z = near ? b : p.z
-    station = [x, z]
-    if (near)
-      guide = actor(i < 4 ? 'อาจารย์ • รับเควส' : 'หัวหน้าชุมชน', '#dd8939', a + 1.5, b - 4.3, 'guide')
-    for (let j = 0; j < 3; j++) {
-      const n = actor(
-        ['พ่อค้า', 'ชาวเมือง', 'ช่างฝึกงาน'][j],
-        ['#1c9387', '#9e3e53', '#4a7194'][j],
-        x + (j === 0 ? -3 : 1.1),
-        z - 10 + j * 9.8,
-        'npc',
-      )
-      n.phase = j * 2
-      civilians.push(n)
+    drops.forEach((d)=>scene.remove(d.mesh))
+    drops=[]
+    const i=city(), site=places[i], near=at(site,90)
+    const loc=zoneAt(world,p.x,p.z), zone=db.zones[loc.index]
+    const x=near?site[0]:zone[1], z=near?site[1]:zone[2]
+    station=[p.x,p.z]
+    populationZone=loc.index
+    if(near){
+      guide=actor(i<4?'อาจารย์ • รับเควส':'หัวหน้าชุมชน','#dd8939',x+8,z-7,'guide')
+      const team=[
+        ['พ่อค้า','#1c9387'],['แม่ค้า','#b04d79'],
+        ['ทีมงานเซิร์ฟเวอร์','#d7ad45'],['ช่างประจำโรงรถ','#4a7194']
+      ]
+      const servicePoints=[
+        [x+48,z-43],[x-49,z+54],[x+54,z+5],[x+58,z+48]
+      ]
+      team.forEach(([name,color],j)=>{
+        const [px,pz]=servicePoints[j]
+        const n=actor(name,color,px,pz,'npc')
+        n.phase=j*2
+        civilians.push(n)
+      })
+      const shopTypes=['seven_store','thai_restaurant','weapon_store','clothing_store',
+        'skill_academy','bank','petrol_pump','auto_garage','riverside_market','chinatown_shophouse']
+      view.nearby.filter(o=>shopTypes.includes(o.type)&&distance(o)<75).slice(0,3).forEach((o,j)=>{
+        const keeper=actor(j%2?'แม่ค้าประจำร้าน':'พ่อค้าประจำร้าน',
+          j%2?'#b04d79':'#1c9387',o.x,o.z-1.8,'shopkeeper')
+        keeper.phase=j*2
+        civilians.push(keeper)
+      })
+    }else if(zone[0]!=='water'&&!zone[0].startsWith('bridge')){
+      for(let j=0;j<2;j++){
+        const n=actor(j?'ช่างฝึกงาน':'ชาวเมือง',j?'#4a7194':'#9e3e53',x+(j?18:-18),z+15,'npc')
+        n.phase=j*2
+        civilians.push(n)
+      }
     }
-    loot.forEach((name, j) => {
-      const mesh = addModel('drop'),
-        d = { name, x: x - 2 + (j % 2) * 4, z: z + 4 + floor(j / 2) * 6, mesh }
-      mesh.position.set(d.x, 0.12, d.z)
+    loot.forEach((name,j)=>{
+      const point=safePedPosition(x-6+(j%2)*12,z+5+floor(j/2)*9,j+33)
+      const mesh=addModel('drop')
+      const d={name,x:point.x,z:point.z,mesh}
+      mesh.position.set(d.x,.12,d.z)
       drops.push(d)
     })
-    if (!quest && !match) {
+    if(near&&!quest&&!match){
       clear(foes)
-      const level = Math.max(1, Math.min(20, 1 + Math.floor(i / 2)))
-      foes.push(actor(rivals[(city() + i) % rivals.length], '#a7263c', x - 1, z - 12, 'enemy', 105 + level * 18, level))
+      const level=Math.max(1,Math.min(20,1+Math.floor(i/2)))
+      foes.push(actor(rivals[(i+2)%rivals.length],'#a7263c',x-14,z-22,'enemy',105+level*18,level))
     }
   }
   function travel(x, z) {
@@ -403,8 +515,10 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       saveGame()
     }
   }
-  function water(x, z) {
-    return view.nearby.some((o) => o.type === 'water' && abs(x - o.x) < 13.97 && abs(z - o.z) < 27)
+  function water(x,z) {
+    const inCanal=view.nearby.some(o=>o.type==='water'&&abs(x-o.x)<13.97&&abs(z-o.z)<27)
+    const onCrossing=view.nearby.some(o=>o.type==='crossing'&&abs(x-o.x)<32&&abs(z-o.z)<5.7)
+    return inCanal&&!onCrossing
   }
   function blocked(x, z) {
     const radius = ride === 2 ? 1.08 : ride ? 0.52 : 0.3
@@ -654,10 +768,17 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       if (chasing && !(a.stun > t)) {
         a.root.rotation.y = atan2(p.x - a.x, p.z - a.z)
         if (d > 1.36) {
-          const k = (dt * (cop ? 3.6 + wanted * 0.42 : 2.1)) / d
-          a.x += (p.x - a.x) * k
-          a.z += (p.z - a.z) * k
-          pace = 1
+          const k=Math.min(.18,(dt*(cop?3.6+wanted*.42:2.1))/d)
+          const target=safePedPosition(p.x,p.z,a.level+4)
+          const nx=a.x+(target.x-a.x)*k
+          const nz=a.z+(target.z-a.z)*k
+          for(const [cx,cz] of [[nx,nz],[nx,a.z],[a.x,nz]]){
+            if(water(cx,cz)||roadLane(cx,cz))continue
+            a.x=cx
+            a.z=cz
+            pace=1
+            break
+          }
         } else if (t - a.hit > 1.42) {
           if (cop) {
             fail('ถูกจับ')
@@ -685,11 +806,19 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       pose(guide, t, 0)
     }
     for (const n of civilians) {
-      const fleeing = t < n.flee
-      n.z = n.spawnZ + sin(t * 0.52 + n.phase) * 2.46 + (fleeing ? 5 : 0)
-      n.root.position.z = n.z
-      n.root.rotation.y = cos(t * 0.52 + n.phase) > 0 ? 0 : PI
-      pose(n, t, 0.48)
+      if(n.kind==='shopkeeper'){
+        n.root.position.set(n.spawnX,0,n.spawnZ)
+        n.root.rotation.y=PI
+        pose(n,t,0)
+        continue
+      }
+      const fleeing=t<n.flee
+      const safe=safePedPosition(n.spawnX,n.spawnZ+sin(t*.52+n.phase)*1.7+(fleeing?5:0),n.phase+17)
+      n.x=safe.x
+      n.z=safe.z
+      n.root.position.set(n.x,0,n.z)
+      n.root.rotation.y=cos(t*.52+n.phase)>0?0:PI
+      pose(n,t,.48)
     }
     for (const d of drops) d.mesh.rotation.y = t * 2
     for (const [id, a] of peers) {
@@ -710,7 +839,8 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       pose(a, t, m.speed, m.attack, m.kick, 0, 0, false, !!m.ride)
     }
 
-    if (hypot(station[0] - p.x, station[1] - p.z) > 55 && !quest && !match) populate()
+    const currentZone=zoneAt(world,p.x,p.z).index
+    if(currentZone!==populationZone&&!quest&&!match)populate()
   }
   function interact() {
     if (ride) return { label: 'ลงรถ', run: () => drive(0) }
@@ -751,12 +881,16 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       )
     for (const o of view.nearby) {
       if (['water', 'lamp'].includes(o.type)) continue
+      const service=['spawn_hub','spawn_garage','topup_counter','advertising_board',
+        'staff_kiosk','gacha_machine','slot_machine','official_spawn'].includes(o.type)
+      const weapons=['weapon_store','weapon_shop'].includes(o.type)
       option(
         o,
         o.type === 'station_stairs' ? 'ขึ้นบันไดสถานีรถไฟฟ้า' :
           o.type === 'platform' ? 'สถานีรถไฟฟ้า' : o.name,
         () => menu(o.type === 'college' ? 2 :
-          o.type === 'platform' || o.type === 'station_stairs' ? 1 : 4),
+          o.type === 'platform' || o.type === 'station_stairs' ? 1 :
+          service ? 9 : weapons ? 10 : 4),
         o.type === 'platform' || o.type === 'station_stairs' ? 4.5 : 3.3,
       )
     }
@@ -780,14 +914,48 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     notice(`ฝึกทักษะสำเร็จ • +75 FIGHT EXP${levels ? ` • เลเวล ${p.combatLevel}` : ''}`)
   }
   function jump() {
+    if(ride===1){
+      if(velocity>4){wheelieUntil=t+1.15;notice('ยกล้อหน้า!')}
+      else notice('เร่งเครื่องก่อนยกล้อ')
+      return
+    }
     if (!ride && !vy && !jumpY && !swim && p.sp >= 11) {
       vy = 6.26
       p.sp -= 11
       audio.tone(180, 0.17, 380)
     }
   }
+  function shoot() {
+    if(panel.open)return
+    if(!weaponModels[p.gear])return notice('เลือกอาวุธจากเมนูคลังอาวุธก่อน')
+    if(t-lastShot<.28)return
+    lastShot=t
+    const candidates=[...foes,...policeUnits()]
+      .filter(a=>a.hp>0&&distance(a)<34)
+      .map(a=>({a,d:distance(a),bearing:atan2(a.x-p.x,a.z-p.z)}))
+      .filter(v=>Math.abs(atan2(sin(v.bearing-angle),cos(v.bearing-angle)))<.34)
+      .sort((a,b)=>a.d-b.d)
+    const targetHit=candidates[0]?.a
+    audio.tone(280,.07,110,.22)
+    if(targetHit){
+      targetHit.hp-=combatDamage(p.combatLevel,targetHit.level,28+p.finish*2)
+      targetHit.hit=t
+      targetHit.stun=t+.22
+      if(targetHit.hp<=0){
+        erase(targetHit)
+        foes=foes.filter(a=>a!==targetHit)
+        backupPolice=backupPolice.filter(a=>a!==targetHit)
+        if(targetHit===police)police=null
+        collect(35,25)
+      }
+    }
+    if(civilians.some(a=>distance(a)<18&&Math.abs(atan2(sin(atan2(a.x-p.x,a.z-p.z)-angle),cos(atan2(a.x-p.x,a.z-p.z)-angle)))<.5))
+      alertPolice('มีเสียงปืนในพื้นที่',1)
+    if(ride===1)notice('ยิงจากมอเตอร์ไซค์')
+  }
   const input = bind($, {
     jump,
+    shoot,
     use,
     menu,
     strike,
@@ -813,7 +981,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     speed = mag ? Math.min(1, mag) * (sprint ? 1 : 0.72) : 0
     if (ride) {
       const ob = ride === 1 ? scooter : taxi,
-        maxSpeed = (ride === 1 ? 16 : 26) + Math.min(6, p.rideStyle)
+        maxSpeed = (ride === 1 ? 12 : 20) + Math.min(3,p.rideStyle)
       velocity = clamp(velocity - down * dt * 12, -6, maxSpeed)
       velocity *= Math.exp(-dt * (down ? 0.22 : 2.1))
       angle -= right * dt * 1.88 * (velocity < 0 ? -1 : 1)
@@ -826,6 +994,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       ob.position.set(p.x, 0, p.z)
       ob.rotation.y = angle
       if (ride === 1) {
+        scooter.rotation.x=t<wheelieUntil?-.32:0
         p.wear = clamp(p.wear - abs(velocity) * dt * 0.008)
         if (!p.wear) drive(0)
       }
@@ -889,7 +1058,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     const laneOffsets = [-3, 0, 3]
     const onEastWestBridge = currentRoadZone?.[0].startsWith('bridgeX')
     traffic.forEach((car, index) => {
-      const phase = (t * (4.1 + index * 0.45) + index * 32) % 96
+      const phase = (t * (7.2 + index * 0.6) + index * 32) % 96
       const travelOffset = phase < 48 ? phase - 24 : 72 - phase
       if (onEastWestBridge) {
         // BridgeX is a horizontal road deck: rotate traffic onto its X axis.
@@ -908,6 +1077,13 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
         car.visible = !!traversable && Math.abs(x - p.x) < 92
         car.position.set(x, 0, z)
         car.rotation.y = phase < 48 ? 0 : PI
+      }
+      const driver=trafficDrivers[index]
+      driver.root.visible=car.visible
+      if(car.visible){
+        driver.root.position.set(car.position.x,0,car.position.z-.62)
+        driver.root.rotation.y=car.rotation.y
+        pose(driver,t,0,0,false,0,0,false,true)
       }
     })
     audio.update(p.mute, velocity, ride, swim || city() === 0 || city() === 5)
@@ -1065,13 +1241,28 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       ring.rotation.y = t * 2
     }
   }
-  function destination() {
-    if (job && !job.duration) return job
-    if (match && mode === 3) {
-      const [x, z] = match.path[match.count]
-      return { x, z }
+  function setWaypoint(x,z,name='จุดหมาย') {
+    if(wanted||quest||job||match){
+      notice('จบกิจกรรมก่อนตั้งหมุดหมาย')
+      return false
     }
-    return null
+    const loc=zoneAt(world,x,z), zone=db.zones[loc.index]
+    if(!zone||zone[0]==='water'){
+      notice('ตำแหน่งนี้อยู่กลางน้ำ • เลือกพื้นที่บนเกาะ')
+      return false
+    }
+    waypoint={x,z,name}
+    panel.close()
+    notice('ตั้งหมุด '+name+' แล้ว • เดินทางไปเองได้เลย')
+    return true
+  }
+  function destination() {
+    if(job&&!job.duration)return job
+    if(match&&mode===3){
+      const [x,z]=match.path[match.count]
+      return {x,z}
+    }
+    return waypoint
   }
   function portrait(a) {
     const pos = a.root.position
@@ -1174,7 +1365,12 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     $('hp').style.width = clamp((p.hp / (p.maxHp || 220)) * 100) + '%'
     $('sp').style.width = p.sp + '%'
     $('xp').style.width = p.xp / p.level + '%'
-    $('place').textContent = db.towns[city()]
+    const cityNow=city()
+    if(cityNow!==cityBanner){
+      cityBanner=cityNow
+      cityBannerUntil=t+3.2
+    }
+    $('place').textContent=t<cityBannerUntil?db.towns[cityNow]:''
     $('status').textContent =
       `FIGHT LV ${p.combatLevel}/20 • ` +
       (net ? net.status + ' • ' + (peers.size + 1) + ' คน' : 'เล่นคนเดียว') +
@@ -1212,6 +1408,13 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
               ? 'คาบเรียน • ' + courses[i] + '  › เมนูโรงเรียน'
               : 'ไปที่จุดสีทองเพื่อรับเควส')
     map($('mini'))
+    for(const car of traffic)if(car.visible){
+      const cx=car.position.x,cz=car.position.z
+      const ctx=$('mini').getContext('2d')
+      const w=$('mini').width,scale=w/121
+      const px=w/2+(cx-p.x)*scale,py=w/2+(cz-p.z)*scale
+      ctx.fillStyle='#f0cf83';ctx.fillRect(px-3,py-3,6,6)
+    }
     for (const a of [...civilians, ...foes, ...allies, ...peers.values(), guide, ...policeUnits()]) if (a) portrait(a)
   }
   function menu(index) {
@@ -1239,6 +1442,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       const b = el('button', caption, r)
       b.onclick = () => {
         const result = fn()
+        equipWeapon()
         saveGame()
         if (panel.open) {
           menu(topic)
@@ -1318,16 +1522,11 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
           const d = hypot(sx - x, sz - z)
           if (d < best) { best = d; nearest = i }
         })
-        travel(...places[nearest])
-        panel.close()
+        setWaypoint(...places[nearest],db.towns[nearest])
       })
-      info('แผนที่ 80 × 80 • แตะพื้นที่บนแผนที่เพื่อเดินทางไปเมืองที่ใกล้ที่สุด')
-      places.forEach(([x, z], i) =>
-        row(db.towns[i] + ' · เควส Lv.' + minLevel[i], 'เดินทาง', () => {
-          if (wanted || quest || job || match) return 'จบกิจกรรมก่อนเดินทาง'
-          travel(x, z)
-          panel.close()
-        }),
+      info('แผนที่ 80 × 80 • แตะเมืองเพื่อปักหมุด • ไม่มีการวาร์ป ผู้เล่นต้องเดินทางเอง')
+      places.forEach(([x,z],i) =>
+        row(db.towns[i]+' · เควส Lv.'+minLevel[i],'ปักหมุด',() => setWaypoint(x,z,db.towns[i])),
       )
     }
     if (index === 2) {
@@ -1491,10 +1690,71 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
             })
       }
     }
+    if(index===9){
+      info('BATTLE FIGHT • OFFICIAL SERVER SPAWN')
+      info(db.towns[city()]+' • ศูนย์บริการผู้เล่น • ทีมงาน • โรงรถ • ประกาศ')
+      const garage=view.nearby.find(o=>o.type==='spawn_garage'&&distance(o)<12)
+      row('GARAGE • โรงรถประจำเมือง • '+(p.garage?'มีรถส่วนตัว':'ยังไม่มีรถส่วนตัว'),'เรียกรถ',()=>{
+        if(!garage)return 'ต้องเดินเข้าไปยังจุด GARAGE ของ Official Spawn'
+        if(!p.garage)return 'ซื้อรถส่วนตัวจากเมนูร้านค้าก่อน'
+        if(ride)return 'ลงจากรถก่อนเรียกรถ'
+        const point=safePedPosition(p.x+7,p.z+2,city()+17)
+        taxi.position.set(point.x,0,point.z)
+        taxi.rotation.y=angle
+        notice('รถส่วนตัวพร้อมใช้งานที่โรงรถ')
+      })
+      row('ตู้กาชาปอง • แลกรางวัล 250 บาทในเกม','แลกรางวัล',()=>{
+        if(!view.nearby.some(o=>o.type==='gacha_machine'&&distance(o)<5))return 'ต้องอยู่หน้าตู้กาชาปอง'
+        if(p.money<250)return 'เงินในเกมไม่เพียงพอ'
+        p.money-=250
+        const prizes=['หมวก','กระเป๋า','ไม้หน้าสาม','ภาพวาด','ตราสถาบัน']
+        const prize=prizes[Math.floor(Math.random()*prizes.length)]
+        p.items.push(prize)
+        notice('ได้รับรางวัล: '+prize)
+      })
+      row('ตู้แลกรางวัล • ใช้เงินในเกม 3,000 บาท','แลกรางวัลพิเศษ',()=>{
+        if(!view.nearby.some(o=>o.type==='slot_machine'&&distance(o)<5))return 'ต้องอยู่หน้าตู้แลกรางวัล'
+        if(p.money<3000)return 'เงินในเกมไม่เพียงพอ'
+        p.money-=3000
+        p.items.push('ตราสถาบัน','ภาพวาด')
+        notice('แลกชุดรางวัลพิเศษสำเร็จ')
+      })
+      row('ประกาศและประชาสัมพันธ์เซิร์ฟเวอร์','ดูประกาศ',()=>{
+        if(!view.nearby.some(o=>o.type==='advertising_board'&&distance(o)<9))return 'ไปที่ป้ายประชาสัมพันธ์ก่อน'
+        return 'ประกาศกิจกรรม • ภารกิจประจำเมือง • ข่าวสาร Battle Fight'
+      })
+      row('ทีมงานดูแลเซิร์ฟเวอร์','ขอคำแนะนำ',()=>{
+        if(!view.nearby.some(o=>o.type==='staff_kiosk'&&distance(o)<8))return 'ไปที่จุด STAFF เพื่อขอคำแนะนำ'
+        return 'ยินดีต้อนรับสู่ Battle Fight • กด E เพื่อโต้ตอบ • ใช้แผนที่ปักหมุดแล้วเดินทางเอง'
+      })
+      row('จุดเติมเงินเซิร์ฟเวอร์','ข้อมูลเติมเงิน',()=>{
+        if(!view.nearby.some(o=>o.type==='topup_counter'&&distance(o)<8))return 'ไปที่จุด TOP UP ก่อน'
+        return 'จุดบริการเติมเงินพร้อมแล้ว • ระบบชำระเงินจริงยังไม่เชื่อมต่อ Payment Gateway'
+      })
+      info('ตู้รางวัลและการแลกเปลี่ยนในหน้านี้ใช้เงินภายในเกมเท่านั้น')
+    }
+    if(index===10){
+      info('คลังอาวุธ 3D • เลือกซื้อและติดตั้งโมเดลอาวุธที่มือขวา')
+      info('อาวุธที่ถืออยู่: '+(p.gear||'มือเปล่า'))
+      row('เก็บอาวุธ','ถอด',()=>{p.gear='';equipWeapon()})
+      for(const [name,cost] of shop.map((n,i)=>[n,180+i*65])){
+        if(p.items.includes(name)){
+          row(name+(p.gear===name?' • กำลังถือ':''),'ถือ',()=>{p.gear=name;equipWeapon()})
+        }else{
+          purchase(name,cost,()=>{
+            p.items.push(name)
+            p.gear=name
+            equipWeapon()
+          })
+        }
+      }
+      info('อาวุธจะแสดงเป็นโมเดล 3D เมื่อติดตั้ง • กด L หรือปุ่มยิงเพื่อใช้งาน')
+    }
     if (match || job || quest) row('กิจกรรมปัจจุบัน', 'ยกเลิก', cancel)
   }
   window.addEventListener('pagehide', saveGame)
   return {
+    shoot,
     tick(dt) {
       const pause = panel.open && !net
       if (pause) {
@@ -1503,7 +1763,12 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       }
       t += dt
       p.minutes += dt * 2
-      view.stream(p.x, p.z)
+      view.stream(p.x,p.z)
+      if(waypoint&&hypot(waypoint.x-p.x,waypoint.z-p.z)<14){
+        const reached=waypoint.name
+        waypoint=null
+        notice('ถึงจุดหมายแล้ว • '+reached)
+      }
       motion(dt)
       updateAI(dt)
       progress(dt)

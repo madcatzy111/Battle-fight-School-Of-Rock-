@@ -21,6 +21,7 @@ export function bind($, g) {
     KeyV: g.camera,
     Tab: () => g.menu(0),
     KeyF: g.crime,
+    KeyL: g.shoot,
   }
   window.addEventListener('keydown', (e) => {
     if (panel.open) return
@@ -37,13 +38,14 @@ export function bind($, g) {
   $('close').onclick = () => panel.close()
   $('cameraBtn').onclick = g.camera
   $('use').onclick = g.use
-  for (const id of ['punch', 'kick', 'run', 'jump']) {
+  for (const id of ['punch', 'kick', 'run', 'jump', 'shoot']) {
     const btn = $(id)
     btn.onpointerdown = (e) => {
       e.preventDefault()
       btn.setPointerCapture(e.pointerId)
       if (id === 'run') keys.add('ShiftLeft')
       else if (id === 'jump') g.jump()
+      else if (id === 'shoot') g.shoot()
       else g.strike(id === 'kick')
     }
     btn.onlostpointercapture = () => {

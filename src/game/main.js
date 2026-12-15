@@ -17,7 +17,7 @@ async function init() {
     game,
     started = false,
     prev = performance.now()
-  const taxi = view.mesh('taxi'),
+  const taxi = view.mesh('sedan'),
     scooter = view.mesh('scooter'),
     train = view.mesh('train')
   view.scene.add(taxi, scooter, train)

@@ -259,6 +259,14 @@ small,
   clip-path: polygon(50% 0, 100% 15%, 90% 76%, 50% 100%, 10% 76%, 0 15%);
   font: italic 800 24px 'Barlow Condensed';
 }
+#portrait {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 1px solid #ffd77b;
+  box-shadow: 0 0 12px #ffc34735;
+  flex: 0 0 auto;
+}
 #bars {
   width: 153px;
 }
@@ -407,6 +415,12 @@ small,
 #kick {
   bottom: 0;
   right: 93px;
+}
+#shoot {
+  bottom: 96px;
+  right: 165px;
+  background: #b23e45;
+  color: #fff;
 }
 #jump {
   bottom: 94px;
@@ -750,3 +764,5 @@ h1{font-size:clamp(43px,12vw,54px);margin:10px 0}
 dialog{width:calc(100vw - 16px);max-height:91dvh;padding:12px}
 #content canvas.world-map-full{max-height:54dvh}
 }
+
+#place:empty { display:none; }
