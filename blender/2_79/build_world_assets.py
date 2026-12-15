@@ -1146,215 +1146,291 @@ def place_district_specials(place,town,x,z):
     place('mission_board',x+8,z+27,0,1,'MISSIONS',.2)
     place('gang_war_marker',x-10,z-28,0,1,'GANG WAR',.1)
 
-TOWNS = ['Riverside City','Western City','Chinatown City','Boyaland','Country Tree','Fishing Jerry','School Of Rock','Industrial District']
-# Keep the original 50x50 city coordinates stable and extend the world east/south.
+TOWNS = ['Riverside City','Western City','Chinatown City','Boyaland',
+         'Country Tree','Fishing Jerry','School Of Rock','Industrial District']
 WORLD_COLUMNS = 80
 WORLD_ROWS = 80
 WORLD_ZONE_SIZE = 256
 WORLD_ORIGIN_X = -6400
 WORLD_ORIGIN_Z = -6400
-RAIL_CITIES = (0, 1, 2, 3, 6, 7)
-# Each extension is attached to the existing district by a dedicated road bridge.
+WORLD_REVISION = 3
+SITES = [(10,16),(30,16),(50,16),(70,16),
+         (10,64),(30,64),(50,64),(70,64)]
+# Organic coastlines create eight physically separated islands with true ocean gaps.
 ISLANDS = [
-    (1, 11, 1, 23, 0), (13, 23, 1, 23, 1),
-    (25, 35, 1, 23, 2), (37, 48, 1, 23, 3),
-    (1, 11, 26, 48, 4), (13, 23, 26, 48, 5),
-    (25, 35, 26, 48, 6), (37, 48, 26, 48, 7),
-    (1, 11, 51, 78, 4), (13, 23, 51, 78, 5),
-    (25, 35, 51, 78, 6), (37, 48, 51, 78, 7),
-    (51, 78, 1, 23, 3), (51, 78, 26, 48, 7),
-    (51, 78, 51, 78, 7),
+    (10,16,8.7,12.5,.15),(30,16,8.3,12.6,1.05),
+    (50,16,8.5,12.0,2.15),(70,16,8.6,12.7,3.05),
+    (10,64,8.2,11.9,4.05),(30,64,8.6,12.4,5.10),
+    (50,64,8.4,12.7,6.00),(70,64,8.5,12.1,6.90),
 ]
-SITES = [(6, 12), (18, 12), (30, 12), (42, 12),
-         (6, 37), (18, 37), (30, 37), (42, 37)]
+RIVER_COLUMNS = {0:16,5:24}
+RAIL_CITIES = tuple(range(8))
+RAIL_BRIDGE_COLUMNS = (10,30,50,70)
 LABELS = ['ช่างกลริมน้ำ','เทคนิคตะวันตก','ช่างศิลป์เยาวราช','บูรพายานยนต์']
 data.update(
     towns=TOWNS, sites=[], schools=LABELS, unit=WORLD_ZONE_SIZE,
     world={
         'columns': WORLD_COLUMNS, 'rows': WORLD_ROWS,
-        'zoneSize': WORLD_ZONE_SIZE,
-        'originX': WORLD_ORIGIN_X, 'originZ': WORLD_ORIGIN_Z,
+        'zoneSize': WORLD_ZONE_SIZE, 'originX': WORLD_ORIGIN_X, 'originZ': WORLD_ORIGIN_Z,
         'minX': WORLD_ORIGIN_X, 'minZ': WORLD_ORIGIN_Z,
         'maxX': WORLD_ORIGIN_X + WORLD_COLUMNS * WORLD_ZONE_SIZE,
         'maxZ': WORLD_ORIGIN_Z + WORLD_ROWS * WORLD_ZONE_SIZE,
-        'roadGrid': {'spacing': 64, 'offsetX': 32, 'offsetZ': 32},
+        'revision': WORLD_REVISION,
+        'roadGrid': {'spacing':64,'offsetX':32,'offsetZ':32},
         'railCities': list(RAIL_CITIES),
+        'islands': [{'id':i,'cell':[v[0],v[1]],'radii':[v[2],v[3]],'phase':v[4]}
+                    for i,v in enumerate(ISLANDS)],
     }
 )
 
 
 def district(x,z):
-    for x0, x1, z0, z1, city in ISLANDS:
-        if x0 <= x <= x1 and z0 <= z <= z1:
+    for city,(cx,cz,rx,rz,phase) in enumerate(ISLANDS):
+        dx=(x-cx)/rx
+        dz=(z-cz)/rz
+        a=math.atan2(dz,dx)
+        coast=1.0 + .075*math.sin(3*a+phase) + .042*math.sin(7*a-phase*.7) + .022*math.cos(11*a+phase)
+        if city in (0,5):
+            coast -= .06*math.exp(-((a-1.1)**2)/.18)
+        if city in (2,7):
+            coast += .045*math.sin(2*a+phase)
+        if math.sqrt(dx*dx+dz*dz) <= coast:
             return city
     return -1
 
 
 def bridge_axis(x,z):
-    # Two-cell causeways bridge each former water gap. The north/south bridges
-    # also carry the elevated railway, while east/west bridges carry road traffic.
-    vertical_x = (6, 18, 30, 42, 61, 72)
-    if z in (24, 25, 49, 50) and x in vertical_x:
+    # Three-span arterial bridges join neighbouring islands; lit elevated railways
+    # connect the north/south chains on four separate corridors.
+    if z in (16,64) and x in (19,20,21,39,40,41,59,60,61):
+        return pi/2
+    if x in (10,30,50,70) and 29 <= z <= 51:
         return 0
-    if x in (12, 24, 36, 49, 50) and z in (12, 37, 62):
-        return pi / 2
     return None
 
+def tile(name, town, center=False, rural=False, variant=0, river=False):
+    groups[name] = bpy.data.groups.new(name)
+    placements = []
+    data['tiles'][name] = placements
+    local_rand = random.Random(279 + town*4099 + variant*173 + (10000 if river else 0))
+    def place(key,x,z,r=0,scale=1,sign='',solid=0):
+        placements.append([key,x,z,r,scale,sign,solid])
+        instance(key,name,x,0,z,r,scale)
+    buildings = [
+        ('riverside_market','riverside_stilt_house','thai_restaurant','seven_store','bank'),
+        ('western_campus','apartment_block','clothing_store','auto_garage','skill_academy'),
+        ('chinatown_shophouse','chinatown_temple','thai_restaurant','weapon_store','bank'),
+        ('suburban_villa','seven_store','petrol_pump','apartment_block','bank'),
+        ('rural_wood_house','riverside_stilt_house','riverside_market','rural_wood_house','rural_wood_house'),
+        ('fishing_harbor_hall','riverside_market','thai_restaurant','petrol_pump','seven_store'),
+        ('school_main_building','school_guard_post','skill_academy','apartment_block','western_campus'),
+        ('industrial_warehouse','auto_garage','weapon_store','petrol_pump','apartment_block')
+    ]
+    captions = [
+        ['ตลาดริมน้ำ','เรือนไทย','ร้านอาหาร','มินิมาร์ท','ธนาคาร'],
+        ['อาคารสำนักงาน','อพาร์ตเมนต์','ร้านเสื้อผ้า','อู่รถ','สถาบัน'],
+        ['ตึกแถวเยาวราช','ศาลเจ้า','ร้านอาหารจีน','ร้านอุปกรณ์','ธนาคาร'],
+        ['บ้านจัดสรร','มินิมาร์ท','ปั๊มน้ำมัน','อาคารพักอาศัย','ธนาคาร'],
+        ['บ้านไม้ชนบท','บ้านสวน','ตลาดชุมชน','บ้านริมนา','กระท่อม'],
+        ['อาคารท่าเรือ','ตลาดปลา','ร้านอาหารทะเล','ปั๊มน้ำมัน','ร้านสะดวกซื้อ'],
+        ['อาคารเรียน','ป้อม รปภ.','สถาบันฝึก','หอพัก','อาคารเรียน'],
+        ['โกดังสินค้า','ศูนย์ซ่อม','ร้านอุปกรณ์ช่าง','คลังน้ำมัน','อาคารอุตสาหกรรม']
+    ]
+    keys=buildings[town]
+    for iz in range(-2,2):
+        for ix in range(-2,2):
+            x,z=ix*64,iz*64
+            square=center and not(ix or iz)
+            water=river and ix==0
+            place('junction',x-32,z-32)
+            place('road',x-32,z)
+            if water:
+                # A separate raised cross-road carries traffic over the canal.
+                place('road_bridge_small',x,z-32,pi/2,1,'',0)
+                place('riverwalk',x,z)
+                place('canal',x,z)
+                for j in range(-5,6):
+                    if j not in (2,-3):
+                        place('quay',x-14.43,z+4*j,0,1,'',.24)
+                if town==5:
+                    place('boat',x+6,z-10,0,.89)
+            else:
+                place('road',x,z-32,pi/2)
+                place('field' if rural else 'square',x,z)
+            if not rural and ix==0 and town in RAIL_CITIES:
+                for dz in [-16,16]:
+                    place('track',x-32,z+dz,0,1,'',0)
+                if square:
+                    place('platform',x-36,z,0,1,'สถานี '+TOWNS[town])
+                    place('station_stairs',x-36,z,0,1,'ทางขึ้นสถานีรถไฟฟ้า')
+            if not rural and local_rand.random()<.78:
+                for dz in [-24,8]:
+                    place('utility',x-26.41,z+dz,0,1,'',.22)
+                place('lamp',x-25.87,z-8,0,1,'ถนน '+str(11+iz+ix*4),.18)
+            if not water:
+                if ix==-1 and center and iz==0 and town<4:
+                    place('college',x+17,z,pi/2,1,LABELS[town])
+                else:
+                    index=(ix*3+iz+variant)%len(keys)
+                    primary=keys[index]
+                    if square:
+                        primary=keys[(variant+1)%len(keys)]
+                    if rural:
+                        primary='rural_wood_house' if local_rand.random()<.65 else 'riverside_stilt_house'
+                    label=captions[town][keys.index(primary)] if primary in keys else 'บ้านไม้'
+                    place(primary,x+18,z+15,pi/2,1,label,.82)
+                    if not square and not rural and (ix+iz+variant)%3:
+                        secondary=keys[(index+2)%len(keys)]
+                        place(secondary,x-18,z-15,-pi/2,1,captions[town][keys.index(secondary)],.78)
+            for j in range(2 if not rural else 5):
+                tx=local_rand.uniform(-24,24)
+                tz=local_rand.uniform(-25,25)
+                if abs(tx)<9 and abs(tz)<9:
+                    tx += 13 if tx>=0 else -13
+                place('tree',x+tx,z+tz,0,.86+.22*local_rand.random(),' ',.54)
+            if square or ((ix+iz+variant)%3==0 and not rural):
+                place('cart',x-18,z+22,pi/2,.95,'',.56)
+            if rural and town==4 and (ix+iz)%2==0:
+                place('cliff',x,z,0,1.35,'',4)
+    if name.startswith('main'):
+        place_district_specials(place,town,0,0)
+    return name
 
-def tile(name, town, center=False, rural=False):
+
+def theme_park_tile(name):
     groups[name] = bpy.data.groups.new(name)
     placements = []
     data['tiles'][name] = placements
     def place(key,x,z,r=0,scale=1,sign='',solid=0):
         placements.append([key,x,z,r,scale,sign,solid])
         instance(key,name,x,0,z,r,scale)
-    canal = town in (0,5)
-    for iz in range(-2,2):
-        for ix in range(-2,2):
-            x,z = ix*64,iz*64
-            square = center and not (ix or iz)
-            water = canal and ix==0
-            place('junction',x-32,z-32)
-            place('road',x-32,z)
-            place('road',x,z-32,pi/2)
-            place('riverwalk' if water else 'field' if rural else 'square',x,z)
-            if water:
-                place('canal',x,z)
-                for j in range(-5,6):
-                    if j in (2,-3):
-                        continue
-                    place('quay',x-14.43,z+4*j,0,1,'',.24)
-                if town==5:
-                    place('boat',x+6,z-10,0,.89)
-            if not rural and ix==0 and town in RAIL_CITIES:
-                # Two exactly abutting 32m track segments form a continuous 64m rail span.
-                for dz in [-16,16]:
-                    place('track',x-32,z+dz,0,1,'',0)
-                if square:
-                    place('platform',x-36,z,0,1,'สถานี  '+TOWNS[town])
-                    place('station_stairs',x-36,z,0,1,'ทางขึ้นสถานีรถไฟฟ้า')
-            if not rural:
-                for dz in [-24,8]:
-                    place('utility',x-26.41,z+dz,0,1,'',.22)
-                place('lamp',x-25.87,z-8,0,1,'ซอย  '+str(11+iz+ix*4),.18)
-            if ix==-1 and center and iz==0 and town<4:
-                place('college',x+17,z,pi/2,1,LABELS[town])
-                place('inn',x+18,z-19,pi/2,1,'ร้านทอง')
-                place('mini',x+18,z+19,pi/2,1,'มินิมาร์ท')
-            elif not water and (not rural or ix==0):
-                keys = [('hall' if town==2 else 'inn'),'mini','garage','hall' if town==2 else 'inn']
-                if town in (1,6,7) and not square:
-                    keys[0]='tower'
-                for j,k in enumerate(keys):
-                    if rural and j!=1:
-                        continue
-                    if square and j in (1,2):
-                        continue
-                    if j==1 and keys[0]=='tower':
-                        continue
-                    place(k,x+19,z+(j-1.5)*12.56,pi/2,1,['ธนาคาร','มินิมาร์ท','อู่ช่างกล','สโมสร'][j])
-                if not square and not rural:
-                    place('hall' if town==2 else 'garage' if town==7 else 'inn',x-16,z-8,-pi/2,1,'ครัวบ้านเรา')
-                    place('tower' if town in (1,6) else 'mini',x-16,z+11,-pi/2,1,'มินิมาร์ท')
-            elif water:
-                for j in range(-1,2):
-                    place(['hall','mini','inn'][j+1],x+20,z+j*15,-pi/2,.9,
-                          ['ร้านทอง','มินิมาร์ท','ริมน้ำ'][j+1])
-            for j in range(3 if not rural else 6):
-                tx = (-16 if water or square else -24) if not rural else rand.uniform(-18,15)
-                place('tree',x+tx,z-21+j*(16 if not rural else 8),0,.86+.22*rand.random(),'',.72)
-            if square or (not rural and iz%2==0):
-                place('cart',x-24.18,z-3,pi/2,1,'',.96)
-                place('cart',x-24.18,z-14,pi/2,.95,'',.96)
-            if rural and ix==1 and town==5:
-                place('cliff',x,z,0,1.64,'',8)
-    if name.startswith('main'):
-        place_district_specials(place,town,0,0)
+    place('field',0,0,0,4,'',0)
+    place('road',-32,0,0,1,'',0)
+    place('road',32,0,pi/2,1,'',0)
+    place('park_gate',0,-82,0,1,'WONDER ISLAND • สวนสนุก',.2)
+    place('ferris_wheel',-62,-5,0,1,'ชิงช้าสวรรค์',.1)
+    place('roller_coaster',55,-12,0,1,'รถไฟเหาะ',.1)
+    place('carousel',0,70,0,1,'ม้าหมุน',.1)
+    place('park_board',0,-42,0,1,'แผนที่สวนสนุก',.1)
+    for x in (-105,-70,-35,35,70,105):
+        place('park_lamp',x,50,0,1,'',0)
     return name
 
-
 def world():
-    # Instance district templates at kilometre scale, never duplicate mesh data.
     high_detail_buildings()
+    city_service_props()
     for i,(gx,gz) in enumerate(SITES):
-        data['sites'].append([(gx-25)*256+128,(gz-25)*256+128])
-        tile('main{}'.format(i),i,True)
-        tile('zone{}'.format(i),i,False,i in (4,5))
-    # Water is a real Blender mesh. Five overlapping canal sections tile each sea zone.
-    data['tiles']['water'] = [
-        ['canal', offset, 0, 0, 4.25, '', 0]
-        for offset in (-110, -55, 0, 55, 110)
-    ]
-    data['tiles']['bridgeZ'] = [
-        ['bridge', -32, 0, 0, 1, 'สะพานตรวจเขต', 0],
-        ['rail_bridge', -32, 0, 0, 1, '', 0],
-    ]
-    data['tiles']['bridgeZApproach'] = data['tiles']['bridgeZ'] + [
-        ['junction', -32, -160, 0, 1, '', 0],
-        ['road_approach', -32, -141.5, 0, 1, '', 0],
-        ['track', -32, -144, 0, 1, '', 0],
-    ]
-    data['tiles']['bridgeX'] = [['bridge', 0, -32, pi / 2, 1, 'สะพานตรวจเขต', 0]]
-    data['tiles']['bridgeXApproach'] = data['tiles']['bridgeX'] + [
-        ['junction', -160, -32, pi / 2, 1, '', 0],
-        ['road_approach', -141.5, -32, pi / 2, 1, '', 0],
-    ]
+        x=WORLD_ORIGIN_X+gx*WORLD_ZONE_SIZE+WORLD_ZONE_SIZE*.5
+        z=WORLD_ORIGIN_Z+gz*WORLD_ZONE_SIZE+WORLD_ZONE_SIZE*.5
+        data['sites'].append([x,z])
+        tile('main{}'.format(i),i,True,i==4,0,False)
+        for variant in range(4):
+            tile('zone{}v{}'.format(i,variant),i,False,i==4,variant,False)
+        if i in RIVER_COLUMNS:
+            for variant in range(4):
+                tile('river{}v{}'.format(i,variant),i,False,False,variant,True)
+    theme_park_tile('themepark3')
+
+    data['tiles']['water']=[['canal',offset,0,0,4.25,'',0] for offset in (-110,-55,0,55,110)]
+    base_z=[['bridge',-32,0,0,1,'สะพานข้ามเกาะ',0]]
+    rail_z=base_z+[['rail_bridge',-32,0,0,1,'',0]]
+    data['tiles']['bridgeZ']=rail_z
+    data['tiles']['bridgeZRoad']=base_z
+    data['tiles']['bridgeZNorthApproach']=rail_z+[
+        ['junction',-32,-160,0,1,'',0],['road_approach',-32,-141.5,0,1,'',0],
+        ['track',-32,-144,0,1,'',0]]
+    data['tiles']['bridgeZSouthApproach']=rail_z+[
+        ['junction',-32,160,0,1,'',0],['road_approach',-32,141.5,0,1,'',0],
+        ['track',-32,144,0,1,'',0]]
+    data['tiles']['bridgeZRoadNorthApproach']=base_z+[
+        ['junction',-32,-160,0,1,'',0],['road_approach',-32,-141.5,0,1,'',0]]
+    data['tiles']['bridgeZRoadSouthApproach']=base_z+[
+        ['junction',-32,160,0,1,'',0],['road_approach',-32,141.5,0,1,'',0]]
+    base_x=[['bridge',0,-32,pi/2,1,'สะพานข้ามเกาะ',0]]
+    data['tiles']['bridgeX']=base_x
+    data['tiles']['bridgeXWestApproach']=base_x+[
+        ['junction',-160,-32,pi/2,1,'',0],['road_approach',-141.5,-32,pi/2,1,'',0]]
+    data['tiles']['bridgeXEastApproach']=base_x+[
+        ['junction',160,-32,pi/2,1,'',0],['road_approach',141.5,-32,pi/2,1,'',0]]
+
     for ob in list(scene.objects):
         scene.objects.unlink(ob)
     for gz in range(WORLD_ROWS):
         for gx in range(WORLD_COLUMNS):
-            t = district(gx,gz)
-            x = WORLD_ORIGIN_X + gx*WORLD_ZONE_SIZE + WORLD_ZONE_SIZE*.5
-            z = WORLD_ORIGIN_Z + gz*WORLD_ZONE_SIZE + WORLD_ZONE_SIZE*.5
-            if t < 0:
-                angle = bridge_axis(gx,gz)
-                name = 'water'
+            town=district(gx,gz)
+            x=WORLD_ORIGIN_X+gx*WORLD_ZONE_SIZE+WORLD_ZONE_SIZE*.5
+            z=WORLD_ORIGIN_Z+gz*WORLD_ZONE_SIZE+WORLD_ZONE_SIZE*.5
+            if town<0:
+                angle=bridge_axis(gx,gz)
+                name='water'
                 if angle is not None:
-                    if angle == 0:
-                        name = 'bridgeZApproach' if district(gx,gz-1) >= 0 else 'bridgeZ'
+                    if angle==0:
+                        north=district(gx,gz-1)>=0
+                        south=district(gx,gz+1)>=0
+                        rail=gx in RAIL_BRIDGE_COLUMNS
+                        if north:
+                            name='bridgeZNorthApproach' if rail else 'bridgeZRoadNorthApproach'
+                        elif south:
+                            name='bridgeZSouthApproach' if rail else 'bridgeZRoadSouthApproach'
+                        else:
+                            name='bridgeZ' if rail else 'bridgeZRoad'
                     else:
-                        name = 'bridgeXApproach' if district(gx-1,gz) >= 0 else 'bridgeX'
-                    for key, dx, dz, rotation, scale, sign, solid in data['tiles'][name]:
-                        instance(key, None, x+dx, 0, z+dz, rotation, scale)
+                        west=district(gx-1,gz)>=0
+                        east=district(gx+1,gz)>=0
+                        if west:
+                            name='bridgeXWestApproach'
+                        elif east:
+                            name='bridgeXEastApproach'
+                        else:
+                            name='bridgeX'
+                    for key,dx,dz,rotation,scale,sign,solid in data['tiles'][name]:
+                        instance(key,None,x+dx,0,z+dz,rotation,scale)
                 else:
                     for offset in (-110,-55,0,55,110):
                         instance('canal',None,x+offset,0,z,0,4.25)
                 data['zones'].append([name,x,z,0])
                 continue
-            name = ('main' if SITES[t]==(gx,gz) else 'zone')+str(t)
+            if town==3 and gx==SITES[3][0]+3 and gz==SITES[3][1]:
+                name='themepark3'
+            elif RIVER_COLUMNS.get(town)==gx:
+                variant=(gx*31+gz*17+town*13)%4
+                name='river{}v{}'.format(town,variant)
+            elif (gx,gz)==SITES[town]:
+                name='main{}'.format(town)
+            else:
+                variant=(gx*31+gz*17+town*13)%4
+                name='zone{}v{}'.format(town,variant)
             instance(name,None,x,0,z)
-            data['zones'].append([name,x,z,t])
-    x,z = data['sites'][0]
+            data['zones'].append([name,x,z,town])
+    x,z=data['sites'][0]
     for key,dx,dz,y in [('taxi',-9,-3,0),('scooter',-3,1,0),('train',-12,-9,7.82)]:
         instance(key,None,x+dx,y,z+dz)
     def pose(parent,offset):
         for name,(key,a,b,c) in data['joints'].items():
             if key==parent:
-                p = Vector((a,b,c))+offset
+                p=Vector((a,b,c))+offset
                 instance(name,None,p.x,p.y,p.z)
                 pose(name,p)
     pose('',Vector((x,0,z)))
-    sun = bpy.data.lamps.new('Morning sun','SUN')
+    sun=bpy.data.lamps.new('Morning sun','SUN')
     sun.use_nodes=True
     sun.node_tree.nodes['Emission'].inputs[1].default_value=4.2
-    obj('Sun',sun,Matrix.Rotation(.62,4,'Z') * Matrix.Rotation(-1.22,4,'X'))
-    cam = bpy.data.cameras.new('Riverside')
+    obj('Sun',sun,Matrix.Rotation(.62,4,'Z')*Matrix.Rotation(-1.22,4,'X'))
+    cam=bpy.data.cameras.new('Riverside')
     cam.lens=37
     cam.clip_end=500
-    ob = bpy.data.objects.new('Riverside',cam)
+    ob=bpy.data.objects.new('Riverside',cam)
     bpy.context.scene.objects.link(ob)
     ob.location=C*Vector((x+5,6,z+8))
     ob.rotation_euler=(C*Vector((-6,-5,-10))).to_track_quat('-Z','Y').to_euler()
     scene.camera=ob
-    # A separate linked library scene preserves named accessories for editing.
-    library = bpy.data.scenes.new('Wardrobe')
-    library.render.engine = 'CYCLES'
+    library=bpy.data.scenes.new('Wardrobe')
+    library.render.engine='CYCLES'
     for key in ['cap','satchel']:
-        for ob in groups[key].objects:
-            library.objects.link(ob)
+        for accessory in groups[key].objects:
+            library.objects.link(accessory)
     bpy.data.libraries.write(os.path.join(OUT,'SchoolOfRock279.blend'),
                              set([scene,library]+list(groups.values())),fake_user=True,compress=True)
-
 
 def main():
     forms()
@@ -1369,6 +1445,12 @@ def main():
     assert sum(1 for zone in data['zones'] if zone[0] == 'bridgeZ') > 0
     assert sum(1 for zone in data['zones'] if zone[0] == 'water') > 0
     assert 'rail_bridge' in prefabs and 'station_stairs' in prefabs and 'road_approach' in prefabs
+    for key in ('spawn_hub','spawn_garage','topup_counter','advertising_board','staff_kiosk',
+                'gacha_machine','slot_machine','ferris_wheel','roller_coaster','carousel',
+                'park_gate','road_bridge_small','sedan','sports_car','pickup_truck',
+                'weapon_pistol','weapon_rifle','weapon_shotgun'):
+        assert key in prefabs
+    assert 'themepark3' in data['tiles']
     for key in ('spawn_hub','spawn_garage','topup_counter','advertising_board','staff_kiosk',
                 'gacha_machine','slot_machine','ferris_wheel','roller_coaster','carousel',
                 'park_gate','road_bridge_small','sedan','sports_car','pickup_truck',
