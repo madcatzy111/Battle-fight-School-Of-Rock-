@@ -37,6 +37,29 @@ export const foods = [
   ['พักผ่อน', 35, 'rest'],
 ]
 export const minLevel = [1, 2, 3, 2, 3, 4, 1, 4]
+export const MAX_COMBAT_LEVEL = 20
+export const combatXpNeeded = (level) => level >= MAX_COMBAT_LEVEL ? 0 : Math.floor(65 + level * 28 + level * level * 3)
+export function awardCombatXp(p, amount) {
+  p.combatLevel = clamp(Math.floor(p.combatLevel || 1), 1, MAX_COMBAT_LEVEL)
+  p.combatXp = Math.max(0, Math.floor(p.combatXp || 0))
+  if (p.combatLevel >= MAX_COMBAT_LEVEL || !Number.isFinite(amount) || amount <= 0) return 0
+  p.combatXp += Math.floor(amount)
+  let levels = 0
+  while (p.combatLevel < MAX_COMBAT_LEVEL && p.combatXp >= combatXpNeeded(p.combatLevel)) {
+    p.combatXp -= combatXpNeeded(p.combatLevel)
+    p.combatLevel++
+    p.maxHp = 220 + (p.combatLevel - 1) * 12
+    p.hp = Math.min(p.maxHp, (p.hp || 0) + 20)
+    levels++
+  }
+  if (p.combatLevel >= MAX_COMBAT_LEVEL) p.combatXp = 0
+  return levels
+}
+export function combatDamage(attackerLevel, defenderLevel, baseDamage) {
+  const difference = clamp((attackerLevel || 1) - (defenderLevel || 1), -6, 8)
+  const multiplier = difference >= 0 ? 1 + difference * 0.08 : Math.max(0.14, 1 + difference * 0.16)
+  return Math.max(1, Math.round(baseDamage * multiplier))
+}
 export const clamp = (v, min = 0, max = 100) => Math.max(min, Math.min(v, max))
 export function lesson(minutes) {
   const day = Math.floor(minutes / 1440),
@@ -52,7 +75,11 @@ export function initial(profile) {
     level: 1,
     xp: 0,
     money: 650,
-    hp: 100,
+    maxHp: 220,
+    hp: 220,
+    combatLevel: 1,
+    combatXp: 0,
+    lastTrainingHour: -1,
     sp: 100,
     food: 90,
     water: 95,
@@ -87,7 +114,7 @@ export function gain(p, xp, money) {
   while (p.xp >= p.level * 100) {
     p.xp -= p.level * 100
     p.level++
-    p.hp = 100
+    p.hp = p.maxHp || 100
   }
 }
 export function attend(p) {
@@ -111,7 +138,7 @@ export function validState(v) {
     [v.x, v.z, v.angle, v.hp, v.speed, v.attack].every(Number.isFinite) &&
     Math.max(Math.abs(v.x), Math.abs(v.z)) <= 2560 &&
     v.hp >= 0 &&
-    v.hp <= 100 &&
+    v.hp <= 500 &&
     typeof v.crew === 'string' &&
     v.crew.length <= 14 &&
     [0, 1, 2, 3].includes(v.mode)
