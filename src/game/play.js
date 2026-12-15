@@ -118,7 +118,7 @@ function buildGym(scene, site, index) {
   }
 }
 
-export function play({ db, view, player, scooter, taxi, train, $, key, save, profile, online }) {
+export function play({ db, view, player, scooter, taxi, train, waterScooter, boat, $, key, save, profile, online }) {
   const p = Object.assign(initial(profile), save, profile),
     panel = $('panel'),
     audio = sound()
@@ -141,6 +141,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
   let weaponRoot = null, lastShot = -10, wheelieUntil = 0
   const gyms = places.slice(0, 4).map((site, index) => buildGym(scene, site, index))
   const distance = (o) => hypot(p.x - o.x, p.z - o.z)
+  const vehicleForRide = (id) => id===1?scooter:id===2?taxi:id===3?waterScooter:boat
   const roadLane = (x,z) =>
     abs(x-roadCenterAt(world,x,'x'))<6.6 || abs(z-roadCenterAt(world,z,'z'))<6.6
   function safePedPosition(x,z,seed=0) {
@@ -378,6 +379,20 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     const x=near?site[0]:zone[1], z=near?site[1]:zone[2]
     station=[p.x,p.z]
     populationZone=loc.index
+    const jetMarker=view.nearby.filter(o=>o.type==='water_scooter')
+      .sort((a,b)=>hypot(a.x-p.x,a.z-p.z)-hypot(b.x-p.x,b.z-p.z))[0]
+    const boatMarker=view.nearby.filter(o=>o.type==='speedboat')
+      .sort((a,b)=>hypot(a.x-p.x,a.z-p.z)-hypot(b.x-p.x,b.z-p.z))[0]
+    waterScooter.visible=!!jetMarker
+    boat.visible=!!boatMarker
+    if(jetMarker){
+      waterScooter.position.set(jetMarker.x,-.18,jetMarker.z)
+      waterScooter.rotation.y=jetMarker.angle||0
+    }
+    if(boatMarker){
+      boat.position.set(boatMarker.x,-.2,boatMarker.z)
+      boat.rotation.y=boatMarker.angle||0
+    }
     if(near){
       guide=actor(i<4?'อาจารย์ • รับเควส':'หัวหน้าชุมชน','#dd8939',x+8,z-7,'guide')
       const team=[
@@ -478,7 +493,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     if (a.ride !== m.ride) {
       if (a.car) scene.remove(a.car)
       a.ride = m.ride
-      a.car = m.ride ? addModel(m.ride === 1 ? 'scooter' : 'taxi') : null
+      a.car = m.ride ? addModel(m.ride===1?'scooter':m.ride===2?'sedan':m.ride===3?'water_scooter':'speedboat') : null
     }
     if (
       m.target === net.id &&
@@ -516,46 +531,53 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     }
   }
   function water(x,z) {
-    const inCanal=view.nearby.some(o=>o.type==='water'&&abs(x-o.x)<13.97&&abs(z-o.z)<27)
+    const loc=zoneAt(world,x,z)
+    const zone=db.zones[loc.index]
+    const ocean=zone&&(zone[0]==='water'||zone[0].startsWith('shoreline'))
+    const inCanal=view.nearby.some(o=>o.type==='water'&&abs(x-o.x)<19.4&&abs(z-o.z)<32)
     const onCrossing=view.nearby.some(o=>o.type==='crossing'&&abs(x-o.x)<32&&abs(z-o.z)<5.7)
-    return inCanal&&!onCrossing
+    return !!ocean||(inCanal&&!onCrossing)
   }
-  function blocked(x, z) {
-    const radius = ride === 2 ? 1.08 : ride ? 0.52 : 0.3
-    return (
-      !insideWorld(world, x, z, 2) ||
-      (ride && water(x, z)) ||
-      gyms.some((gym) => gym.blocks(x, z)) ||
-      view.blockers.some(([a, b, w, h]) => abs(a - x) < w + radius && abs(b - z) < h + radius)
-    )
+  function blocked(x,z) {
+    const radius=ride===2||ride===4?1.08:ride?.72:.3
+    const wet=water(x,z)
+    if(ride>=3&&!wet)return true
+    if((ride===1||ride===2)&&wet)return true
+    return !insideWorld(world,x,z,2) ||
+      gyms.some(gym=>gym.blocks(x,z)) ||
+      view.blockers.some(([a,b,w,h])=>abs(a-x)<w+radius&&abs(b-z)<h+radius)
   }
   function move(dx, dz) {
     if (!blocked(p.x + dx, p.z)) p.x += dx
     if (!blocked(p.x, p.z + dz)) p.z += dz
   }
   function drive(id) {
-    ride = id
-    velocity = 0
-    if (!id) {
-      for (const [dx, dz] of [
-        [1.65, 0],
-        [-1.65, 0],
-        [0, 2.8],
-        [0, -2.8],
-      ]) {
-        if (!blocked(p.x + dx, p.z + dz)) {
-          p.x += dx
-          p.z += dz
-          break
-        }
+    const previous=ride
+    if(id>=3&&!water(p.x,p.z)){
+      notice('ต้องลงเรือจากท่าเทียบในคลองหรือพื้นที่น้ำก่อน')
+      return
+    }
+    if((id===1||id===2)&&water(p.x,p.z)){
+      notice('นำรถขึ้นจากน้ำก่อน')
+      return
+    }
+    ride=id
+    velocity=0
+    if(!id){
+      const exits=previous>=3?[[24,0],[-24,0],[0,24],[0,-24],[30,12],[-30,12]]:[[1.65,0],[-1.65,0],[0,2.8],[0,-2.8]]
+      for(const [dx,dz] of exits){
+        const x=p.x+dx,z=p.z+dz
+        if(previous>=3&&water(x,z))continue
+        if(!blocked(x,z)){p.x=x;p.z=z;break}
       }
-    } else {
-      const ob = ride === 1 ? scooter : taxi
-      p.x = ob.position.x
-      p.z = ob.position.z
-      targetAngle = angle = ob.rotation.y
-      theta = angle - PI
-      notice('W / S เร่ง–ถอย • A / D เลี้ยว • E ลงรถ')
+    }else{
+      const ob=vehicleForRide(id)
+      if(!ob.visible){ride=0;return notice('ยานพาหนะยังไม่พร้อมใช้งานที่จุดนี้')}
+      p.x=ob.position.x
+      p.z=ob.position.z
+      targetAngle=angle=ob.rotation.y
+      theta=angle-PI
+      notice(id>=3?'W / S ขับเรือ • A / D เลี้ยว • E ขึ้นฝั่ง':'W / S เร่ง–ถอย • A / D เลี้ยว • E ลงรถ')
     }
     updateDisguise()
   }
@@ -828,7 +850,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
         continue
       }
       const m = a.info
-      a.root.visible = m.ride !== 2 && distance(a) < 52
+      a.root.visible = m.ride !== 2 && m.ride !== 4 && distance(a) < 52
       a.root.position.lerp(v.set(m.x, 0, m.z), Math.min(1, dt * 16))
       a.root.rotation.y = m.angle
       if (a.car) {
@@ -855,6 +877,10 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       option(scooter.position, 'ขี่สกูตเตอร์', () =>
         p.wear > 0 ? drive(1) : notice('ซ่อมรถที่เมนูโรงเรียน'),
       )
+    if(!quest&&!match&&waterScooter.visible)
+      option(waterScooter.position,'ขี่สกูตเตอร์น้ำ',()=>drive(3),4.2)
+    if(!quest&&!match&&boat.visible)
+      option(boat.position,'ขับเรือเร็ว',()=>drive(4),5.2)
     if (!match && !quest)
       option(
         taxi.position,
@@ -951,7 +977,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     }
     if(civilians.some(a=>distance(a)<18&&Math.abs(atan2(sin(atan2(a.x-p.x,a.z-p.z)-angle),cos(atan2(a.x-p.x,a.z-p.z)-angle)))<.5))
       alertPolice('มีเสียงปืนในพื้นที่',1)
-    if(ride===1)notice('ยิงจากมอเตอร์ไซค์')
+    if(ride===1||ride>=3)notice('ยิงขณะขี่ยานพาหนะ')
   }
   const input = bind($, {
     jump,
@@ -980,19 +1006,21 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     const sprint = run && p.sp > 1
     speed = mag ? Math.min(1, mag) * (sprint ? 1 : 0.72) : 0
     if (ride) {
-      const ob = ride === 1 ? scooter : taxi,
-        maxSpeed = (ride === 1 ? 12 : 20) + Math.min(3,p.rideStyle)
-      velocity = clamp(velocity - down * dt * 12, -6, maxSpeed)
-      velocity *= Math.exp(-dt * (down ? 0.22 : 2.1))
-      angle -= right * dt * 1.88 * (velocity < 0 ? -1 : 1)
+      const ob=vehicleForRide(ride)
+      const maxSpeed=(ride===1?12:ride===2?20:ride===3?10:14)+Math.min(3,p.rideStyle)
+      velocity=clamp(velocity-down*dt*(ride>=3?9:12),-6,maxSpeed)
+      velocity*=Math.exp(-dt*(down?.22:2.1))
+      angle-=right*dt*(ride===4?1.35:1.88)*(velocity<0?-1:1)
       targetAngle = angle
       const diff = angle - PI - theta
       if (mag) theta += atan2(sin(diff), cos(diff)) * Math.min(1, dt * 4)
       const steps = Math.ceil((abs(velocity) * dt) / 0.35)
       for (let i = 0; i < steps; i++)
         move((sin(angle) * velocity * dt) / steps, (cos(angle) * velocity * dt) / steps)
-      ob.position.set(p.x, 0, p.z)
-      ob.rotation.y = angle
+      ob.position.set(p.x,ride>=3?-.18:0,p.z)
+      ob.rotation.y=angle
+      if(ride===3){waterScooter.rotation.z=Math.sin(t*4)*.035;waterScooter.rotation.x=Math.sin(t*5)*.025}
+      if(ride===4){boat.rotation.z=Math.sin(t*1.8)*.025;boat.rotation.x=Math.sin(t*2.2)*.018}
       if (ride === 1) {
         scooter.rotation.x=t<wheelieUntil?-.32:0
         p.wear = clamp(p.wear - abs(velocity) * dt * 0.008)
