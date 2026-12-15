@@ -87,7 +87,8 @@ def make_material(name, color, roughness=0.85, texture_key=None, metalness=0.0, 
         shader.inputs["Metallic"].default_value = metalness
     if emission > 0.0 and "Emission" in shader.inputs:
         shader.inputs["Emission"].default_value = (color[0], color[1], color[2], 1.0)
-        shader.inputs["Emission Strength"].default_value = emission
+        if "Emission Strength" in shader.inputs:
+            shader.inputs["Emission Strength"].default_value = emission
     output = nodes.get("Material Output")
     if output is None:
         output = nodes.new("ShaderNodeOutputMaterial")
@@ -520,6 +521,19 @@ def create_convenience_store():
     return group
 
 
+def create_thai_shop():
+    group = new_group("THAI_SHOP")
+    create_building(group, "Thai_Local_Shop", 0, 0, 18, 20, 2,
+                    MATERIALS["Building_Warm"], "LOCAL THAI SHOP")
+    make_box("Thai_Shop_Awning", (0, -11.3, 4.2), (19, 3.0, 0.35),
+             MATERIALS["Safety_Orange"], group, 0.05)
+    make_box("Thai_Shop_Rolling_Shutter", (-5.2, -10.18, 2.0), (7.5, 0.3, 3.8),
+             MATERIALS["Door_Metal"], group, 0.04)
+    make_box("Thai_Shop_Display_Glass", (5.0, -10.2, 2.0), (7.0, 0.25, 3.8),
+             MATERIALS["Facade_Glass"], group, 0.04)
+    return group
+
+
 def create_gas_station():
     group = new_group("GAS_STATION")
     concrete = MATERIALS["PBR_Sidewalk_Concrete"]
@@ -587,6 +601,20 @@ def create_workshop():
     return group
 
 
+def create_tropical_bush():
+    group = new_group("TROPICAL_BUSH")
+    for index in range(18):
+        angle = math.pi * 2.0 * index / 18.0
+        radius = 1.15 + (index % 3) * 0.28
+        z = 0.75 + (index % 4) * 0.26
+        make_sphere("Tropical_Bush_Leaf_Cluster",
+                    (math.cos(angle) * radius, math.sin(angle) * radius, z),
+                    1.0 + (index % 3) * 0.12,
+                    MATERIALS["Tree_Leaf_A"] if index % 2 else MATERIALS["Tree_Leaf_B"],
+                    group, 3)
+    return group
+
+
 def create_electric_pole():
     group = new_group("THAI_ELECTRIC_POLE")
     concrete = MATERIALS["PBR_Sidewalk_Concrete"]
@@ -596,7 +624,7 @@ def create_electric_pole():
     for x in (-2.2, 0, 2.2):
         make_cylinder("Ceramic_Insulator", (x, 0, 14.0), 0.24, 0.85, MATERIALS["Facade_Glass"], group, 16)
     make_box("Transformer", (0.75, -0.55, 11.3), (1.8, 1.3, 2.1), metal, group, 0.14)
-    make_cylinder("Cable_Roll", (-0.8, 0, 12.0), 0.72, 0.18, dark if False else metal, group, 32)
+    make_cylinder("Cable_Roll", (-0.8, 0, 12.0), 0.72, 0.18, metal, group, 32)
     return group
 
 
@@ -626,6 +654,38 @@ def create_bus_stop():
     make_box("Bus_Stop_Bench", (0, 0.8, 1.0), (7.5, 0.9, 0.3), MATERIALS["Furniture_Wood"], group)
     make_text("Bus_Stop_Sign", "BUS STOP", (0, -2.85, 3.2), 1.1, MATERIALS["Road_Marking"], group)
     return group
+
+
+def stage_non_world_assets():
+    # GLBs are exported before staging. This keeps the editable .blend tidy:
+    # the full 20x20 map and school stay at the origin; reusable props sit on a staging apron.
+    stage_group = new_group("ASSET_PREVIEW_STAGE")
+    make_box("Asset_Staging_Apron", (3850, 3600, -0.12), (1500, 1500, 0.22),
+             MATERIALS["PBR_Sidewalk_Concrete"], stage_group)
+    index = 0
+    for group_name in list(GROUPS.keys()):
+        if group_name in ("WORLD_BASE_20X20", "VOCATIONAL_SCHOOL_CAMPUS", "ASSET_PREVIEW_STAGE"):
+            continue
+        col = index % 4
+        row = index // 4
+        offset_x = 3300 + col * 150
+        offset_y = 3000 + row * 150
+        for obj in GROUPS[group_name].objects:
+            obj.location.x += offset_x
+            obj.location.y += offset_y
+        index += 1
+
+
+def create_preview_camera():
+    scene = bpy.context.scene
+    camera_data = bpy.data.cameras.new("Campus_Preview_Camera")
+    camera = bpy.data.objects.new("Campus_Preview_Camera", camera_data)
+    scene.objects.link(camera)
+    camera.location = (1250, -1550, 1450)
+    direction = Vector((0, 0, 0)) - camera.location
+    camera.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
+    camera_data.lens = 48
+    scene.camera = camera
 
 
 def add_studio_lighting():
@@ -705,6 +765,7 @@ def main():
     create_world_base()
     create_school_campus()
     create_convenience_store()
+    create_thai_shop()
     create_gas_station()
     create_shophouse()
     create_apartment()
@@ -718,17 +779,22 @@ def main():
     add_tree(tree_group, 0, 0, 1.0, False)
     palm_group = new_group("PALM_TREE")
     add_tree(palm_group, 0, 0, 1.0, True)
+    create_tropical_bush()
     lamp_group = new_group("THAI_STREET_LAMP")
     add_street_lamp(lamp_group, 0, 0, 1.0)
 
     # Repeated campus lighting is included in the campus GLB; individual prop GLBs are also exported.
     add_studio_lighting()
-    bpy.context.scene.camera = None
+    try:
+        bpy.ops.wm.addon_enable(module="io_scene_gltf2")
+    except Exception:
+        pass
 
     export_list = [
         ("WORLD_BASE_20X20", "world-base-20x20.glb"),
         ("VOCATIONAL_SCHOOL_CAMPUS", "vocational-school-01.glb"),
         ("CONVENIENCE_STORE", "convenience-store-01.glb"),
+        ("THAI_SHOP", "thai-shop-01.glb"),
         ("GAS_STATION", "gas-station-01.glb"),
         ("THAI_SHOPHOUSE", "thai-shophouse-01.glb"),
         ("APARTMENT_BLOCK", "apartment-block-01.glb"),
@@ -738,6 +804,7 @@ def main():
         ("THAI_BUS_STOP", "thai-bus-stop-01.glb"),
         ("TROPICAL_TREE", "tropical-tree-01.glb"),
         ("PALM_TREE", "palm-tree-01.glb"),
+        ("TROPICAL_BUSH", "tropical-bush-01.glb"),
         ("THAI_STREET_LAMP", "thai-street-lamp-01.glb")
     ]
     exported = 0
@@ -745,6 +812,8 @@ def main():
         if export_group_glb(GROUPS[group_name], filename):
             exported += 1
 
+    stage_non_world_assets()
+    create_preview_camera()
     bpy.ops.object.select_all(action="DESELECT")
     bpy.ops.wm.save_as_mainfile(filepath=BLEND_OUTPUT)
     print("Saved Blender project: " + BLEND_OUTPUT)
