@@ -10,15 +10,58 @@ export function Canal({ length=1800, width=22, depth=5.5, position=[0,0,0] as [n
 }) {
   const waterMaterial = useMemo(() => new THREE.ShaderMaterial({
     uniforms: { uTime:{value:0}, uColor:{value:new THREE.Color('#167f91')} },
-    vertexShader: `varying vec3 vWorld; void main(){vec4 w=modelMatrix*vec4(position,1.0);vWorld=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
-    fragmentShader: `uniform float uTime; uniform vec3 uColor; varying vec3 vWorld;
-      void main(){float a=sin(vWorld.x*.12+uTime*1.1)*.035;float b=cos(vWorld.z*.17-uTime*.8)*.03;
-      float ripple=sin((vWorld.x+vWorld.z)*.22+uTime*1.7)*.025;
-      vec3 deep=mix(uColor,vec3(.025,.20,.25),.30);float shine=pow(max(0.0,sin(vWorld.x*.16+vWorld.z*.11+uTime)),18.0)*.22;
-      gl_FragColor=vec4(deep+vec3(a+b+ripple+shine),.96);}`,
-    transparent:true, depthWrite:false
+    vertexShader: `varying vec3 vWorld; varying vec2 vUv;
+      void main(){vec4 w=modelMatrix*vec4(position,1.0);vWorld=w.xyz;vUv=uv;
+      gl_Position=projectionMatrix*viewMatrix*w;}`,
+    fragmentShader: `uniform float uTime; uniform vec3 uColor; varying vec3 vWorld; varying vec2 vUv;
+      void main(){
+        float waveA=sin(vWorld.x*.16+uTime*1.15)*.035;
+        float waveB=cos(vWorld.z*.12-uTime*.82)*.028;
+        float ripple=sin((vWorld.x+vWorld.z)*.24+uTime*1.65)*.022;
+        float detail=sin(vWorld.x*.72+vWorld.z*.55+uTime*2.1)*.009;
+        vec3 deep=mix(uColor,vec3(.018,.105,.14),.38);
+        float fresnel=pow(1.0-max(0.0,abs(normalize(cameraPosition-vWorld).y)),3.0);
+        float glint=pow(max(0.0,sin(vWorld.x*.19+vWorld.z*.13+uTime*1.3)),22.0)*.24;
+        float edge=min(vUv.x,1.0-vUv.x);
+        float foam=(1.0-smoothstep(.015,.075,edge))*.16;
+        vec3 color=deep+vec3(waveA+waveB+ripple+detail+glint+fresnel*.07+foam*.65);
+        gl_FragColor=vec4(color,.97);
+      }`,
+    transparent:true, depthWrite:false, side:THREE.DoubleSide
   }),[])
-  useFrame((_,delta)=>{waterMaterial.uniforms.uTime.value += delta})
+  useFrame((_,delta)=>{waterMaterial.uniforms.uTime.value += Math.min(delta,.05)})
+
+  const canalLadders = useMemo(() => {
+    const group = new THREE.Group()
+    const ladderMaterial = new THREE.MeshStandardMaterial({color:'#d5d0bd',roughness:.78,metalness:.12})
+    const stations:number[] = []
+    for(let z=-length/2+120;z<length/2-80;z+=400) stations.push(z)
+    const railCount=stations.length*4
+    const rungCount=stations.length*10
+    const rails=new THREE.InstancedMesh(new THREE.BoxGeometry(.11,4.7,.11),ladderMaterial,railCount)
+    const rungs=new THREE.InstancedMesh(new THREE.BoxGeometry(.09,.09,1.35),ladderMaterial,rungCount)
+    const matrix=new THREE.Matrix4()
+    let railIndex=0,rungIndex=0
+    for(const side of [-1,1]){
+      const x=side*(width/2-.35)
+      for(const z of stations){
+        for(const railSide of [-1,1]){
+          matrix.makeTranslation(x,-depth/2,z+railSide*.62)
+          rails.setMatrixAt(railIndex++,matrix)
+        }
+        for(let rung=0;rung<5;rung++){
+          matrix.makeTranslation(x,-.62-rung*(depth-.8)/4,z)
+          rungs.setMatrixAt(rungIndex++,matrix)
+        }
+      }
+    }
+    rails.instanceMatrix.needsUpdate=true
+    rungs.instanceMatrix.needsUpdate=true
+    rails.castShadow=true
+    rungs.castShadow=true
+    group.add(rails,rungs)
+    return group
+  },[depth,length,width])
   return <group position={position}>
     <mesh position={[0,-depth-.2,0]} receiveShadow>
       <boxGeometry args={[width+10,.5,length]}/><meshStandardMaterial color="#454b49" roughness={.96}/>
@@ -40,5 +83,6 @@ export function Canal({ length=1800, width=22, depth=5.5, position=[0,0,0] as [n
     <mesh position={[0,-depth+.08,0]} receiveShadow>
       <boxGeometry args={[width-1,.16,length]}/><meshStandardMaterial color="#353d37" roughness={1}/>
     </mesh>
+    <primitive object={canalLadders}/>
   </group>
 }
