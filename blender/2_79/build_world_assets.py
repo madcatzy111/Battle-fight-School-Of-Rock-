@@ -895,6 +895,32 @@ def add_studio_lighting():
     area_obj.rotation_euler = (math.radians(18), 0, 0)
 
 
+
+def render_campus_preview():
+    """Render a real Blender 2.79 camera preview of the vocational campus."""
+    scene = bpy.context.scene
+    scene.render.engine = "CYCLES"
+    scene.cycles.samples = 16
+    scene.render.resolution_x = 1280
+    scene.render.resolution_y = 720
+    scene.render.resolution_percentage = 100
+    scene.render.image_settings.file_format = "PNG"
+    scene.render.image_settings.color_mode = "RGBA"
+    scene.render.filepath = os.path.join(OUTPUT_DIR, "BattleFight_Campus_Preview.png")
+    scene.render.use_file_extension = True
+    scene.camera.data.lens = 48
+    scene.camera.data.clip_start = 1.0
+    scene.camera.data.clip_end = 10000.0
+    # Blender 2.79 color management: keep highlights natural and materials readable.
+    scene.view_settings.view_transform = "Filmic"
+    scene.view_settings.look = "Medium High Contrast"
+    scene.view_settings.exposure = 0.0
+    scene.view_settings.gamma = 1.0
+    print("Rendering campus preview: " + scene.render.filepath)
+    bpy.ops.render.render(write_still=True)
+    print("Rendered campus preview: " + scene.render.filepath)
+
+
 def export_group_glb(group, filename):
     output_path = os.path.join(MODEL_DIR, filename)
     if not hasattr(bpy.ops, "export_scene") or not hasattr(bpy.ops.export_scene, "gltf"):
@@ -1039,6 +1065,7 @@ def main():
     bpy.ops.object.select_all(action="DESELECT")
     bpy.ops.wm.save_as_mainfile(filepath=BLEND_OUTPUT)
     print("Saved Blender project: " + BLEND_OUTPUT)
+    render_campus_preview()
     print("GLB files exported: {0}/{1}".format(exported, len(export_list)))
     print("World dimensions: {0}m x {0}m ({1}x{1} zones at {2}m each)".format(
         int(WORLD_SIZE), ZONE_COUNT, int(ZONE_SIZE)))
