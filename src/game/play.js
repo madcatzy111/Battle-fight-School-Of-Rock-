@@ -290,7 +290,12 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       tag = document.createElement('span')
     av.root.scale.setScalar(kind === 'guide' ? 1.07 : kind === 'npc' ? 0.91 + variant * 0.036 : 1)
     av.bag.visible = kind === 'npc' && variant % 2 === 0
-    if(kind!=='peer'){
+    if(kind==='shopkeeper'){
+      if(water(x,z)||roadLane(x,z)){
+        const safe=safePedPosition(x,z,name.length)
+        x=safe.x;z=safe.z
+      }
+    }else if(kind!=='peer'){
       const safe=safePedPosition(x,z,name.length+kind.length)
       x=safe.x
       z=safe.z
@@ -379,10 +384,22 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
         ['พ่อค้า','#1c9387'],['แม่ค้า','#b04d79'],
         ['ทีมงานเซิร์ฟเวอร์','#d7ad45'],['ช่างประจำโรงรถ','#4a7194']
       ]
+      const servicePoints=[
+        [x+48,z-43],[x-49,z+54],[x+54,z+5],[x+58,z+48]
+      ]
       team.forEach(([name,color],j)=>{
-        const n=actor(name,color,x+(j-1.5)*17,z+18+(j%2)*7,'npc')
+        const [px,pz]=servicePoints[j]
+        const n=actor(name,color,px,pz,'npc')
         n.phase=j*2
         civilians.push(n)
+      })
+      const shopTypes=['seven_store','thai_restaurant','weapon_store','clothing_store',
+        'skill_academy','bank','petrol_pump','auto_garage','riverside_market','chinatown_shophouse']
+      view.nearby.filter(o=>shopTypes.includes(o.type)&&distance(o)<75).slice(0,3).forEach((o,j)=>{
+        const keeper=actor(j%2?'แม่ค้าประจำร้าน':'พ่อค้าประจำร้าน',
+          j%2?'#b04d79':'#1c9387',o.x,o.z-1.8,'shopkeeper')
+        keeper.phase=j*2
+        civilians.push(keeper)
       })
     }else if(zone[0]!=='water'&&!zone[0].startsWith('bridge')){
       for(let j=0;j<2;j++){
@@ -789,13 +806,19 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       pose(guide, t, 0)
     }
     for (const n of civilians) {
-      const fleeing = t < n.flee
+      if(n.kind==='shopkeeper'){
+        n.root.position.set(n.spawnX,0,n.spawnZ)
+        n.root.rotation.y=PI
+        pose(n,t,0)
+        continue
+      }
+      const fleeing=t<n.flee
       const safe=safePedPosition(n.spawnX,n.spawnZ+sin(t*.52+n.phase)*1.7+(fleeing?5:0),n.phase+17)
       n.x=safe.x
       n.z=safe.z
       n.root.position.set(n.x,0,n.z)
-      n.root.rotation.y = cos(t * 0.52 + n.phase) > 0 ? 0 : PI
-      pose(n, t, 0.48)
+      n.root.rotation.y=cos(t*.52+n.phase)>0?0:PI
+      pose(n,t,.48)
     }
     for (const d of drops) d.mesh.rotation.y = t * 2
     for (const [id, a] of peers) {
