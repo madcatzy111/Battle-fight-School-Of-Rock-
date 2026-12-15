@@ -49,7 +49,7 @@ export function Player({ cameraMode, onPositionChange }: { cameraMode:'isometric
     swimmingState.current=swimming
     walkingRig.current.visible=!swimming
     swimmingRig.current.visible=swimming
-    const targetY=swimming?-.12:0
+    const targetY=swimming?-.95:0
     p.y=THREE.MathUtils.damp(p.y,targetY,swimming?7:9,dt)
 
     if(swimming){
@@ -66,7 +66,7 @@ export function Player({ cameraMode, onPositionChange }: { cameraMode:'isometric
     if(cameraMode==='third-person'){
       const desired=new THREE.Vector3(p.x,p.y+(swimming?3.2:8),p.z+(swimming?8:17)).applyAxisAngle(new THREE.Vector3(0,1,0),group.current.rotation.y)
       camera.position.lerp(desired,1-Math.pow(.001,dt))
-      camera.lookAt(p.x,p.y+(swimming?.35:2.3),p.z)
+      camera.lookAt(p.x,p.y+(swimming ? 0.35 : 2.3),p.z)
     }
   })
 
