@@ -834,43 +834,43 @@ export function FishingHarbor() {
     group.add(craneCable)
 
     // Insulated seafood cold store with loading dock and refrigeration equipment.
-    const coldCenter={x:2220,z:2460}
+    const coldStoreCenter={x:2220,z:2460}
     const coldPad=new THREE.Mesh(new THREE.BoxGeometry(28,.3,22),concrete)
-    coldPad.position.set(coldCenter.x,.15,coldCenter.z)
+    coldPad.position.set(coldStoreCenter.x,.15,coldStoreCenter.z)
     coldPad.receiveShadow=true
     group.add(coldPad)
     const coldWalls=new THREE.Mesh(new THREE.BoxGeometry(22,7.2,16),new THREE.MeshStandardMaterial({color:'#d7dedb',roughness:.72}))
-    coldWalls.position.set(coldCenter.x,3.9,coldCenter.z)
+    coldWalls.position.set(coldStoreCenter.x,3.9,coldStoreCenter.z)
     coldWalls.castShadow=true
     coldWalls.receiveShadow=true
     group.add(coldWalls)
-    const coldRoof=new THREE.Mesh(new THREE.BoxGeometry(23,.38,17),gearRoof)
-    coldRoof.position.set(coldCenter.x,7.7,coldCenter.z)
-    group.add(coldRoof)
+    const coldStoreRoofMesh=new THREE.Mesh(new THREE.BoxGeometry(23,.38,17),gearRoof)
+    coldRoof.position.set(coldStoreCenter.x,7.7,coldStoreCenter.z)
+    group.add(coldStoreRoofMesh)
     const coldDoor=new THREE.Mesh(new THREE.BoxGeometry(5,4.8,.2),gearDoor)
-    coldDoor.position.set(coldCenter.x,2.55,coldCenter.z+8.1)
+    coldDoor.position.set(coldStoreCenter.x,2.55,coldStoreCenter.z+8.1)
     group.add(coldDoor)
-    for(const x of [coldCenter.x-7,coldCenter.x+7]){
+    for(const x of [coldStoreCenter.x-7,coldStoreCenter.x+7]){
       const condenser=new THREE.Mesh(new THREE.BoxGeometry(3.4,2.2,1.1),gearGlass)
-      condenser.position.set(x,2.0,coldCenter.z-8.7)
+      condenser.position.set(x,2.0,coldStoreCenter.z-8.7)
       group.add(condenser)
       for(let fan=0;fan<2;fan++){
         const rotor=new THREE.Mesh(new THREE.CylinderGeometry(.48,.48,.12,12),darkTimber)
         rotor.rotation.x=Math.PI/2
-        rotor.position.set(x-0.75+fan*1.5,2.0,coldCenter.z-9.3)
+        rotor.position.set(x-0.75+fan*1.5,2.0,coldStoreCenter.z-9.3)
         group.add(rotor)
       }
     }
     const loadingCanopy=new THREE.Mesh(new THREE.BoxGeometry(18,.2,5),roofRed)
-    loadingCanopy.position.set(coldCenter.x,5.2,coldCenter.z+11)
+    loadingCanopy.position.set(coldStoreCenter.x,5.2,coldStoreCenter.z+11)
     group.add(loadingCanopy)
     for(let i=0;i<4;i++){
       const iceCrate=new THREE.Mesh(new THREE.BoxGeometry(2.2,1.6,2),iceMat)
-      iceCrate.position.set(coldCenter.x-6+i*4,.95,coldCenter.z+13)
+      iceCrate.position.set(coldStoreCenter.x-6+i*4,.95,coldStoreCenter.z+13)
       group.add(iceCrate)
     }
     const palletJack=new THREE.Mesh(new THREE.BoxGeometry(1.2,.22,2.4),roofRed)
-    palletJack.position.set(coldCenter.x+11,.22,coldCenter.z+12)
+    palletJack.position.set(coldStoreCenter.x+11,.22,coldStoreCenter.z+12)
     group.add(palletJack)
 
     // Marine fuel point for fishing boats, with protected tanks and two dispensers.
