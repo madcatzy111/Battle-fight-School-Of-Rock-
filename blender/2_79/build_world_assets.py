@@ -1416,12 +1416,13 @@ def tile(name, town, center=False, rural=False, variant=0, river=False):
                 if square:
                     place('platform',x-46,z,0,1,'สถานี '+TOWNS[town])
                     place('station_stairs',x-46,z,0,1,'ทางขึ้นสถานีรถไฟฟ้า')
-                    place('station_concourse',x-46,z+31,0,1,'ทางเข้าสถานี',0)
+                    place('station_concourse',x-68,z+31,0,1,'ทางเข้าสถานี',0)
             if square and center and not rural:
                 # Elevated expressway flyover above the main boulevard.
                 place('expressway',x-32,z,0,1,'ทางด่วน '+TOWNS[town],0)
                 place('expressway',x,z-32,pi/2,1,'',0)
-                place('expressway_ramp',x+48,z+76,0,.58,'ทางขึ้นทางด่วน',0)
+                place('expressway_ramp',x-32,z+216,0,1,'ทางลงทางด่วน',0)
+                place('expressway_ramp',x-32,z-216,pi,1,'ทางขึ้นทางด่วน',0)
             if not rural and local_rand.random()<.78:
                 for dz in [-24,8]:
                     place('utility',x-26.41,z+dz,0,1,'',.22)
