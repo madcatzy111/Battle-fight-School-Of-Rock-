@@ -27,7 +27,7 @@ function Scene({ playerPosition, onPositionChange }: {
 }
 
 export default function App() {
-  const [playerPosition, setPlayerPosition] = useState<[number, number, number]>([0, 0, 0])
+  const [playerPosition, setPlayerPosition] = useState<[number, number, number]>([0, 0, -430])
 
   return (
     <main className="game-shell">
