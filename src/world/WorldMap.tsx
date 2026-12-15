@@ -1,62 +1,73 @@
 import { useMemo } from 'react'
 import { ZONE_COLUMNS, ZONE_ROWS, ZONE_SIZE, WORLD_HALF_X, WORLD_DEPTH, zoneCenter, getZoneInfo } from './worldConfig'
 import { Canal } from './Canal'
+import { FishingHarbor } from './FishingHarbor'
 import { AssetModel } from './assets/AssetModel'
 import { RIVERSIDE_ASSET_PLAN } from './assets/riversideAssetPlan'
 import { PBRMaterial } from './assets/PBRMaterial'
-import { PBR_TEXTURES } from './assets/assetManifest'
+import { MODEL_ASSETS, PBR_TEXTURES } from './assets/assetManifest'
 
-const facadeColors=['#d7c5a6','#c5b39b','#d9d0bd','#b9c5bd','#d6b6a1','#c8c4b6']
-const roofColors=['#984d37','#59645e','#7d4939','#a67a43']
-function Building({ position, width, depth, height, color, roof, seed }: {
- position:[number,number,number]; width:number; depth:number; height:number; color:string; roof:string; seed:number
-}) {
- const floors=Math.max(1,Math.floor(height/3.2))
- return <group position={position}>
-  <mesh position={[0,height/2,0]} castShadow receiveShadow><boxGeometry args={[width,height,depth]}/><meshStandardMaterial color={color} roughness={.86}/></mesh>
-  <mesh position={[0,height+.18,0]} castShadow><boxGeometry args={[width+.5,.36,depth+.5]}/><meshStandardMaterial color={roof} roughness={.88}/></mesh>
-  {Array.from({length:floors}).map((_,i)=><group key={i} position={[0,1.25+i*3.1,depth/2+.015]}>
-    {Array.from({length:Math.max(2,Math.floor(width/2.8))}).map((__,j)=><mesh key={j} position={[(j-(Math.max(2,Math.floor(width/2.8))-1)/2)*2.5,0,0]}>
-      <planeGeometry args={[1.25,1.55]}/><meshStandardMaterial color={seed%3===0?'#426675':'#76939a'} metalness={.18} roughness={.28}/>
-    </mesh>)}
-  </group>)}
-  <mesh position={[0,.85,depth/2+.06]}><boxGeometry args={[Math.min(2.2,width*.28),1.7,.12]}/><meshStandardMaterial color="#554333" roughness={.75}/></mesh>
-  {seed%2===0&&<mesh position={[0,height+.48,0]}><boxGeometry args={[width*.65,.22,depth*.72]}/><meshStandardMaterial color="#c8c1ae" roughness={.9}/></mesh>}
- </group>
-}
-function Tree({ position, scale=1, variant=0 }: {position:[number,number,number];scale?:number;variant?:number}) {
- return <group position={position} scale={scale}>
-  <mesh position={[0,2.2,0]} castShadow><cylinderGeometry args={[.22,.48,4.4,9]}/><meshStandardMaterial color="#65442e" roughness={1}/></mesh>
-  {Array.from({length:variant===0?4:3}).map((_,i)=><mesh key={i} position={[Math.sin(i*2.1)*.7,4.2+i*.75,Math.cos(i*2.1)*.7]} rotation={[.12*i,.4*i,.08*i]} castShadow>
-    {variant===0?<coneGeometry args={[1.7-i*.18,2.8,9]}/>:<icosahedronGeometry args={[1.55-i*.12,2]}/>}
-    <meshStandardMaterial color={variant===0?'#397348':i%2?'#477e48':'#326744'} roughness={1}/>
-  </mesh>)}
- </group>
-}
-function StreetLamp({position}:{position:[number,number,number]}) {
- return <group position={position}>
-  <mesh position={[0,3.2,0]}><cylinderGeometry args={[.09,.13,6.4,8]}/><meshStandardMaterial color="#454b4c" metalness={.65} roughness={.42}/></mesh>
-  <mesh position={[.45,6.25,0]} rotation={[0,0,-.15]}><boxGeometry args={[1.1,.12,.18]}/><meshStandardMaterial color="#454b4c" metalness={.55}/></mesh>
-  <mesh position={[.92,6.05,0]}><boxGeometry args={[.5,.18,.42]}/><meshStandardMaterial color="#f5e4ad" emissive="#e9c879" emissiveIntensity={.45}/></mesh>
- </group>
-}
+type ZoneModel = { id:string; url:string; position:[number,number,number]; rotation?:number; scale?:number }
+
 function Zone({ gx, gz, detail }: {gx:number;gz:number;detail:'full'|'mid'}) {
  const [cx,cz]=zoneCenter(gx,gz), info=getZoneInfo(cx,cz), seed=gx*31+gz*17+9
- const buildings=useMemo(()=>{
-  const arr=[]
-  for(let i=0;i<9;i++){
-   const a=((seed*(i+3)*13)%997)/997, b=((seed*(i+7)*19)%991)/991
-   const x=cx+(a-.5)*190,z=cz+(b-.5)*190
-   if(Math.abs(x-cx)<35||Math.abs(z-cz)<35)continue
-   const h=info.kind==='urban'?9+((seed+i*7)%7)*3:info.kind==='rural'?4+((seed+i*3)%3)*1.4:5+((seed+i*5)%4)*2
-   arr.push({x,z,w:9+((seed+i*11)%12),d:9+((seed+i*5)%10),h,seed:seed+i})
-  }
-  return arr
- },[cx,cz,seed,info.kind])
  const groundColor=info.kind==='rural'?'#54764a':info.kind==='coastal'?'#a89b76':'#65704f'
- return <group>
-  <mesh rotation={[-Math.PI/2,0,0]} position={[cx,-.08,cz]} receiveShadow><planeGeometry args={[ZONE_SIZE,ZONE_SIZE]}/><meshStandardMaterial color={groundColor} roughness={1}/></mesh>
-  {/* Asphalt crossroad, lane markings and raised Thai footpaths */}
+ const zoneModels = useMemo(() => {
+  if (info.kind === 'campus') return []
+  const cityAssets = [
+   {url:MODEL_ASSETS.thaiShop, x:cx-72, z:cz-72},
+   {url:MODEL_ASSETS.thaiShophouse, x:cx+72, z:cz-72},
+   {url:info.kind==='urban'?MODEL_ASSETS.apartment:MODEL_ASSETS.marketStall, x:cx-72, z:cz+72},
+   {url:info.kind==='urban'?MODEL_ASSETS.workshop:MODEL_ASSETS.thaiShop, x:cx+72, z:cz+72}
+  ]
+  const keep = detail === 'full' ? cityAssets : [cityAssets[0], cityAssets[2]]
+  const models:ZoneModel[] = keep.map((item,index)=>({
+   id:`zone-building-${gx}-${gz}-${index}`, url:item.url,
+   position:[item.x,0,item.z] as [number,number,number], scale:1
+  }))
+  const treeCount = detail === 'full' ? 4 : 2
+  for (let i=0;i<treeCount;i++) {
+   const palm = (seed+i)%3===0
+   models.push({
+    id:`zone-tree-${gx}-${gz}-${i}`,
+    url:palm?MODEL_ASSETS.palmTree:MODEL_ASSETS.tropicalTree,
+    position:[cx+((i%3)-1)*78,0,cz+(i<3?-1:1)*94],
+    scale:0.8+((seed+i)%4)*0.08
+   })
+  }
+  const lampCount = detail === 'full' ? 2 : 1
+  for (let i=0;i<lampCount;i++) {
+   const side = i%2===0 ? -1 : 1
+   models.push({
+    id:`zone-lamp-${gx}-${gz}-${i}`, url:MODEL_ASSETS.streetLamp,
+    position:[cx+side*12.2,0,cz+(i<2?-78:78)],
+    scale:1
+   })
+  }
+  const poleCount = detail === 'full' ? 2 : 1
+  for (let i=0;i<poleCount;i++) {
+   models.push({
+    id:`zone-electric-pole-${gx}-${gz}-${i}`,
+    url:MODEL_ASSETS.electricPole,
+    position:[cx+(i===0?-11:11),0,cz+(i===0?-104:104)],
+    scale:1
+   })
+  }
+  if (info.kind !== 'rural' && info.kind !== 'coastal' && seed%7===0) {
+   models.push({
+    id:`zone-mini-mart-${gx}-${gz}`, url:MODEL_ASSETS.convenienceStore,
+    position:[cx+5,0,cz+72], scale:0.72
+   })
+  }
+  return models
+ },[cx,cz,detail,gx,gz,info.kind,seed])
+ return info.kind === 'campus' ? (
+  <mesh rotation={[-Math.PI/2,0,0]} position={[cx,-.20,cz]} receiveShadow>
+   <planeGeometry args={[ZONE_SIZE,ZONE_SIZE]}/>
+   <PBRMaterial maps={PBR_TEXTURES.grass} color="#54764a" repeat={[12,12]} roughness={1}/>
+  </mesh>
+ ) : <group>
+  <mesh rotation={[-Math.PI/2,0,0]} position={[cx,-.08,cz]} receiveShadow><planeGeometry args={[ZONE_SIZE,ZONE_SIZE]}/><PBRMaterial maps={PBR_TEXTURES.grass} color={groundColor} repeat={[12,12]} roughness={1}/></mesh>
   <mesh position={[cx,.015,cz]} rotation={[-Math.PI/2,0,0]}><planeGeometry args={[15,ZONE_SIZE]}/><PBRMaterial maps={PBR_TEXTURES.asphalt} color="#777777" repeat={[5,48]} roughness={.96}/></mesh>
   <mesh position={[cx,.016,cz]} rotation={[-Math.PI/2,0,0]}><planeGeometry args={[ZONE_SIZE,15]}/><PBRMaterial maps={PBR_TEXTURES.asphalt} color="#777777" repeat={[48,5]} roughness={.96}/></mesh>
   {[-1,1].map(side=><group key={side}>
@@ -69,13 +80,7 @@ function Zone({ gx, gz, detail }: {gx:number;gz:number;detail:'full'|'mid'}) {
    <mesh position={[cx,.03,cz-112+i*28]} rotation={[-Math.PI/2,0,0]}><planeGeometry args={[.18,5]}/><meshBasicMaterial color="#e7dfc3"/></mesh>
    <mesh position={[cx-112+i*28,.03,cz]} rotation={[-Math.PI/2,0,0]}><planeGeometry args={[5,.18]}/><meshBasicMaterial color="#e7dfc3"/></mesh>
   </group>)}
-  {buildings.slice(0,detail==='full'?9:3).map((b,i)=><Building key={i} position={[b.x,.02,b.z]} width={b.w} depth={b.d} height={b.h} color={facadeColors[(b.seed)%facadeColors.length]} roof={roofColors[(b.seed)%roofColors.length]} seed={b.seed}/>)}
-  {Array.from({length:detail==='full'?8:3}).map((_,i)=><Tree key={i} position={[cx+(i%4-1.5)*48,.02,cz+(i<4?-1:1)*91]} scale={.7+(i%3)*.13} variant={i%2}/>)}
-  {(detail==='full'?[-1,1]:[-1]).map(side=><group key={side}>
-    <StreetLamp position={[cx+side*14,.02,cz-76]}/>
-    <StreetLamp position={[cx+side*14,.02,cz+76]}/>
-  </group>)}
-  <mesh position={[cx,.11,cz]}><boxGeometry args={[ZONE_SIZE,.08,ZONE_SIZE]}/><meshBasicMaterial color="#ffffff" wireframe transparent opacity={.025}/></mesh>
+  {zoneModels.map(model=><AssetModel key={model.id} url={model.url} position={model.position} rotation={model.rotation} scale={model.scale}/>)}
  </group>
 }
 export function WorldMap({ playerPosition=[0,0,0] }: {playerPosition?:[number,number,number]}) {
@@ -99,6 +104,7 @@ export function WorldMap({ playerPosition=[0,0,0] }: {playerPosition?:[number,nu
   })}
   {activeAssets.map(asset=><AssetModel key={asset.id} url={asset.model} position={asset.position} rotation={asset.rotation} scale={asset.scale}/>)}
   <Canal length={WORLD_DEPTH*.88} width={24} depth={5.5} position={[-WORLD_HALF_X+ZONE_SIZE*4.4,0,0]}/>
+  {playerPosition[0] > 1750 && playerPosition[2] > 1050 && <FishingHarbor/>}
   <mesh rotation={[-Math.PI/2,0,0]} position={[WORLD_HALF_X+65,-.15,0]}><planeGeometry args={[130,WORLD_DEPTH+130]}/><meshStandardMaterial color="#287f91" roughness={.28} metalness={.12}/></mesh>
  </group>
 }
