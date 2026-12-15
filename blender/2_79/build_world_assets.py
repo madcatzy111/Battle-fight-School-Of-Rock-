@@ -720,8 +720,8 @@ def detail_counter(x,z,material='wood'):
     trim('glass',x-.6,1.79,z-.14,.72,.24,.48)
 
 def interior_floor(name,width,depth):
+    # The real exterior supplies the floor and shell; this group holds only furnishings.
     model(name)
-    trim('concrete',0,.045,0,width,.09,depth)
 
 
 def high_detail_interiors():
