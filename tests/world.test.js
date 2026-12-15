@@ -61,6 +61,11 @@ test('80 × 80 extended world preserves the eight original city destinations', a
   assert.ok(db.tiles.main0.some(([key,x])=>key==='station_stairs'&&x===-46))
   assert.ok(db.tiles.main0.some(([key])=>key==='expressway'))
   assert.ok(db.tiles.main0.some(([key])=>key==='roundabout'))
+  assert.ok(db.tiles.main0.some(([key])=>key==='expressway_ramp'))
+  assert.ok(db.tiles.main0.some(([key,x])=>key==='station_concourse'&&x===-68))
+  for(const [name,tile] of Object.entries(db.tiles).filter(([name])=>name.startsWith('shoreline'))){
+    assert.ok(tile.some(([key])=>key==='beach_strip'),name)
+  }
   for (const [key, x, z] of db.zones) {
     assert.ok(db.tiles[key])
     assert.ok(x - 160 >= world.minX - 32 && x + 96 <= world.maxX - 32 &&
@@ -142,6 +147,16 @@ test('game coordinates and navigation use Blender world metadata rather than sta
   assert.ok(play.includes('wheelieUntil'))
 })
 
+test('Blender 2.79 Building Editor exports placements back into the streamed game pack', () => {
+  const builder=readFileSync(new URL('../blender/2_79/build_world_assets.py',import.meta.url),'utf8')
+  const editor=readFileSync(new URL('../blender/2_79/building_editor.py',import.meta.url),'utf8')
+  assert.ok(builder.includes('def apply_editor_overrides()'))
+  assert.ok(builder.includes('building_overrides.json'))
+  assert.ok(editor.includes('SOR_OT_place_prefab'))
+  assert.ok(editor.includes('SOR_OT_duplicate_prefab'))
+  assert.ok(editor.includes('SOR_OT_export_placements'))
+  assert.doesNotMatch(editor,/^\s*(prefab|filepath)\s*:/m)
+})
 test('authoring script uses only direct 2.79 data APIs', () => {
   const code = readFileSync(new URL('../blender/2_79/build_world_assets.py', import.meta.url), 'utf8')
   assert.doesNotMatch(code, /bpy[.]ops|active_object/)
