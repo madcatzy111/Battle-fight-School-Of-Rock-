@@ -258,10 +258,10 @@ export function createView(canvas, db) {
         if(Math.abs(cx-x)>world.zoneSize*1.5||Math.abs(cz-z)>world.zoneSize*1.5)continue
         for(const [key,dx,dz,r,s,sign,solid] of db.tiles[zone]){
           const a=cx+dx,b=cz+dz,dist=Math.hypot(a-x,b-z)
-          const infrastructure=key==='bridge'||key==='rail_bridge'
+          const infrastructure=['bridge','rail_bridge','road_approach','track','junction'].includes(key)
           if(dist>(infrastructure?160:118))continue
           const anchor=db.anchors[key]
-          const road=['road','junction','square','riverwalk','field','canal','bridge','rail_bridge'].includes(key)
+          const road=['road','junction','square','riverwalk','field','canal','bridge','rail_bridge','road_approach','track'].includes(key)
           if(anchor||solid){const w=anchor?anchor[1]*.5:solid,h=anchor?anchor[0]*.5:solid;blockers.push([a,b,w*s,h*s])}
           if(key==='canal')nearby.push({type:'water',x:a,z:b})
           if(sign||key==='cart'){
