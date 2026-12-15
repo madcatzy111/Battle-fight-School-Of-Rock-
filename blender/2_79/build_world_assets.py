@@ -19,6 +19,7 @@
 import bpy
 import os
 import math
+import shutil
 from mathutils import Vector
 
 VERSION = "2.79"
@@ -643,6 +644,54 @@ def create_market_stall():
     return group
 
 
+def create_canal_bridge():
+    group = new_group("CANAL_BRIDGE")
+    asphalt = MATERIALS["PBR_Worn_Asphalt"]
+    concrete = MATERIALS["PBR_Sidewalk_Concrete"]
+    metal = MATERIALS["Lamp_Metal"]
+    paint = MATERIALS["Road_Marking"]
+    # Bridge deck spans the canal; the local forward axis runs along the canal.
+    make_box("Bridge_Deck", (0, 0, 1.2), (44, 20, 1.0), asphalt, group, 0.12)
+    make_box("Bridge_Approach_West", (-28, 0, 0.55), (16, 20, 0.7), concrete, group, 0.10)
+    make_box("Bridge_Approach_East", (28, 0, 0.55), (16, 20, 0.7), concrete, group, 0.10)
+    make_box("Bridge_Center_Line", (0, 0, 1.73), (40, 0.16, 0.035), paint, group)
+    for side in (-1, 1):
+        make_box("Bridge_Sidewalk", (0, side * 8.6, 1.9), (44, 2.3, 0.45), concrete, group, 0.06)
+        make_box("Bridge_Parapet_Base", (0, side * 10.0, 2.35), (44, 0.45, 0.9), concrete, group, 0.08)
+        for index in range(23):
+            x = -21 + index * 1.9
+            make_box("Bridge_Railing_Post", (x, side * 10.0, 3.5), (0.18, 0.18, 2.3), metal, group, 0.03)
+        make_box("Bridge_Railing_Top", (0, side * 10.0, 4.6), (44, 0.22, 0.22), metal, group, 0.06)
+    for x in (-13, 13):
+        make_box("Bridge_Pier", (x, 0, -2.3), (2.8, 3.2, 7.0), concrete, group, 0.12)
+    return group
+
+
+def create_scooter():
+    group = new_group("SCOOTER")
+    rubber = MATERIALS["Tyre_Rubber"]
+    metal = MATERIALS["Lamp_Metal"]
+    body = MATERIALS["Safety_Orange"]
+    glass = MATERIALS["Facade_Glass"]
+    # Scooter points along local -Y.
+    for y in (-1.25, 1.25):
+        wheel = make_cylinder("Scooter_Tyre", (0, y, 0.48), 0.43, 0.20, rubber, group, 40)
+        wheel.rotation_euler[1] = math.pi * 0.5
+        rim = make_cylinder("Scooter_Rim", (0, y, 0.48), 0.22, 0.23, metal, group, 32)
+        rim.rotation_euler[1] = math.pi * 0.5
+    make_box("Scooter_Lower_Frame", (0, 0, 0.95), (0.42, 2.1, 0.35), metal, group, 0.10)
+    make_box("Scooter_Footboard", (0, 0.05, 0.82), (0.68, 1.55, 0.18), body, group, 0.08)
+    make_box("Scooter_Seat", (0, 0.65, 1.55), (0.82, 1.15, 0.32), MATERIALS["Furniture_Wood"], group, 0.12)
+    make_box("Scooter_Front_Cowl", (0, -0.95, 1.45), (0.82, 0.62, 1.45), body, group, 0.20)
+    make_box("Scooter_Headlight", (0, -1.28, 1.78), (0.42, 0.12, 0.30), MATERIALS["Lamp_Emissive"], group, 0.06)
+    add_line_between("Scooter_Front_Fork", (0, -1.25, 0.55), (0, -0.95, 1.70), 0.07, metal, group, 16)
+    add_line_between("Scooter_Handlebar", (-0.62, -0.98, 2.15), (0.62, -0.98, 2.15), 0.06, metal, group, 16)
+    for x in (-0.74, 0.74):
+        add_line_between("Scooter_Mirror_Stem", (x * 0.6, -0.9, 2.12), (x, -0.9, 2.62), 0.035, metal, group, 10)
+        make_sphere("Scooter_Mirror", (x, -0.9, 2.67), 0.16, glass, group, 2)
+    return group
+
+
 def create_bus_stop():
     group = new_group("THAI_BUS_STOP")
     dark = MATERIALS["Lamp_Metal"]
@@ -735,6 +784,29 @@ def export_group_glb(group, filename):
         bpy.ops.object.select_all(action="DESELECT")
 
 
+def copy_runtime_texture_sets():
+    # Copies supplied PBR maps to the exact runtime folders used by PBRMaterial.tsx.
+    mapping = {
+        "asphalt": "asphalt",
+        "grass": "tropical-grass",
+        "concrete": "sidewalk-concrete",
+        "brick": "canal-concrete"
+    }
+    for source_key, target_folder in mapping.items():
+        target_dir = os.path.join(REPO_ROOT, "public", "assets", "textures", target_folder)
+        if not os.path.isdir(target_dir):
+            os.makedirs(target_dir)
+        for source_suffix, target_name in [
+            ("basecolor", "color.jpg"),
+            ("normal", "normal.jpg"),
+            ("roughness", "roughness.jpg")
+        ]:
+            source = os.path.join(TEXTURE_DIR, source_key + "_" + source_suffix + ".jpg")
+            target = os.path.join(target_dir, target_name)
+            if os.path.isfile(source):
+                shutil.copyfile(source, target)
+
+
 def build_material_library():
     make_material("PBR_Tropical_Grass", (0.19, 0.32, 0.15), 1.0, "grass")
     make_material("PBR_Worn_Asphalt", (0.16, 0.17, 0.17), 0.96, "asphalt")
@@ -755,6 +827,7 @@ def build_material_library():
     make_material("Sign_Red", (0.66, 0.035, 0.025), 0.5)
     make_material("Lamp_Metal", (0.11, 0.13, 0.14), 0.48, "metal", 0.72)
     make_material("Lamp_Emissive", (1.0, 0.77, 0.42), 0.28, None, 0.0, 3.0)
+    make_material("Tyre_Rubber", (0.025, 0.028, 0.03), 0.96)
     make_material("Furniture_Wood", (0.25, 0.13, 0.065), 0.8, "brick")
 
 
@@ -773,6 +846,11 @@ def main():
     create_electric_pole()
     create_market_stall()
     create_bus_stop()
+    create_canal_bridge()
+    create_scooter()
+
+    # Copy available source maps to the web runtime's expected texture paths.
+    copy_runtime_texture_sets()
 
     # Standalone reusable environment props.
     tree_group = new_group("TROPICAL_TREE")
@@ -802,6 +880,8 @@ def main():
         ("THAI_ELECTRIC_POLE", "thai-electric-pole-01.glb"),
         ("THAI_MARKET_STALL", "market-stall-01.glb"),
         ("THAI_BUS_STOP", "thai-bus-stop-01.glb"),
+        ("CANAL_BRIDGE", "canal-bridge-01.glb"),
+        ("SCOOTER", "scooter-01.glb"),
         ("TROPICAL_TREE", "tropical-tree-01.glb"),
         ("PALM_TREE", "palm-tree-01.glb"),
         ("TROPICAL_BUSH", "tropical-bush-01.glb"),
