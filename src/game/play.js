@@ -431,9 +431,11 @@ export function play({ db, view, player, scooter, taxi, train, waterScooter, boa
     }
     loot.forEach((name,j)=>{
       const point=safePedPosition(x-6+(j%2)*12,z+5+floor(j/2)*9,j+33)
-      const mesh=addModel('drop')
+      const weapon=weaponModels[name]
+      const mesh=addModel(weapon||'drop')
       const d={name,x:point.x,z:point.z,mesh}
-      mesh.position.set(d.x,.12,d.z)
+      mesh.position.set(d.x,weapon?.18:.12,d.z)
+      if(weapon){mesh.scale.setScalar(.56);mesh.rotation.set(.25,0,-.28)}
       drops.push(d)
     })
     if(near&&!quest&&!match){
@@ -918,10 +920,12 @@ export function play({ db, view, player, scooter, taxi, train, waterScooter, boa
         'เก็บ ' + d.name,
         () => {
           p.items.push(d.name)
-          p.gear = d.name
+          p.gear=d.name
+          equipWeapon()
           scene.remove(d.mesh)
-          drops.splice(drops.indexOf(d), 1)
-          notice('เก็บ ' + d.name)
+          drops.splice(drops.indexOf(d),1)
+          saveGame()
+          notice('เก็บ '+d.name+' • ติดตั้งแล้ว')
         },
         1.72,
       )
