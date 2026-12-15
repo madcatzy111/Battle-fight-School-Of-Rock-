@@ -691,6 +691,8 @@ export function play({ db, view, player, scooter, taxi, train, waterScooter, boa
     }
     notice(j === 5 ? 'LAST BOSS' : 'WAVE ' + j + ' / 4')
   }
+  // Restore the saved quest wave after the player's world and actors are ready.
+  if(quest){clear(foes);wave()}
   function accept() {
     if (quest || job || match || wanted || ride) return notice('จบกิจกรรมเดิมและลงรถก่อน')
     if (!guide || distance(guide) > 3.4) return notice('ไปหาอาจารย์หรือหัวหน้าชุมชน')
