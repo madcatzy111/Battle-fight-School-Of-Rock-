@@ -498,6 +498,7 @@ def transit():
     model('expressway_bridge')
     # Deeper piers for the water crossings, retaining the same deck and rails.
     instance('expressway', 'expressway_bridge', 0, 0, 0)
+    prefabs['expressway_bridge'] = [list(part) for part in prefabs['expressway']]
     for z in (-112,-56,0,56,112):
         trim('steelblue',0,6.2,z,1.3,12.4,1.3)
         trim('mortar',0,13.08,z,2.4,.48,2.4)
@@ -658,6 +659,15 @@ def street():
     trim('cream',0,1.136,-1.99,.504,.156,.502)
     for y in [.53,.976]:
         line('steel',(0,y,-2),(0,y,2),.074)
+    model('boulevard')
+    part('slab','asphalt',0,-.116,0,16,.205,54.014)
+    for side in (-1,1):
+        part('slab','pearl',side*7.45,.003,0,.13,.033,54)
+        trim('yellow',side*1.0,.015,0,.16,.038,54)
+    trim('grass',0,.015,0,1.3,.045,54)
+    for z in (-22,-8,8,22):
+        trim('lamp',-6.2,5.2,z,.25,.25,.25)
+        trim('lamp',6.2,5.2,z,.25,.25,.25)
     model('road')
     part('slab','asphalt',0,-.116,0,10,.205,54.014)
     for s in [-1,1]:
@@ -670,16 +680,29 @@ def street():
     part('slab','asphalt',0,-.116,0,10.01,.205,10.01)
     for i in range(8):
         part('slab','pearl',(i-3.5)*1.051,.002,3.364,.54,.02,2.121)
+    model('roundabout')
+    for j in range(12):
+        a=j*2*pi/12
+        x=16*cos(a);z=16*sin(a)
+        part('slab','asphalt',x,-.12,z,13,.22,20,0,0,a+pi/2)
+    part('slab','grass',0,-.02,0,15,.24,15)
+    for j in range(8):
+        a=j*pi/4
+        orb('leaf',6*cos(a),1.3,6*sin(a),1.2,1.8,1.2)
+    orb('lamp',0,2.2,0,1.15,2.2,1.15)
     model('square')
     part('slab','mortar',0,-.174,0,54.012,.332,54.012)
     model('field')
     part('slab','grass',0,-.174,0,54.012,.332,54.012)
     model('riverwalk')
     for s in [-1,1]:
-        part('slab','mortar',s*20.5,-.174,0,13.019,.332,54.013)
-        trim('sandstone',s*14.151,-1.6,0,.315,3.213,54)
+        part('slab','mortar',s*27.5,-.174,0,16.019,.332,64.013)
+        trim('sandstone',s*19.45,-1.6,0,.315,3.213,64)
+        trim('steel',s*20.4,.22,0,.12,.44,64)
+        for z in (-28,-14,0,14,28):
+            orb('lamp',s*20.4,1.1,z,.14,.14,.14)
     model('canal')
-    part('swell','water',0,-.895,0,28.17,.451,64.017)
+    part('swell','water',0,-.895,0,38.2,.451,64.017)
     model('road_approach')
     part('slab','asphalt',0,-.14,0,10.8,.34,27)
     model('bridge')
@@ -708,6 +731,41 @@ def street():
     part('bodywork','darkroof',0,.611,0,1.511,.117,4.097)
     for z in [-.97,0,.97]:
         trim('stucco',0,.728,z,1.491,.146,.346)
+
+    model('water_scooter')
+    part('bodywork','red',0,-.05,0,.92,.36,2.8)
+    part('bodywork','teal',0,.18,-.22,.72,.38,1.58)
+    part('pad','black',0,.38,-.08,.54,.16,1.12)
+    part('pad','yellow',0,.22,.92,.48,.16,.86)
+    trim('silver',0,.54,.92,.1,.08,.52)
+    line('steel',(-.54,.53,.78),(-.54,.9,.93),.07)
+    line('steel',(.54,.53,.78),(.54,.9,.93),.07)
+    orb('lamp',0,.21,1.34,.24,.18,.16)
+    for side in (-1,1):
+        trim('silver',side*.36,.12,-.8,.12,.12,.65)
+    model('speedboat')
+    part('bodywork','navy',0,.12,0,2.6,.62,6.8)
+    part('bodywork','pearl',0,.48,.05,2.42,.32,5.7)
+    part('bodywork','teal',0,.73,-.35,1.72,.66,2.65)
+    part('cabin','window',0,.85,-.35,1.75,.52,2.6)
+    trim('black',0,1.17,-1.15,1.78,.13,1.05)
+    trim('silver',0,.91,2.8,1.12,.18,.16)
+    for side in (-1,1):
+        trim('red',side*1.16,.35,-2.25,.18,.19,.4)
+        trim('lamp',side*.84,.52,2.92,.32,.2,.12)
+
+    def fish_model(name,body,fin):
+        model(name)
+        orb(body,0,-.64,0,1.32,.42,.66,0,0,.12)
+        part('bodywork',fin,.93,-.64,-.01,.54,.11,.18,0,0,.28)
+        part('bodywork',fin,-.83,-.64,0,.38,.09,.68,0,0,.1)
+        orb('black',-.35,-.49,.51,.11,.11,.08)
+        line('pearl',(.25,-.53,.45),(.57,-.55,.4),.035)
+    fish_model('fish_tilapia','silver','teal')
+    fish_model('fish_catfish','navy','gold')
+    fish_model('fish_snakehead','green','yellow')
+    fish_model('fish_carp','gold','red')
+    fish_model('fish_gourami','teal','pink')
 
 
 # High-detail, separately editable Thai city assets. Blender 2.79b / Python 3.5.
