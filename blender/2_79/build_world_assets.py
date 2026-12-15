@@ -312,6 +312,28 @@ def wheels(scooter):
                     line('steel',(s*.119,r,z),(s*.103,.74,z*.69),.052)
 
 
+def vehicle_interior(width=1.42, length=2.4):
+    # Two front seats with cushions, backrests and headrests.
+    for x in (-width*.28,width*.28):
+        trim('black',x,.82,-.56,width*.30,.18,.52)
+        trim('navy',x,1.02,-.70,width*.28,.42,.18)
+        trim('black',x,1.28,-.84,width*.28,.36,.18)
+        trim('steel',x,.70,-.54,.055,.56,.055)
+    # Dashboard, instrument binnacle, steering wheel, gear lever and pedals.
+    trim('black',0,1.04,length*.32,width*.91,.20,.30)
+    trim('steel',0,1.17,length*.32,width*.80,.045,.08)
+    trim('window',0,1.18,length*.33,.62,.12,.04)
+    line('steel',(-width*.31,1.04,length*.27),(-width*.31,1.29,length*.43),.065)
+    orb('black',-width*.31,1.32,length*.45,.29,.06,.29,pi/2)
+    for side in (-1,1):
+        line('silver',(-width*.31,1.32,length*.45),(-width*.31+side*.20,1.32,length*.45),.035)
+    line('steel',(width*.18,.75,.12),(width*.18,1.08,.21),.07)
+    orb('black',width*.18,1.12,.22,.12,.11,.12)
+    for j in range(3):
+        line('steel',(-width*.30+j*.13,.36,length*.32),(-width*.30+j*.13,.55,length*.36),.045)
+    trim('black',0,.70,-length*.41,width*.86,.18,.13)
+
+
 def transit():
     model('scooter')
     wheels(True)
@@ -343,6 +365,49 @@ def transit():
         for s in [-1,1]:
             part('pad','tube' if s==1 else 'neon',j*.564,.758,s*1.913,.532,.186,.193,0,.77*j*s)
             trim('silver',j*.93,.78,s*.474,.053,.041,.232)
+    vehicle_interior(1.42,2.45)
+    model('sedan')
+    wheels(False)
+    part('bodywork','steelblue',0,.65,0,1.96,.72,4.82)
+    part('bodywork','silver',0,.79,1.37,1.84,.42,1.88)
+    part('cabin','teal',0,1.17,-.08,1.62,.83,2.75)
+    part('cabin','window',0,1.19,-.08,1.66,.78,2.79)
+    trim('black',0,.48,2.08,1.35,.17,.42)
+    trim('silver',0,.57,2.31,1.05,.18,.12)
+    for side in [-1,1]:
+        trim('lamp',side*.72,.96,2.29,.43,.24,.12)
+        trim('red',side*.72,.91,-2.38,.38,.21,.11)
+        trim('silver',side*1.002,.83,0,.045,.095,2.42)
+        trim('black',side*.85,1.46,-.05,.26,.12,.36)
+    vehicle_interior(1.34,2.35)
+    model('sports_car')
+    wheels(False)
+    part('bodywork','red',0,.57,0,1.98,.62,4.9)
+    part('bodywork','red',0,.67,1.48,1.82,.33,1.55)
+    part('cabin','black',0,.99,-.13,1.48,.65,2.15)
+    part('cabin','window',0,1.0,-.13,1.5,.61,2.16)
+    trim('black',0,.36,2.27,1.52,.16,.32)
+    trim('silver',0,.42,2.42,.86,.13,.09)
+    for side in [-1,1]:
+        trim('lamp',side*.73,.79,2.36,.38,.17,.09)
+        trim('red',side*.73,.74,-2.43,.35,.17,.08)
+        trim('black',side*.98,.66,0,.065,.28,2.2)
+        trim('silver',side*.99,1.06,.45,.08,.16,.3)
+    vehicle_interior(1.2,2.08)
+    model('pickup_truck')
+    wheels(False)
+    part('bodywork','teal',0,.77,0,2.03,.89,5.12)
+    part('bodywork','yellow',0,1.0,1.68,1.97,.42,1.45)
+    part('cabin','teal',0,1.31,-.72,1.78,1.0,2.18)
+    part('cabin','window',0,1.33,-.72,1.81,.91,2.2)
+    trim('black',0,.61,-1.82,1.72,.25,1.23)
+    for side in [-1,1]:
+        trim('steel',side*.91,1.25,-1.12,.09,.91,.09)
+        trim('steel',side*.91,1.25,-2.35,.09,.91,.09)
+        trim('silver',side*1.04,1.43,-.59,.19,.13,.32)
+        trim('lamp',side*.73,1.03,2.43,.41,.24,.09)
+        trim('red',side*.76,.91,-2.58,.34,.22,.09)
+    vehicle_interior(1.42,1.9)
     model('train')
     part('pad','pearl',0,1.77,0,2.78,3.432,15.938)
     for s in [-1,1]:
@@ -835,6 +900,214 @@ def high_detail_buildings():
     line('steel',(0,.9,.1),(0,1.8,.65),.08)
     trim('silver',0,1.8,.65,.8,.09,.12)
 
+def city_service_props():
+    model('road_bridge_small')
+    part('slab','asphalt',0,-.12,0,10.7,.28,64)
+    for side in [-1,1]:
+        trim('sandstone',side*5.1,.02,0,.3,.28,64)
+        trim('steel',side*4.96,.78,0,.12,1.36,64)
+        for z in range(-28,29,8):
+            trim('steel',side*4.96,.8,z,.17,1.42,.18)
+            orb('lamp',side*4.96,1.6,z,.12,.12,.12)
+    for j in range(-4,5):
+        trim('yellow',0,.025,j*6,.14,.025,3.1)
+
+    model('spawn_hub')
+    part('slab','concrete',0,.12,0,34,.24,25)
+    for side in [-1,1]:
+        trim('steelblue',side*15,5.15,-10.5,.45,10.3,.45)
+        trim('gold',side*15,10.4,-10.5,.7,.38,.7)
+        trim('steelblue',side*15,5.15,10.5,.45,10.3,.45)
+        trim('gold',side*15,10.4,10.5,.7,.38,.7)
+    trim('navy',0,10.35,0,31,.48,23)
+    trim('gold',0,10.65,0,29,.12,21)
+    trim('glass',0,5.0,-10.7,27,8.1,.18)
+    trim('glass',0,5.0,10.7,27,8.1,.18)
+    trim('black',0,1.6,0,26,.3,19)
+    trim('neon',0,11.0,0,22,.12,.16)
+    for x in (-9,-3,3,9):
+        trim('silver',x,2.1,0,.08,3.7,.08)
+    for x in (-10,0,10):
+        orb('lamp',x,9.65,0,.28,.22,.28)
+
+    model('spawn_garage')
+    part('slab','concrete',0,.12,0,31,.24,25)
+    trim('steelblue',0,8.2,-11.7,32,.4,.55)
+    trim('gold',0,8.48,-11.5,30,.12,.5)
+    for x in (-14,14):
+        trim('steel',x,4.0,0,.48,8,.48)
+        trim('yellow',x,7.8,0,.68,.18,.68)
+    for z in (-8,0,8):
+        trim('warning',0,.28,z,24,.12,.32)
+        for x in (-11,-5,5,11):
+            orb('lamp',x,7.9,z,.13,.13,.13)
+    trim('silver',0,1.2,11.6,27,.2,.3)
+
+    model('topup_counter')
+    part('slab','concrete',0,.12,0,12,.24,8)
+    trim('navy',0,1.35,0,10,2.4,1.25)
+    trim('glass',0,2.02,.64,8.4,1.0,.06)
+    trim('silver',0,2.64,.65,9.4,.12,.13)
+    trim('neon',0,2.79,.67,7.6,.11,.12)
+    for x in (-3.2,0,3.2):
+        trim('black',x,1.77,.73,1.15,.82,.12)
+        trim('lamp',x,2.02,.82,.67,.34,.08)
+
+    model('advertising_board')
+    for x in (-5.6,5.6):
+        trim('steel',x,3.15,0,.22,6.3,.22)
+        trim('yellow',x,6.15,0,.38,.22,.38)
+    trim('navy',0,5.0,0,12,5.1,.45)
+    trim('gold',0,5.0,.27,11.4,4.55,.08)
+    trim('neon',0,7.1,.35,9.2,.12,.07)
+    trim('glass',0,4.8,.34,10.3,2.7,.06)
+
+    model('staff_kiosk')
+    part('slab','concrete',0,.12,0,9,.24,7)
+    trim('navy',0,1.85,-2.8,8,3.4,.22)
+    trim('navy',-4,1.85,0,.22,3.4,5.6)
+    trim('navy',4,1.85,0,.22,3.4,5.6)
+    trim('gold',0,3.55,0,9,.28,7)
+    trim('glass',0,2.0,2.82,5.9,1.9,.08)
+    trim('steel',0,1.2,2.9,6.5,.12,.08)
+
+    model('gacha_machine')
+    trim('navy',0,1.08,0,1.45,2.16,.92)
+    trim('silver',0,2.2,0,1.52,.16,.99)
+    trim('glass',0,1.48,.48,1.1,1.0,.08)
+    trim('gold',0,.53,.53,1.15,.16,.12)
+    trim('neon',0,2.28,.1,1.26,.07,.08)
+    for j,mat in enumerate(('red','yellow','purple','teal','cream')):
+        orb(mat,-.42+(j%3)*.42,1.63-(j//3)*.32,.49,.17,.17,.17)
+
+    model('slot_machine')
+    trim('black',0,1.12,0,1.35,2.24,.91)
+    trim('silver',0,2.25,0,1.48,.14,.98)
+    trim('purple',0,1.76,.49,1.12,.72,.08)
+    trim('glass',0,1.75,.55,.98,.54,.06)
+    for j in range(3):
+        trim('gold',-.32+j*.32,1.75,.61,.22,.37,.04)
+        orb(('red','yellow','teal')[j],-.32+j*.32,1.76,.65,.12,.12,.035)
+    trim('neon',0,2.35,.12,1.18,.08,.08)
+
+    model('ferris_wheel')
+    for side in [-1,1]:
+        line('steel',(side*3.5,.35,-1.0),(0,12.5,0),.72)
+        line('silver',(side*3.5,.35,1.0),(0,12.5,0),.5)
+    orb('gold',0,12.5,0,1.05,1.05,1.05)
+    radius=10.2
+    for j in range(24):
+        a=j*2*pi/24
+        b=(j+1)*2*pi/24
+        p1=(radius*cos(a),12.5+radius*sin(a),0)
+        p2=(radius*cos(b),12.5+radius*sin(b),0)
+        line('neon',p1,p2,.18)
+        line('steel',(0,12.5,0),p1,.11)
+        gx=radius*cos(a);gy=12.5+radius*sin(a)-1.0
+        trim('yellow' if j%3 else 'red',gx,gy,0,1.1,.92,.92)
+        trim('glass',gx,gy+.22,.47,.84,.42,.06)
+        line('steel',(gx,gy+.5,0),(gx,12.5+radius*sin(a),0),.07)
+    trim('steel',0,.26,0,9,.42,5)
+    trim('gold',0,.52,0,8,.12,4)
+
+    model('roller_coaster')
+    path=[(-22,.8,-20),(-17,4,-14),(-11,12,-8),(-2,17,-1),
+          (8,13,7),(16,5,14),(22,1,20),(15,1.2,25),(1,1.6,27),(-15,1,-18)]
+    for i in range(len(path)-1):
+        a=path[i];b=path[i+1]
+        for side in [-1,1]:
+            line('steel',(a[0]+side*1.18,a[1],a[2]),(b[0]+side*1.18,b[1],b[2]),.18)
+        for frac in (0,.5,1):
+            x=a[0]*(1-frac)+b[0]*frac
+            y=a[1]*(1-frac)+b[1]*frac
+            z=a[2]*(1-frac)+b[2]*frac
+            line('mortar',(x-1.18,y,z),(x-1.18,.4,z),.28)
+            line('mortar',(x+1.18,y,z),(x+1.18,.4,z),.28)
+    for j in range(7):
+        x=-12+j*4
+        trim('red' if j%2 else 'yellow',x,1.3,-18,.95,.65,1.32)
+
+    model('carousel')
+    trim('steel',0,.25,0,12,.5,12)
+    trim('gold',0,.55,0,11,.12,11)
+    for j in range(12):
+        a=j*2*pi/12
+        x=4.4*cos(a);z=4.4*sin(a)
+        line('steel',(x,.6,z),(x,5.1,z),.13)
+        orb('yellow',x,1.62,z,.58,.48,.64)
+        trim('red' if j%2 else 'teal',x,3.0,z,.68,.23,.18)
+    trim('navy',0,5.3,0,11,.32,11)
+    trim('neon',0,5.5,0,10.4,.1,10.4)
+    orb('gold',0,5.8,0,.7,.5,.7)
+
+    model('park_gate')
+    for x in (-9,9):
+        trim('steelblue',x,4.6,0,.8,9.2,.8)
+        orb('neon',x,9.4,0,.9,.4,.9)
+    trim('navy',0,9.1,0,19,.8,2.2)
+    trim('gold',0,8.7,1.1,17,.14,.08)
+    trim('tube',0,8.2,1.2,15,.12,.1)
+    trim('neon',0,9.7,0,15,.12,.12)
+
+    model('park_lamp')
+    trim('steel',0,3.0,0,.16,6,.16)
+    line('steel',(0,5.9,0),(1.3,6.25,0),.12)
+    orb('lamp',1.42,6.17,0,.58,.3,.48)
+
+    model('park_board')
+    trim('navy',0,2.8,0,8,5.6,.4)
+    trim('gold',0,2.8,.22,7.6,5.2,.07)
+    trim('neon',0,5.1,.32,6.4,.12,.07)
+    trim('glass',0,2.5,.3,6.8,3.3,.06)
+
+    model('weapon_pistol')
+    part('bodywork','steel',0,0,0,.16,.17,.54)
+    part('bodywork','black',0,-.11,-.08,.16,.31,.2,.14)
+    trim('silver',0,.045,.21,.125,.065,.12)
+    trim('steel',0,.09,-.17,.19,.055,.12)
+    model('weapon_revolver')
+    part('bodywork','steel',0,.01,0,.18,.17,.52)
+    part('rim','black',0,-.1,-.04,.18,.18,.2)
+    orb('steel',0,-.01,.1,.16,.15,.13)
+    trim('silver',0,.11,.21,.17,.06,.1)
+    model('weapon_smg')
+    part('bodywork','black',0,0,0,.18,.18,.72)
+    part('bodywork','steel',0,.015,.23,.2,.2,.18)
+    trim('black',0,-.14,-.1,.16,.36,.18)
+    trim('silver',0,.03,-.31,.09,.17,.24)
+    trim('steel',0,.12,.28,.08,.12,.22)
+    model('weapon_rifle')
+    part('bodywork','black',0,0,0,.19,.2,1.12)
+    part('bodywork','steel',0,.025,.45,.17,.15,.38)
+    trim('silver',0,.12,.38,.09,.1,.62)
+    trim('black',0,-.18,-.17,.16,.43,.24)
+    trim('black',0,-.12,.22,.15,.37,.16)
+    trim('steel',0,.15,-.42,.09,.08,.2)
+    orb('silver',0,.03,.58,.13,.1,.09)
+    model('weapon_shotgun')
+    part('bodywork','black',0,0,0,.21,.2,1.22)
+    trim('steel',0,.035,.49,.15,.15,.34)
+    trim('black',0,-.14,-.27,.19,.37,.22)
+    trim('silver',0,.09,.56,.15,.06,.2)
+    model('weapon_sniper')
+    part('bodywork','navy',0,0,0,.19,.19,1.4)
+    trim('steel',0,.18,.1,.2,.14,.48)
+    trim('black',0,.09,.45,.08,.16,.29)
+    trim('silver',0,.035,.63,.11,.1,.26)
+    orb('black',0,.18,.12,.24,.1,.24)
+    model('weapon_bat')
+    part('rod','wood',0,0,0,.12,.12,1.12)
+    orb('woodlight',0,.02,.51,.16,.12,.21)
+    trim('black',0,-.02,-.4,.13,.14,.29)
+    model('weapon_knife')
+    part('bodywork','silver',0,.02,.18,.07,.075,.48)
+    part('bodywork','black',0,-.03,-.17,.13,.13,.22)
+    model('weapon_grenade')
+    orb('green',0,0,0,.22,.3,.22)
+    trim('steel',0,.27,0,.12,.19,.12)
+    line('steel',(0,.36,0),(.2,.52,0),.045)
+
+
 def place_district_specials(place,town,x,z):
     specials={
     0:[('seven_store','seven_eleven',-17,-13),('thai_restaurant','restaurant_interior',18,-13),('bank','bank_interior',-17,15),('petrol_pump','gas_station',18,15)],
@@ -859,10 +1132,16 @@ def place_district_specials(place,town,x,z):
     specials[town].append(('city_train_station', '', 27, 0))
     for building,interior,dx,dz in specials[town]:
         place(building,x+dx,z+dz,0,1,building.replace('_',' ').upper(),.98)
-        # Interior prefabs are exported separately and linked to their doorway.
-        # Do not stack a second room mesh over the exterior in the outdoor scene.
         if interior:
             data['interiors'][building] = interior
+    # Each island has its own official Battle Fight server plaza and public services.
+    place('spawn_hub',x,z+48,0,1,'BATTLE FIGHT • OFFICIAL SPAWN',.9)
+    place('spawn_garage',x+49,z+48,0,1,'GARAGE • เรียกรถส่วนตัว',.95)
+    place('topup_counter',x-49,z+48,0,1,'TOP UP • เติมเงินเซิร์ฟเวอร์',.85)
+    place('advertising_board',x,z-48,0,1,'ประกาศ • กิจกรรมเซิร์ฟเวอร์',.4)
+    place('gacha_machine',x+48,z-48,0,1,'ตู้กาชาปอง • แลกรางวัล',.3)
+    place('slot_machine',x-48,z-48,0,1,'ตู้แลกรางวัล • เล่นกิจกรรม',.3)
+    place('staff_kiosk',x+49,z,0,1,'STAFF • ทีมงานดูแล',.8)
     place('official_spawn',x-2,z+27,0,1,'OFFICIAL SPAWN',.95)
     place('mission_board',x+8,z+27,0,1,'MISSIONS',.2)
     place('gang_war_marker',x-10,z-28,0,1,'GANG WAR',.1)
@@ -1090,6 +1369,12 @@ def main():
     assert sum(1 for zone in data['zones'] if zone[0] == 'bridgeZ') > 0
     assert sum(1 for zone in data['zones'] if zone[0] == 'water') > 0
     assert 'rail_bridge' in prefabs and 'station_stairs' in prefabs and 'road_approach' in prefabs
+    for key in ('spawn_hub','spawn_garage','topup_counter','advertising_board','staff_kiosk',
+                'gacha_machine','slot_machine','ferris_wheel','roller_coaster','carousel',
+                'park_gate','road_bridge_small','sedan','sports_car','pickup_truck',
+                'weapon_pistol','weapon_rifle','weapon_shotgun'):
+        assert key in prefabs
+    assert 'themepark3' in data['tiles']
     assert all(len(k[2])%3==0 for k in data['meshes'].values())
     raw = json.dumps(data,separators=(',',':'),sort_keys=True,allow_nan=False).encode('utf8')
     with open(os.path.join(PUBLIC,'sor279.bin'),'wb') as f:
