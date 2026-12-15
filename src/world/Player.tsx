@@ -86,7 +86,8 @@ export function Player({ cameraMode, onPositionChange, mobileInput = {}, cameraY
     const signature=`${Math.round(p.x/4)},${Math.round(p.y)},${Math.round(p.z/4)}`
     if(signature!==lastReported.current){lastReported.current=signature;onPositionChange([p.x,p.y,p.z])}
     if(cameraMode==='third-person'){
-      const desired=new THREE.Vector3(p.x,p.y+(swimming?3.2:8),p.z+(swimming?8:17)) .applyAxisAngle(new THREE.Vector3(0,1,0),cameraYaw+group.current.rotation.y)
+      const cameraOffset=new THREE.Vector3(0,swimming?3.2:8,swimming?8:17).applyAxisAngle(new THREE.Vector3(0,1,0),cameraYaw+group.current.rotation.y)
+      const desired=new THREE.Vector3(p.x,p.y,p.z).add(cameraOffset)
       camera.position.lerp(desired,1-Math.pow(.001,dt))
       camera.lookAt(p.x,p.y+(swimming ? 0.35 : 2.3),p.z)
     }
