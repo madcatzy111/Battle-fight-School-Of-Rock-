@@ -144,23 +144,34 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
   const roadLane = (x,z) =>
     abs(x-roadCenterAt(world,x,'x'))<6.6 || abs(z-roadCenterAt(world,z,'z'))<6.6
   function safePedPosition(x,z,seed=0) {
-    const offsets = [
-      [15,15],[-15,15],[15,-15],[-15,-15],[21,6],[-21,6],[21,-6],[-21,-6],
-      [6,21],[-6,21],[6,-21],[-6,-21],[25,18],[-25,18],[25,-18],[-25,-18],
-      [0,25],[0,-25],[25,0],[-25,0],[0,0]
-    ]
-    const start=Math.abs(Math.floor(seed))%offsets.length
-    let fallback={x,z}
-    for(let i=0;i<offsets.length;i++){
-      const [dx,dz]=offsets[(start+i)%offsets.length]
-      const point={x:x+dx,z:z+dz}
-      if(!insideWorld(world,point.x,point.z,8)||water(point.x,point.z))continue
-      fallback=point
-      if(roadLane(point.x,point.z))continue
-      if(view.blockers.some(([a,b,w,h])=>abs(a-point.x)<w+1.1&&abs(b-point.z)<h+1.1))continue
-      return point
+    // Search several sidewalk rings. A failed first ring must never fall back
+    // to a road centre or to the canal surface (the old fallback caused NPCs
+    // to stand in traffic and, near Fishing Jerry, appear to walk on water).
+    const start=Math.abs(Math.floor(seed))%24
+    let best=null
+    for(let ring=0;ring<5;ring++){
+      const radius=18+ring*10
+      for(let step=0;step<24;step++){
+        const angle=((step+start)%24)*Math.PI*2/24
+        const point={x:x+Math.cos(angle)*radius,z:z+Math.sin(angle)*radius}
+        if(!insideWorld(world,point.x,point.z,10)||water(point.x,point.z))continue
+        if(!best)best=point
+        if(roadLane(point.x,point.z))continue
+        if(view.blockers.some(([a,b,w,h])=>abs(a-point.x)<w+1.6&&abs(b-point.z)<h+1.6))continue
+        return point
+      }
     }
-    return fallback
+    // If every sidewalk candidate is occupied, prefer dry ground over a
+    // water/road fallback. This keeps NPC placement deterministic and safe.
+    if(best)return best
+    for(let radius=20;radius<=100;radius+=10){
+      for(let step=0;step<24;step++){
+        const angle=step*Math.PI*2/24
+        const point={x:x+Math.cos(angle)*radius,z:z+Math.sin(angle)*radius}
+        if(insideWorld(world,point.x,point.z,10)&&!water(point.x,point.z))return point
+      }
+    }
+    return {x,z}
   }
   let theta = -0.26,
     tilt = 0.65,

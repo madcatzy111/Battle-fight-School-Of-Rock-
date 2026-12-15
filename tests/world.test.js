@@ -127,6 +127,8 @@ test('game coordinates and navigation use Blender world metadata rather than sta
   assert.ok(play.includes('setWaypoint'))
   assert.ok(!play.includes('travel(...places[nearest])'))
   assert.ok(play.includes('safePedPosition'))
+  assert.ok(play.includes('radius=18+ring*10'))
+  assert.ok(play.includes('!water(point.x,point.z)'))
   assert.ok(play.includes('function shoot'))
   assert.ok(play.includes('wheelieUntil'))
 })
