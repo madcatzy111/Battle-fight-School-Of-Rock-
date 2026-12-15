@@ -35,7 +35,6 @@ export function Player({ cameraMode, onPositionChange }: { cameraMode:'isometric
     const onCanalBridge=(x:number,z:number)=>Math.abs(x-canalCenterX)<19 && bridgeZ.some(bridge=>Math.abs(z-bridge)<5.2)
     const inCanal=(x:number,z:number)=>Math.abs(x-canalCenterX)<12 && Math.abs(z)<WORLD_DEPTH*.44 && !onCanalBridge(x,z)
     const currentlySwimming=inCanal(p.x,p.z)
-    const currentlyOnBridge=onCanalBridge(p.x,p.z)
     const k=keys.current
     direction.current.set(Number(!!(k.KeyD||k.ArrowRight))-Number(!!(k.KeyA||k.ArrowLeft)),0,Number(!!(k.KeyS||k.ArrowDown))-Number(!!(k.KeyW||k.ArrowUp)))
 
