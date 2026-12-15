@@ -869,7 +869,10 @@ def create_preview_camera():
     camera.location = (1250, -1550, 1450)
     direction = Vector((0, 0, 0)) - camera.location
     camera.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
-    camera_data.lens = 48
+    camera_data.type = "ORTHO"
+    camera_data.ortho_scale = 1450
+    camera_data.clip_start = 1.0
+    camera_data.clip_end = 10000.0
     scene.camera = camera
 
 
@@ -906,7 +909,7 @@ def render_city_overview_preview():
     direction = Vector((0, 0, 0)) - camera.location
     camera.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
     camera_data.type = "ORTHO"
-    camera_data.ortho_scale = 13700
+    camera_data.ortho_scale = 7600
     camera_data.clip_start = 1.0
     camera_data.clip_end = 20000.0
     scene.camera = camera
@@ -926,6 +929,10 @@ def render_city_overview_preview():
     print("Rendering complete 20x20 city overview: " + scene.render.filepath)
     bpy.ops.render.render(write_still=True)
     print("Rendered city overview: " + scene.render.filepath)
+    # Keep the campus camera active in the saved project while retaining both cameras.
+    campus_camera = bpy.data.objects.get("Campus_Preview_Camera")
+    if campus_camera is not None:
+        scene.camera = campus_camera
 
 
 def render_campus_preview():
@@ -1099,6 +1106,9 @@ def main():
     print("Saved Blender project: " + BLEND_OUTPUT)
     render_campus_preview()
     render_city_overview_preview()
+    # Save both preview cameras and final render settings into the native project.
+    bpy.ops.wm.save_as_mainfile(filepath=BLEND_OUTPUT)
+    print("Saved Blender project with both preview cameras: " + BLEND_OUTPUT)
     print("GLB files exported: {0}/{1}".format(exported, len(export_list)))
     print("World dimensions: {0}m x {0}m ({1}x{1} zones at {2}m each)".format(
         int(WORLD_SIZE), ZONE_COUNT, int(ZONE_SIZE)))
