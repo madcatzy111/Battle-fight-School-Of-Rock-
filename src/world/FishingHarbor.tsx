@@ -154,6 +154,102 @@ export function FishingHarbor() {
       }
     })
 
+    // Tropical sand shoreline, low dune grass and coconut palms.
+    const sand=new THREE.MeshStandardMaterial({color:'#c9b27c',roughness:1})
+    const duneGrass=new THREE.MeshStandardMaterial({color:'#687b43',roughness:1})
+    const palmTrunk=new THREE.MeshStandardMaterial({color:'#765238',roughness:.92})
+    const palmLeaf=new THREE.MeshStandardMaterial({color:'#315b36',roughness:.88,side:THREE.DoubleSide})
+    const beach=new THREE.Mesh(new THREE.BoxGeometry(34,.32,1120),sand)
+    beach.position.set(2490,-.02,1850)
+    beach.receiveShadow=true
+    group.add(beach)
+    for(let i=0;i<34;i++){
+      const z=1320+i*32
+      const x=2472+(i%3)*7
+      const tuft=new THREE.Mesh(new THREE.ConeGeometry(.65,1.4,5),duneGrass)
+      tuft.position.set(x,.7,z)
+      tuft.rotation.z=(i%2?-.16:.16)
+      group.add(tuft)
+    }
+    // Coconut palms: curved-looking segmented trunks with broad radial fronds.
+    const palmPositions=[{x:2440,z:1370},{x:2428,z:1610},{x:2440,z:1770},{x:2428,z:2010},{x:2440,z:2170},{x:2428,z:2390}]
+    palmPositions.forEach((p,index)=>{
+      const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.28,.42,8.5,9),palmTrunk)
+      trunk.position.set(p.x,4.25,p.z)
+      trunk.rotation.z=(index%2?-.08:.08)
+      trunk.castShadow=true
+      group.add(trunk)
+      for(let frond=0;frond<9;frond++){
+        const angle=frond*Math.PI*2/9
+        const leaf=new THREE.Mesh(new THREE.ConeGeometry(.42,5.2,5),palmLeaf)
+        leaf.position.set(p.x+Math.cos(angle)*2.05,8.15+Math.sin(frond*1.7)*.35,p.z+Math.sin(angle)*2.05)
+        leaf.rotation.z=Math.cos(angle)*.95
+        leaf.rotation.x=Math.sin(angle)*.95
+        leaf.rotation.y=-angle
+        leaf.castShadow=true
+        group.add(leaf)
+      }
+      const coconut=new THREE.Mesh(new THREE.SphereGeometry(.24,10,8),new THREE.MeshStandardMaterial({color:'#72502f',roughness:.9}))
+      for(let n=0;n<3;n++){
+        coconut.position.set(p.x+Math.cos(n*2.1)*.48,7.55,p.z+Math.sin(n*2.1)*.48)
+        group.add(coconut.clone())
+      }
+    })
+
+    // Fisher family cottages: raised timber homes with pitched roofs and shaded verandas.
+    const cottagePositions=[{x:2180,z:1510},{x:2180,z:1900},{x:2180,z:2290}]
+    const wallMat=new THREE.MeshStandardMaterial({color:'#c6b18a',roughness:.9})
+    const roofMat=new THREE.MeshStandardMaterial({color:'#704b36',roughness:.9})
+    const windowMat=new THREE.MeshStandardMaterial({color:'#284c56',roughness:.45,metalness:.12})
+    cottagePositions.forEach((p,index)=>{
+      const stilts=new THREE.Mesh(new THREE.BoxGeometry(12,.65,10),darkTimber)
+      stilts.position.set(p.x,.5,p.z)
+      group.add(stilts)
+      for(const dx of [-5,5]){
+        for(const dz of [-4,4]){
+          const post=new THREE.Mesh(new THREE.CylinderGeometry(.18,.22,2.8,8),darkTimber)
+          post.position.set(p.x+dx,1.55,p.z+dz)
+          post.castShadow=true
+          group.add(post)
+        }
+      }
+      const walls=new THREE.Mesh(new THREE.BoxGeometry(11,4.1,9),wallMat)
+      walls.position.set(p.x,4.25,p.z)
+      walls.castShadow=true
+      walls.receiveShadow=true
+      group.add(walls)
+      const roof=new THREE.Mesh(new THREE.ConeGeometry(8.4,3.8,4),roofMat)
+      roof.rotation.y=Math.PI/4
+      roof.scale.set(1,.65,.78)
+      roof.position.set(p.x,7.9,p.z)
+      roof.castShadow=true
+      group.add(roof)
+      for(const side of [-1,1]){
+        const window=new THREE.Mesh(new THREE.BoxGeometry(.12,1.15,1.25),windowMat)
+        window.position.set(p.x+side*5.58,4.6,p.z-.8)
+        group.add(window)
+      }
+      const veranda=new THREE.Mesh(new THREE.BoxGeometry(13,.22,3),timber)
+      veranda.position.set(p.x,2.25,p.z+6)
+      group.add(veranda)
+      for(const dx of [-5.5,5.5]){
+        const railPost=new THREE.Mesh(new THREE.BoxGeometry(.16,1.1,.16),darkTimber)
+        railPost.position.set(p.x+dx,2.8,p.z+7.2)
+        group.add(railPost)
+      }
+      const stair=new THREE.Mesh(new THREE.BoxGeometry(2.2,.25,3.2),timber)
+      stair.position.set(p.x,1.45,p.z+8.4)
+      group.add(stair)
+      // Each cottage gets a small net basket and water jar.
+      const basket=new THREE.Mesh(new THREE.CylinderGeometry(.55,.42,.75,10),crate)
+      basket.position.set(p.x-7,.55,p.z+5)
+      group.add(basket)
+      const jar=new THREE.Mesh(new THREE.SphereGeometry(.48,12,10),new THREE.MeshStandardMaterial({color:'#567c82',roughness:.35}))
+      jar.scale.y=1.2
+      jar.position.set(p.x+7,.65,p.z+5)
+      group.add(jar)
+    })
+
     // Main fish-market sign and a small weighing / auction counter.
     const signBoard=new THREE.Mesh(new THREE.BoxGeometry(25,3.2,.55),roofRed)
     signBoard.position.set(2340,6.4,1320)
