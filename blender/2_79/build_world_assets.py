@@ -446,6 +446,7 @@ def transit():
             trim('navy',side*(.81+k*1.38),12.68-.091*k*k,0,1.512,.16,24,0,0,-side*k*.127)
         trim('tube',side*1.504,12.224,0,.12,.085,23.884)
     # Wide, continuous elevated station access stairs on both platform ends.
+    # These stairs are placed 14m away from the road centreline by tile().
     model('station_stairs')
     for direction in (-1,1):
         for step in range(12):
@@ -476,6 +477,46 @@ def transit():
             line('steel',(side*2.2,7.02,z-2.8),(side*2.2,7.02,z+2.8),.11)
         for side in (-1,1):
             line('mortar',(0,5.0,z),(side*2.25,7.0,z),.38)
+
+    # Four-lane elevated expressway. Its piers, barriers, lamps and lane
+    # markings are modelled here in Blender 2.79, not assembled in the browser.
+    model('expressway')
+    trim('asphalt',0,13.45,0,18.2,.48,256)
+    trim('silver',0,13.72,0,.18,.12,256)
+    for side in (-1,1):
+        trim('steel',side*8.75,14.08,0,.34,1.2,256)
+        trim('cream',side*8.5,14.66,0,.18,.12,256)
+        trim('yellow',side*7.8,13.72,0,.11,.08,256)
+        for z in (-112,-80,-48,-16,16,48,80,112):
+            trim('lamp',side*8.25,15.02,z,.36,.24,.36)
+        for z in (-96,-32,32,96):
+            trim('steelblue',side*6.4,6.8,z,.7,13.6,.7)
+            trim('mortar',side*6.4,13.12,z,2.0,.36,2.0)
+            line('mortar',(side*6.4,7.4,z),(side*8.4,13.1,z),.32)
+    for z in range(-112,113,16):
+        trim('pearl',0,13.72,z,.14,.035,5.3)
+    model('expressway_bridge')
+    # Deeper piers for the water crossings, retaining the same deck and rails.
+    instance('expressway', 'expressway_bridge', 0, 0, 0)
+    for z in (-112,-56,0,56,112):
+        trim('steelblue',0,6.2,z,1.3,12.4,1.3)
+        trim('mortar',0,13.08,z,2.4,.48,2.4)
+    model('expressway_ramp')
+    # Long, shallow 8% approach between street height and the elevated deck.
+    part('slab','asphalt',0,7.0,0,13.5,.42,176,.16)
+    for side in (-1,1):
+        line('steel',(side*6.6,.45,-87),(side*6.6,13.6,87),.34)
+        trim('yellow',side*6.2,7.1,0,.12,.08,174,.16)
+    for z in (-64,-32,0,32,64):
+        trim('steelblue',0,3.3,z,1.3,6.6,1.3)
+
+    # Metro curve and station access concourse are reusable island-level prefabs.
+    model('station_concourse')
+    part('slab','concrete',0,.14,0,8,.28,26)
+    for side in (-1,1):
+        trim('steel',side*3.8,1.35,0,.16,2.7,26)
+        trim('glass',side*3.66,1.4,0,.08,2.3,25)
+    trim('tube',0,2.84,0,7.8,.13,25)
 
 
 def facade(name, width, floors, wall, accent, kind):
