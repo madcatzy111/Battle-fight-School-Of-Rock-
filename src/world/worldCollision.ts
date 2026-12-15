@@ -37,8 +37,8 @@ const FISHING_COLD_STORAGE:BuildingBounds[]=[
 ]
 
 const FISHING_DELIVERY_VEHICLES:BuildingBounds[]=[
-  {x:2081,z:1840,halfWidth:2.4,halfDepth:1.4},
-  {x:2119,z:1860,halfWidth:2.4,halfDepth:1.4}
+  {x:2041,z:1840,halfWidth:2.4,halfDepth:1.4},
+  {x:2079,z:1860,halfWidth:2.4,halfDepth:1.4}
 ]
 
 const FISHING_RESTAURANTS:BuildingBounds[]=[
