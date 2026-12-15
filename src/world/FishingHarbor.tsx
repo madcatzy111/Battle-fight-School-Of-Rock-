@@ -1022,6 +1022,84 @@ export function FishingHarbor() {
       group.add(truck)
     }
 
+    // Wholesale fish auction hall with covered sorting floor and insulated auction tables.
+    const wholesaleHallCenter={x:2460,z:1710}
+    const wholesaleApron=new THREE.Mesh(new THREE.BoxGeometry(34,.22,28),concrete)
+    wholesaleApron.position.set(wholesaleHallCenter.x,.11,wholesaleHallCenter.z)
+    wholesaleApron.receiveShadow=true
+    group.add(wholesaleApron)
+    const wholesaleWalls=new THREE.Mesh(new THREE.BoxGeometry(26,5.8,18),wallMat)
+    wholesaleWalls.position.set(wholesaleHallCenter.x,3.05,wholesaleHallCenter.z)
+    wholesaleWalls.castShadow=true
+    wholesaleWalls.receiveShadow=true
+    group.add(wholesaleWalls)
+    const wholesaleRoof=new THREE.Mesh(new THREE.BoxGeometry(29,.48,21),roofBlue)
+    wholesaleRoof.position.set(wholesaleHallCenter.x,6.15,wholesaleHallCenter.z)
+    wholesaleRoof.castShadow=true
+    group.add(wholesaleRoof)
+    const wholesaleFront=new THREE.Mesh(new THREE.BoxGeometry(18,3.6,.18),windowMat)
+    wholesaleFront.position.set(wholesaleHallCenter.x,2.25,wholesaleHallCenter.z+9.12)
+    group.add(wholesaleFront)
+    const wholesaleSign=new THREE.Mesh(new THREE.BoxGeometry(13,1.5,.3),darkTimber)
+    wholesaleSign.position.set(wholesaleHallCenter.x,5.1,wholesaleHallCenter.z+9.35)
+    group.add(wholesaleSign)
+    // Sorting tables and auction scales beneath the roof.
+    for(let row=0;row<2;row++){
+      for(let bay=0;bay<3;bay++){
+        const table=new THREE.Mesh(new THREE.BoxGeometry(6.2,.42,3.1),darkTimber)
+        table.position.set(wholesaleHallCenter.x-7+bay*7,.95,wholesaleHallCenter.z-4+row*7)
+        group.add(table)
+        const iceBed=new THREE.Mesh(new THREE.BoxGeometry(5.5,.18,2.5),iceMat)
+        iceBed.position.set(wholesaleHallCenter.x-7+bay*7,1.25,wholesaleHallCenter.z-4+row*7)
+        group.add(iceBed)
+        for(let fish=0;fish<4;fish++){
+          const fishShape=new THREE.Mesh(new THREE.SphereGeometry(.22,8,6),fish%2===0?roofRed:gearGlass)
+          fishShape.scale.set(1.9,.55,.65)
+          fishShape.position.set(wholesaleHallCenter.x-9+bay*7+fish*1.1,1.43,wholesaleHallCenter.z-4+row*7)
+          group.add(fishShape)
+        }
+      }
+    }
+    for(let i=0;i<4;i++){
+      const digitalScale=new THREE.Mesh(new THREE.BoxGeometry(1.1,.65,.85),gearDoor)
+      digitalScale.position.set(wholesaleHallCenter.x-10+i*6.6,1.45,wholesaleHallCenter.z+10)
+      group.add(digitalScale)
+      const scaleDisplay=new THREE.Mesh(new THREE.BoxGeometry(.72,.28,.08),fuelScreenMat)
+      scaleDisplay.position.set(wholesaleHallCenter.x-10+i*6.6,1.85,wholesaleHallCenter.z+10.4)
+      group.add(scaleDisplay)
+    }
+    // Pallet staging lane, hand carts and marked loading bays outside the auction hall.
+    const wholesaleLoadingLane=new THREE.Mesh(new THREE.BoxGeometry(48,.16,12),asphalt)
+    wholesaleLoadingLane.position.set(wholesaleHallCenter.x-5,.08,wholesaleHallCenter.z+25)
+    wholesaleLoadingLane.receiveShadow=true
+    group.add(wholesaleLoadingLane)
+    const bayPaint=new THREE.MeshStandardMaterial({color:'#e8e1cf',roughness:.82})
+    for(let bay=0;bay<5;bay++){
+      const bayLine=new THREE.Mesh(new THREE.BoxGeometry(.14,.025,10),bayPaint)
+      bayLine.position.set(wholesaleHallCenter.x-25+bay*10,.18,wholesaleHallCenter.z+25)
+      group.add(bayLine)
+    }
+    for(let cart=0;cart<3;cart++){
+      const trolley=new THREE.Group()
+      const trolleyBase=new THREE.Mesh(new THREE.BoxGeometry(1.7,.18,2.2),darkTimber)
+      trolleyBase.position.y=.65
+      trolley.add(trolleyBase)
+      for(const side of [-1,1]){
+        const handle=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,1.1,7),darkTimber)
+        handle.position.set(side*.72,1.15,-.8)
+        trolley.add(handle)
+        const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.2,.2,.12,10),darkTimber)
+        wheel.rotation.z=Math.PI/2
+        wheel.position.set(side*.82,.35,.7)
+        trolley.add(wheel)
+      }
+      const fishCrate=new THREE.Mesh(new THREE.BoxGeometry(1.45,.75,1.8),crate)
+      fishCrate.position.set(0,1.1,0)
+      trolley.add(fishCrate)
+      trolley.position.set(wholesaleHallCenter.x-15+cart*14,.05,wholesaleHallCenter.z+23)
+      group.add(trolley)
+    }
+
     // Main fish-market sign and a small weighing / auction counter.
     const signBoard=new THREE.Mesh(new THREE.BoxGeometry(25,3.2,.55),roofRed)
     signBoard.position.set(2340,6.4,1320)
