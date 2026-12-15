@@ -1022,6 +1022,83 @@ export function FishingHarbor() {
       group.add(truck)
     }
 
+    // Fishing Jerry seafood commercial street: three customer-facing shops and a shared promenade.
+    const seafoodStreetCenter={x:1980,z:1690}
+    const seafoodStreetPaving=new THREE.Mesh(new THREE.BoxGeometry(24,.18,470),sidewalk)
+    seafoodStreetPaving.position.set(seafoodStreetCenter.x,.09,1690)
+    seafoodStreetPaving.receiveShadow=true
+    group.add(seafoodStreetPaving)
+    const seafoodShopWall=new THREE.MeshStandardMaterial({color:'#d9c8a5',roughness:.9})
+    const seafoodShopGlass=new THREE.MeshStandardMaterial({color:'#42666a',roughness:.28,metalness:.12})
+    const seafoodShopTrim=new THREE.MeshStandardMaterial({color:'#684936',roughness:.88})
+    const seafoodShopRoof=[roofRed,roofBlue,new THREE.MeshStandardMaterial({color:'#b18a45',roughness:.84})]
+    const seafoodShopNames=['SEAFOOD MARKET','DRIED FISH & SNACKS','LOCAL FISH KITCHEN']
+    const seafoodShopZ=[1500,1690,1880]
+    seafoodShopZ.forEach((shopZ,index)=>{
+      const shopX=1980
+      const shopBase=new THREE.Mesh(new THREE.BoxGeometry(16,.28,17),concrete)
+      shopBase.position.set(shopX,.14,shopZ)
+      shopBase.receiveShadow=true
+      group.add(shopBase)
+      const shopBody=new THREE.Mesh(new THREE.BoxGeometry(14,5.2,14),seafoodShopWall)
+      shopBody.position.set(shopX,2.9,shopZ)
+      shopBody.castShadow=true
+      shopBody.receiveShadow=true
+      group.add(shopBody)
+      const shopRoofMesh=new THREE.Mesh(new THREE.BoxGeometry(15.5,.42,15.5),seafoodShopRoof[index])
+      shopRoofMesh.position.set(shopX,5.65,shopZ)
+      shopRoofMesh.castShadow=true
+      group.add(shopRoofMesh)
+      const shopFrontGlass=new THREE.Mesh(new THREE.BoxGeometry(9.5,2.7,.16),seafoodShopGlass)
+      shopFrontGlass.position.set(shopX-1,2.15,shopZ+7.08)
+      group.add(shopFrontGlass)
+      const shopDoorMesh=new THREE.Mesh(new THREE.BoxGeometry(1.5,2.8,.2),seafoodShopTrim)
+      shopDoorMesh.position.set(shopX+5.3,1.65,shopZ+7.1)
+      group.add(shopDoorMesh)
+      const shopAwning=new THREE.Mesh(new THREE.BoxGeometry(15,.22,3.2),seafoodShopRoof[index])
+      shopAwning.position.set(shopX,4.0,shopZ+8.2)
+      group.add(shopAwning)
+      for(const postSide of [-1,1]){
+        const awningSupport=new THREE.Mesh(new THREE.BoxGeometry(.18,2.6,.18),seafoodShopTrim)
+        awningSupport.position.set(shopX+postSide*6.8,2.65,shopZ+8.5)
+        group.add(awningSupport)
+      }
+      const shopSign=new THREE.Mesh(new THREE.BoxGeometry(10,1.15,.28),seafoodShopTrim)
+      shopSign.position.set(shopX,4.75,shopZ+7.18)
+      group.add(shopSign)
+      const displayCounter=new THREE.Mesh(new THREE.BoxGeometry(8,.95,1.6),darkTimber)
+      displayCounter.position.set(shopX, .78,shopZ+9.8)
+      group.add(displayCounter)
+      for(let bin=0;bin<3;bin++){
+        const displayBin=new THREE.Mesh(new THREE.BoxGeometry(1.8,.42,1.25),bin%2===0?iceMat:crate)
+        displayBin.position.set(shopX-2.5+bin*2.5,1.45,shopZ+9.75)
+        group.add(displayBin)
+      }
+      for(let stack=0;stack<2;stack++){
+        const crateStack=new THREE.Mesh(new THREE.BoxGeometry(1.25,1.1,1.2),crate)
+        crateStack.position.set(shopX-5.2+stack*10.4,.72,shopZ-5.2)
+        group.add(crateStack)
+      }
+      const warmShopLight=new THREE.Mesh(new THREE.BoxGeometry(5,.16,.24),new THREE.MeshStandardMaterial({color:'#ffe3a3',emissive:'#ffb84a',emissiveIntensity:.75}))
+      warmShopLight.position.set(shopX,3.65,shopZ+7.3)
+      group.add(warmShopLight)
+    })
+    // Small pedestrian crossing pads and street furniture connect the shop fronts.
+    const seafoodStreetBenchMat=new THREE.MeshStandardMaterial({color:'#76553b',roughness:.9})
+    for(const z of [1595,1785]){
+      const crossing=new THREE.Mesh(new THREE.BoxGeometry(16,.06,4),new THREE.MeshStandardMaterial({color:'#eee7d5',roughness:.9}))
+      crossing.position.set(1980,.2,z)
+      group.add(crossing)
+      const benchSeat=new THREE.Mesh(new THREE.BoxGeometry(3,.18,.65),seafoodStreetBenchMat)
+      benchSeat.position.set(1980,.72,z+8)
+      group.add(benchSeat)
+      for(const dx of [-1.2,1.2]){
+        const benchLeg=new THREE.Mesh(new THREE.BoxGeometry(.16,.65,.16),darkTimber)
+        benchLeg.position.set(1980+dx,.38,z+8)
+        group.add(benchLeg)
+      }
+    }
+
     // Seafood processing and packing cooperative: wash, grade, chill and dispatch.
     const processingCenter={x:2040,z:2140}
     const processingPad=new THREE.Mesh(new THREE.BoxGeometry(42,.24,34),concrete)
