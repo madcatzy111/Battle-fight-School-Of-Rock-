@@ -1136,7 +1136,7 @@ def place_district_specials(place,town,x,z):
             data['interiors'][building] = interior
     # Each island has its own official Battle Fight server plaza and public services.
     place('spawn_hub',x,z+48,0,1,'BATTLE FIGHT • OFFICIAL SPAWN',.9)
-    place('spawn_garage',x+49,z+48,0,1,'GARAGE • เรียกรถส่วนตัว',.95)
+    place('spawn_garage',x+58,z+48,0,1,'GARAGE • เรียกรถส่วนตัว',.95)
     place('topup_counter',x-49,z+48,0,1,'TOP UP • เติมเงินเซิร์ฟเวอร์',.85)
     place('advertising_board',x,z-48,0,1,'ประกาศ • กิจกรรมเซิร์ฟเวอร์',.4)
     place('gacha_machine',x+48,z-48,0,1,'ตู้กาชาปอง • แลกรางวัล',.3)
@@ -1447,14 +1447,9 @@ def main():
     assert 'rail_bridge' in prefabs and 'station_stairs' in prefabs and 'road_approach' in prefabs
     for key in ('spawn_hub','spawn_garage','topup_counter','advertising_board','staff_kiosk',
                 'gacha_machine','slot_machine','ferris_wheel','roller_coaster','carousel',
-                'park_gate','road_bridge_small','sedan','sports_car','pickup_truck',
-                'weapon_pistol','weapon_rifle','weapon_shotgun'):
-        assert key in prefabs
-    assert 'themepark3' in data['tiles']
-    for key in ('spawn_hub','spawn_garage','topup_counter','advertising_board','staff_kiosk',
-                'gacha_machine','slot_machine','ferris_wheel','roller_coaster','carousel',
-                'park_gate','road_bridge_small','sedan','sports_car','pickup_truck',
-                'weapon_pistol','weapon_rifle','weapon_shotgun'):
+                'park_gate','park_lamp','park_board','road_bridge_small','sedan','sports_car',
+                'pickup_truck','weapon_pistol','weapon_revolver','weapon_smg','weapon_rifle',
+                'weapon_shotgun','weapon_sniper','weapon_bat','weapon_knife','weapon_grenade'):
         assert key in prefabs
     assert 'themepark3' in data['tiles']
     assert all(len(k[2])%3==0 for k in data['meshes'].values())

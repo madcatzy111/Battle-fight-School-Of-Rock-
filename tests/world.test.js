@@ -15,6 +15,15 @@ test('80 × 80 extended world preserves the eight original city destinations', a
   assert.equal(world.zoneSize, 256)
   assert.deepEqual([world.originX, world.originZ, world.maxX, world.maxZ], [-6400, -6400, 14080, 14080])
   assert.equal(db.sites.length, 8)
+  assert.equal(db.world.revision, 3)
+  assert.equal(db.world.islands.length, 8)
+  assert.ok(db.zones.some(([key]) => key === 'themepark3'))
+  for (const key of ['spawn_hub','spawn_garage','topup_counter','advertising_board',
+    'staff_kiosk','gacha_machine','slot_machine','ferris_wheel','roller_coaster',
+    'carousel','park_gate','park_lamp','park_board','road_bridge_small','sedan',
+    'sports_car','pickup_truck','weapon_pistol','weapon_revolver','weapon_smg',
+    'weapon_rifle','weapon_shotgun','weapon_sniper','weapon_bat','weapon_knife','weapon_grenade'])
+    assert.ok(db.models[key], key)
   for (const [i, [x, z]] of db.sites.entries()) {
     const location = zoneAt(world, x, z)
     const [tile, , , city] = db.zones[location.index]
@@ -34,8 +43,12 @@ test('80 × 80 extended world preserves the eight original city destinations', a
   assert.ok(db.models.road_approach)
   assert.ok(db.tiles.bridgeZ.some(([key, x]) => key === 'rail_bridge' && x === -32))
   assert.ok(db.tiles.bridgeX.some(([key, x, z]) => key === 'bridge' && x === 0 && z === -32))
-  assert.ok(db.tiles.bridgeZApproach.some(([key]) => key === 'road_approach'))
-  assert.ok(db.tiles.bridgeXApproach.some(([key]) => key === 'road_approach'))
+  assert.ok(Object.entries(db.tiles).some(([name,tile]) => name.startsWith('bridgeZ') && tile.some(([key])=>key==='road_approach')))
+  assert.ok(Object.entries(db.tiles).some(([name,tile]) => name.startsWith('bridgeX') && tile.some(([key])=>key==='road_approach')))
+  assert.ok(Object.keys(db.tiles).some(name=>name.startsWith('river0v')))
+  assert.ok(Object.keys(db.tiles).some(name=>name.startsWith('river5v')))
+  assert.ok(Object.keys(db.tiles).some(name=>name.startsWith('zone0v')))
+  assert.ok(Object.keys(db.tiles).some(name=>name.startsWith('zone2v')))
   assert.ok(Object.values(db.tiles).some(tile => tile.some(([key]) => key === 'station_stairs')))
   for (const [key, x, z] of db.zones) {
     assert.ok(db.tiles[key])
@@ -93,6 +106,7 @@ test('carry surplus XP, filter malformed state and respect teams', () => {
   assert.ok(validState(a))
   assert.ok(!validState({ ...a, x: Infinity }))
   assert.ok(!validState({ ...a, school: 4 }))
+  assert.ok(validState({ ...a, x: 9000, z: -9000 }))
   assert.ok(!canDuel(a, a))
   assert.ok(canDuel(a, { ...a, school: 1 }))
   assert.ok(!canDuel({ ...a, mode: 2 }, { ...a, school: 1, mode: 2 }))
@@ -110,6 +124,11 @@ test('game coordinates and navigation use Blender world metadata rather than sta
   assert.ok(view.includes('world.columns'))
   assert.ok(view.includes("'road_approach'"))
   assert.ok(view.includes("'track'"))
+  assert.ok(play.includes('setWaypoint'))
+  assert.ok(!play.includes('travel(...places[nearest])'))
+  assert.ok(play.includes('safePedPosition'))
+  assert.ok(play.includes('function shoot'))
+  assert.ok(play.includes('wheelieUntil'))
 })
 
 test('authoring script uses only direct 2.79 data APIs', () => {
