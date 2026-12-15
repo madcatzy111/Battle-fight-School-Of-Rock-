@@ -1127,7 +1127,7 @@ export function play({ db, view, player, scooter, taxi, train, waterScooter, boa
     p.rest = clamp(p.rest - 0.024 * dt)
     player.root.position.set(p.x, jumpY - (swim ? 0.98 : 0), p.z)
     player.root.rotation.y = angle
-    player.root.visible = ride !== 2
+    player.root.visible = ride !== 2 && ride !== 4
     action = clamp((t - lastHit) / 0.36, 0, 1)
     const poseHit=t<combatStyleUntil
       ? clamp((combatStyleUntil-t)/(combatStyle===6?1.25:1.05),0,1)
@@ -1146,7 +1146,7 @@ export function play({ db, view, player, scooter, taxi, train, waterScooter, boa
     cam.lookAt(p.x+(aimMode?sin(angle)*3.8:0),.91+jumpY*.27,p.z+(aimMode?cos(angle)*3.8:0))
     const location = zoneAt(world, p.x, p.z)
     const column = world.originX + location.gx * world.zoneSize + world.zoneSize * 0.5 - 32
-    train.position.set(column, 7.83, p.z + ((((t * 11 - p.z) % 174) + 174) % 174) - 87)
+    train.position.set(column + 14,7.83,p.z+((((t*11-p.z)%174)+174)%174)-87)
     train.visible =
       view.nearby.some((n) => n.type === 'platform' && abs(n.x - column) < 7) ||
       (world.railCities.includes(city()) && abs(column - p.x) < 55)
