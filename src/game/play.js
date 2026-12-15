@@ -945,9 +945,10 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       const other = [...peers.values()].filter((a) => a.info.mode === i)
       const slots = i === 1 ? 7 : 4
       let n = slots - other.filter((a) => i === 1 || a.info.team !== team).length
-      for (let j = 0; j < n; j++)
+      for (let j = 0; j < n; j++) {
         const level = Math.min(20, Math.max(1, p.combatLevel + 1))
         foes.push(actor(rivals[j % rivals.length], '#b03737', x + (j % 2 ? 2 : -2), z - 7 - j * 2, 'enemy', 115 + level * 16, level))
+      }
       if (i === 2)
         for (let j = 0; j < 3 - other.filter((a) => a.info.team === team).length; j++) {
           allies.push(actor('ทีมเรา ' + (j + 1), '#1789bf', x - 2 + j * 2, z + 1, 'ally'))
