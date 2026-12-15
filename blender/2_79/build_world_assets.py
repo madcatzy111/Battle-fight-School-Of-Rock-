@@ -20,6 +20,8 @@ import bpy
 import os
 import math
 import shutil
+import math
+from array import array
 from mathutils import Vector
 
 VERSION = "2.79"
@@ -69,6 +71,117 @@ def register(obj, group):
         except Exception:
             pass
     return obj
+
+
+def _texture_noise(x, y, seed):
+    value = math.sin(x * 12.9898 + y * 78.233 + seed * 37.719) * 43758.5453
+    return (value - math.floor(value)) - 0.5
+
+
+def generate_procedural_pbr_maps():
+    """
+    Create deterministic starter PBR maps when artist-supplied scans are absent.
+    These are procedural tiling materials, not photographic scans; replace them
+    with licensed scanned textures for final photorealistic quality.
+    """
+    if not os.path.isdir(TEXTURE_DIR):
+        os.makedirs(TEXTURE_DIR)
+
+    profiles = {
+        "asphalt": ((0.19, 0.20, 0.205), 0.12, 0.90, 1),
+        "grass": ((0.16, 0.29, 0.105), 0.22, 0.98, 2),
+        "concrete": ((0.46, 0.465, 0.44), 0.10, 0.92, 3),
+        "brick": ((0.39, 0.255, 0.17), 0.15, 0.88, 4)
+    }
+    size = 256
+
+    for key, profile in profiles.items():
+        base, variation, rough_value, seed = profile
+        paths = {
+            "basecolor": os.path.join(TEXTURE_DIR, key + "_basecolor.jpg"),
+            "normal": os.path.join(TEXTURE_DIR, key + "_normal.jpg"),
+            "roughness": os.path.join(TEXTURE_DIR, key + "_roughness.jpg")
+        }
+        if all(os.path.isfile(path) for path in paths.values()):
+            continue
+
+        color_pixels = array("f")
+        normal_pixels = array("f")
+        rough_pixels = array("f")
+
+        def height_at(px, py):
+            fine = _texture_noise(px, py, seed)
+            broad = math.sin(px * 0.045 + seed) * math.cos(py * 0.037 + seed * 2)
+            if key == "grass":
+                blades = math.sin(px * 0.23 + math.sin(py * 0.07) * 2.0)
+                return fine * 0.20 + broad * 0.12 + blades * 0.10
+            if key == "asphalt":
+                aggregate = math.sin(px * 0.31 + py * 0.17) * math.cos(py * 0.27)
+                return fine * 0.26 + aggregate * 0.08 + broad * 0.05
+            if key == "concrete":
+                return fine * 0.16 + broad * 0.10
+            mortar = 1.0 if (px % 48 < 3 or py % 24 < 3) else 0.0
+            return fine * 0.12 + broad * 0.08 - mortar * 0.30
+
+        heights = []
+        for y in range(size):
+            row = []
+            for x in range(size):
+                noise = _texture_noise(x, y, seed)
+                broad = math.sin(x * 0.045 + seed) * math.cos(y * 0.037 + seed)
+                if key == "grass":
+                    detail = math.sin(x * 0.23 + math.sin(y * 0.07) * 2.0) * 0.55
+                elif key == "asphalt":
+                    detail = math.sin(x * 0.31 + y * 0.17) * math.cos(y * 0.27) * 0.35
+                elif key == "brick":
+                    detail = -0.22 if (x % 48 < 3 or y % 24 < 3) else 0.0
+                else:
+                    detail = 0.0
+                h = noise * variation + broad * variation * 0.35 + detail * variation * 0.35
+                row.append(h)
+                if not os.path.isfile(paths["basecolor"]):
+                    for channel in range(3):
+                        value = base[channel] + h
+                        if key == "grass" and channel == 1:
+                            value += max(0.0, detail) * 0.09
+                        if key == "brick" and channel == 0:
+                            value += max(0.0, detail) * 0.05
+                        color_pixels.append(max(0.0, min(1.0, value)))
+                    color_pixels.append(1.0)
+                if not os.path.isfile(paths["roughness"]):
+                    rough = rough_value + noise * 0.10
+                    rough_pixels.extend((rough, rough, rough, 1.0))
+            heights.append(row)
+
+        if not os.path.isfile(paths["normal"]):
+            for y in range(size):
+                for x in range(size):
+                    left = heights[y][(x - 1) % size]
+                    right = heights[y][(x + 1) % size]
+                    down = heights[(y - 1) % size][x]
+                    up = heights[(y + 1) % size][x]
+                    nx = (left - right) * 1.8
+                    ny = (down - up) * 1.8
+                    nz = 1.0
+                    length = math.sqrt(nx * nx + ny * ny + nz * nz)
+                    normal_pixels.extend((
+                        max(0.0, min(1.0, nx / length * 0.5 + 0.5)),
+                        max(0.0, min(1.0, ny / length * 0.5 + 0.5)),
+                        max(0.0, min(1.0, nz / length * 0.5 + 0.5)),
+                        1.0
+                    ))
+
+        for map_name, pixels in (("basecolor", color_pixels), ("normal", normal_pixels), ("roughness", rough_pixels)):
+            path = paths[map_name]
+            if os.path.isfile(path):
+                continue
+            image = bpy.data.images.new(key + "_" + map_name, width=size, height=size, alpha=True)
+            image.pixels[:] = pixels
+            image.filepath_raw = path
+            image.file_format = "JPEG"
+            image.save()
+            bpy.data.images.remove(image)
+            print("Generated procedural PBR map: " + path)
 
 
 def make_material(name, color, roughness=0.85, texture_key=None, metalness=0.0, emission=0.0):
@@ -147,6 +260,12 @@ def make_box(name, location, dimensions, material, group, bevel=0.0):
         mod.limit_method = "ANGLE"
         bpy.context.scene.objects.active = obj
         bpy.ops.object.modifier_apply(modifier=mod.name)
+    # Explicit UVs are required for reliable GLB PBR texture rendering in Three.js.
+    bpy.context.scene.objects.active = obj
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.cube_project(cube_size=1.0, correct_aspect=True)
+    bpy.ops.object.mode_set(mode="OBJECT")
     register(obj, group)
     return obj
 
@@ -857,6 +976,7 @@ def main():
             actual_version[0], actual_version[1]))
     print("Building Battle Fight 20x20 world assets with Blender " + VERSION)
     clear_scene()
+    generate_procedural_pbr_maps()
     build_material_library()
     create_world_base()
     create_school_campus()
