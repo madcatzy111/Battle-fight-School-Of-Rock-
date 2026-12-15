@@ -719,9 +719,14 @@ def detail_counter(x,z,material='wood'):
     trim('black',x,1.62,z-.02,3.9,.045,.82)
     trim('glass',x-.6,1.79,z-.14,.72,.24,.48)
 
+def interior_floor(name,width,depth):
+    model(name)
+    trim('concrete',0,.045,0,width,.09,depth)
+
+
 def high_detail_interiors():
     detail_materials()
-    storefront('seven_eleven','tilewhite','sevenred',13.5,7.5,11.5)
+    interior_floor('seven_eleven',13.5,11.5)
     for x in (-4.4,-1.5,1.5,4.4):
         detail_shelf(x,-1.35,'tilewhite')
     detail_counter(0,3.65,'tilewhite')
@@ -729,15 +734,13 @@ def high_detail_interiors():
         trim('glass',x,2.25,-4.15,1.65,3.85,.36)
         for y in (1.0,1.9,2.8,3.7):
             trim('silver',x,y,-3.92,1.68,.08,.3)
-    model('restaurant_interior')
-    storefront('restaurant_interior','stucco','china',14,7.7,12)
+    interior_floor('restaurant_interior',14,12)
     for x in (-4.5,0,4.5):
         trim('wood',x,1.02,-1.8,2.3,.16,1.25)
         for j in range(4):
             orb('food',x-.5+(j%2)*.85,1.16,-1.8-.34*(j//2),.28,.12,.28)
     detail_counter(0,4.1,'wood')
-    model('weapon_shop')
-    storefront('weapon_shop','mortar','weaponmetal',13,7.8,11)
+    interior_floor('weapon_shop',13,11)
     for x in (-4.5,4.5):
         detail_shelf(x,-1.8,'steel')
     detail_counter(0,3.8,'steel')
@@ -745,8 +748,7 @@ def high_detail_interiors():
         for row in range(3):
             for col in range(3):
                 trim('weaponmetal',x+(col-1)*.78,1.45+row*.88,-1.31,.48,.18,.15,0,0,.1*(col-1))
-    model('clothing_shop')
-    storefront('clothing_shop','stucco','fabric',13,7.6,11)
+    interior_floor('clothing_shop',13,11)
     for x in (-4.2,0,4.2):
         trim('steel',x,3.5,-2.2,3,.12,.12)
         for j,mat in enumerate(('fabric','fabricblue','fabricblack','red','purple')):
@@ -754,15 +756,13 @@ def high_detail_interiors():
             line('steel',(px,3.42,-2.2),(px,2.9,-2.2),.035)
             trim(mat,px,2.45,-2.2,.42,.91,.16)
     detail_counter(0,3.9,'wood')
-    model('skill_shop')
-    storefront('skill_shop','navy','purple',12,7.6,10.5)
+    interior_floor('skill_shop',12,10.5)
     for x in (-3.7,0,3.7):
         trim('purple',x,2.7,-2.3,1.7,3.8,.35)
         for j,mat in enumerate(('neon','tube','gold')):
             orb(mat,x,2.1+j*.9,-2.06,.58,.58,.15)
     detail_counter(0,3.7,'steel')
-    model('gym_interior')
-    storefront('gym_interior','mortar','gymred',17,8.2,14)
+    interior_floor('gym_interior',17,14)
     for x in (-4.8,-1.6,1.6,4.8):
         line('steel',(x,7.3,-.3),(x,5.9,-.3),.055)
         part('oval','rubber',x,4.75,-.3,.82,2.45,.82)
@@ -775,8 +775,7 @@ def high_detail_interiors():
             line('silver',(px-.2,1.35,3.2),(px+.2,1.35,3.2),.1)
             for side in (-1,1):
                 orb('steel',px+side*.21,1.35,3.2,.2,.32,.32)
-    model('bank_interior')
-    storefront('bank_interior','cream','signblue',14,7.5,11)
+    interior_floor('bank_interior',14,11)
     for x in (-4.1,0,4.1):
         trim('steel',x,2,-2.5,2.4,2.8,.38)
         trim('glass',x,2.2,-2.27,2.18,2.2,.12)
@@ -785,28 +784,23 @@ def high_detail_interiors():
         trim('black',x,1.25,2.67,1.25,1.65,.08)
         trim('green',x,2.22,2.59,.55,.2,.08)
     detail_counter(0,4.05,'wood')
-    model('gas_station')
-    storefront('gas_station','tilewhite','petrol',12,6.9,9)
+    interior_floor('gas_station',12,9)
     for x in (-3.8,3.8):
         trim('petrol',x,1.5,-1.8,1,2.7,.55)
         trim('glasslit',x,2.25,-1.48,.72,.8,.08)
         for side in (-1,1):
             line('black',(x+side*.25,.42,-1.8),(x+side*.25,2.1,-1.8),.06)
-    model('garage_interior')
-    storefront('garage_interior','steelblue','yellow',16,8.5,15)
+    interior_floor('garage_interior',16,15)
     for x in (-4.7,4.7):
         trim('steel',x,2.5,-3,.28,4.7,.28)
     for z in (-3.5,0,3.5):
         trim('warning',0,.42,z,12,.12,.5)
-    model('police_station')
-    storefront('police_station','cream','signblue',17,8.6,14)
+    interior_floor('police_station',17,14)
     detail_counter(0,4.5,'steel')
-    model('army_checkpoint')
-    storefront('army_checkpoint','mortar','warning',16,7.4,12)
+    interior_floor('army_checkpoint',16,12)
     for x in (-5.2,5.2):
         trim('warning',x,2,-2.5,.3,3.6,.3)
-    model('school_guard')
-    storefront('school_guard','cream','navy',11,6.8,9)
+    interior_floor('school_guard',11,9)
     detail_counter(0,3.5,'wood')
 
 def high_detail_buildings():
@@ -1134,6 +1128,9 @@ def place_district_specials(place,town,x,z):
         place(building,x+dx,z+dz,0,1,building.replace('_',' ').upper(),.98)
         if interior:
             data['interiors'][building] = interior
+            # Furniture-only interior prefab sits behind the real shop windows;
+            # the exterior facade remains a single authored shell.
+            place(interior,x+dx,z+dz,0,1,'',0)
     # Each island has its own official Battle Fight server plaza and public services.
     place('spawn_hub',x,z+48,0,1,'BATTLE FIGHT • OFFICIAL SPAWN',.9)
     place('spawn_garage',x+58,z+48,0,1,'GARAGE • เรียกรถส่วนตัว',.95)
