@@ -9,6 +9,8 @@ export function Player({ cameraMode, onPositionChange }: { cameraMode:'isometric
   const walkingRig = useRef<THREE.Group>(null!)
   const swimmingRig = useRef<THREE.Group>(null!)
   const swimArms = useRef<THREE.Group>(null!)
+  const swimLegs = useRef<THREE.Group>(null!)
+  const groundShadow = useRef<THREE.Mesh>(null!)
   const keys = useRef<Record<string,boolean>>({})
   const direction = useRef(new THREE.Vector3())
   const lastReported = useRef('')
@@ -49,15 +51,21 @@ export function Player({ cameraMode, onPositionChange }: { cameraMode:'isometric
     swimmingState.current=swimming
     walkingRig.current.visible=!swimming
     swimmingRig.current.visible=swimming
+    if(groundShadow.current) groundShadow.current.visible=!swimming
     const targetY=swimming?-.95:0
     p.y=THREE.MathUtils.damp(p.y,targetY,swimming?7:9,dt)
 
     if(swimming){
       swimTime.current+=dt
       if(swimArms.current) swimArms.current.rotation.z=Math.sin(swimTime.current*7)*.28
+      if(swimLegs.current){
+        swimLegs.current.children[0].rotation.x=Math.PI/2+Math.sin(swimTime.current*7+.35)*.34
+        swimLegs.current.children[1].rotation.x=Math.PI/2+Math.sin(swimTime.current*7+Math.PI+.35)*.34
+      }
       swimmingRig.current.position.y=Math.sin(swimTime.current*3.2)*.045
     }else{
       if(swimArms.current) swimArms.current.rotation.z=0
+      if(swimLegs.current){swimLegs.current.children[0].rotation.x=Math.PI/2;swimLegs.current.children[1].rotation.x=Math.PI/2}
       swimmingRig.current.position.y=0
     }
 
@@ -108,16 +116,22 @@ export function Player({ cameraMode, onPositionChange }: { cameraMode:'isometric
           <meshStandardMaterial color="#9b4636"/>
         </mesh>
       </group>
-      <mesh position={[-.25,-.04,-.82]} rotation={[.15,0,-.12]} castShadow>
-        <capsuleGeometry args={[.18,.72,3,8]}/>
-        <meshStandardMaterial color="#263b50"/>
-      </mesh>
-      <mesh position={[.25,-.04,-.82]} rotation={[-.15,0,.12]} castShadow>
-        <capsuleGeometry args={[.18,.72,3,8]}/>
-        <meshStandardMaterial color="#263b50"/>
-      </mesh>
+      <group ref={swimLegs} position={[0,-.04,-.55]}>
+        <group position={[-.25,0,-.12]}>
+          <mesh position={[0,0,-.34]} rotation={[Math.PI/2,0,-.12]} castShadow>
+            <capsuleGeometry args={[.18,.72,3,8]}/>
+            <meshStandardMaterial color="#263b50"/>
+          </mesh>
+        </group>
+        <group position={[.25,0,-.12]}>
+          <mesh position={[0,0,-.34]} rotation={[Math.PI/2,0,.12]} castShadow>
+            <capsuleGeometry args={[.18,.72,3,8]}/>
+            <meshStandardMaterial color="#263b50"/>
+          </mesh>
+        </group>
+      </group>
     </group>
-    <mesh position={[0,.08,0]} rotation={[-Math.PI/2,0,0]}>
+    <mesh ref={groundShadow} position={[0,.08,0]} rotation={[-Math.PI/2,0,0]}>
       <circleGeometry args={[1.1,24]}/>
       <meshBasicMaterial color="#20252a" transparent opacity={.35}/>
     </mesh>
