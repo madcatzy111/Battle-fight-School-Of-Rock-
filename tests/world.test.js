@@ -5,19 +5,22 @@ import { readFileSync } from 'node:fs'
 import { initial, attend, lesson, gain, validState, canDuel } from '../src/game/rules.js'
 const db = JSON.parse(gunzipSync(readFileSync(new URL('../public/world/sor279.bin', import.meta.url))))
 
-test('20 × 20 linked zones, eight destinations and four campuses', () => {
-  assert.equal(db.zones.length, 400)
-  assert.equal(new Set(db.zones.map(([, x, z]) => [x, z].join(','))).size, 400)
+test('50 × 50 linked zones, eight island destinations and four campuses', () => {
+  assert.equal(db.zones.length, 2500)
+  assert.equal(new Set(db.zones.map(([, x, z]) => [x, z].join(','))).size, 2500)
   assert.equal(db.sites.length, 8)
   for (const [i, [x, z]] of db.sites.entries()) {
-    const [tile, , , city] = db.zones[Math.floor((z + 2560) / 256) * 20 + Math.floor((x + 2560) / 256)]
+    const [tile, , , city] = db.zones[Math.floor((z + 6400) / 256) * 50 + Math.floor((x + 6400) / 256)]
     assert.equal(city, i)
     if (i < 4)
       assert.ok(db.tiles[tile].some(([k, , , , , sign]) => k === 'college' && sign === db.schools[i]))
   }
+  assert.ok(db.zones.some(([key]) => key === 'bridgeX'))
+  assert.ok(db.zones.some(([key]) => key === 'bridgeZ'))
+  assert.ok(db.zones.some(([key]) => key === 'water'))
   for (const [key, x, z] of db.zones) {
     assert.ok(db.tiles[key])
-    assert.ok(x - 160 >= -2560 && x + 96 <= 2560 && z - 160 >= -2560 && z + 96 <= 2560)
+    assert.ok(x - 160 >= -6400 && x + 96 <= 6400 && z - 160 >= -6400 && z + 96 <= 6400)
   }
 })
 test('every instance resolves to finite full-resolution indexed mesh data and PBR material', () => {
