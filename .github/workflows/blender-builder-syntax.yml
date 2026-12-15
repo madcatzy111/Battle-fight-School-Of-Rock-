@@ -1,4 +1,4 @@
-name: Blender 2.79 builder syntax
+name: World build checks
 
 on:
   push:
@@ -9,7 +9,21 @@ on:
       - main
 
 jobs:
-  python-syntax:
+  frontend-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Build frontend
+        run: npm run build
+
+  blender-builder-syntax:
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
