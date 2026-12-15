@@ -43,6 +43,15 @@ function Zone({ gx, gz, detail }: {gx:number;gz:number;detail:'full'|'mid'}) {
     scale:1
    })
   }
+  const poleCount = detail === 'full' ? 2 : 1
+  for (let i=0;i<poleCount;i++) {
+   models.push({
+    id:`zone-electric-pole-${gx}-${gz}-${i}`,
+    url:MODEL_ASSETS.electricPole,
+    position:[cx+(i===0?-11:11),0,cz+(i===0?-104:104)],
+    scale:1
+   })
+  }
   if (info.kind !== 'rural' && info.kind !== 'coastal' && seed%7===0) {
    models.push({
     id:`zone-mini-mart-${gx}-${gz}`, url:MODEL_ASSETS.convenienceStore,
