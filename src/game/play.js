@@ -1162,8 +1162,8 @@ export function play({ db, view, player, scooter, taxi, train, waterScooter, boa
     )
     cam.lookAt(p.x+(aimMode?sin(angle)*3.8:0),.91+jumpY*.27,p.z+(aimMode?cos(angle)*3.8:0))
     const location = zoneAt(world, p.x, p.z)
-    const column = world.originX + location.gx * world.zoneSize + world.zoneSize * 0.5 - 32
-    train.position.set(column + 14,7.83,p.z+((((t*11-p.z)%174)+174)%174)-87)
+    const column = world.originX + location.gx * world.zoneSize + world.zoneSize * 0.5 - 46
+    train.position.set(column,7.83,p.z+((((t*11-p.z)%174)+174)%174)-87)
     train.visible =
       view.nearby.some((n) => n.type === 'platform' && abs(n.x - column) < 7) ||
       (world.railCities.includes(city()) && abs(column - p.x) < 55)
