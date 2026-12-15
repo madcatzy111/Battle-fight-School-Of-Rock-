@@ -1484,45 +1484,73 @@ export function play({ db, view, player, scooter, taxi, train, waterScooter, boa
     const dot = (x,z,color,r) => {
       c.fillStyle=color;c.beginPath();c.arc(clamp(mx(x),7,w-7),clamp(mz(z),7,h-7),r,0,PI*2);c.fill()
     }
-    if (full) {
+    if(full){
       const colors=['#315e73','#806047','#984c52','#58537c','#4d7654','#327181','#a07c3c','#5d707a']
       const size=world.zoneSize
-      for (const [key,cx,cz,id] of db.zones) {
-        c.fillStyle=key==='water'?'#174963':key.startsWith('shoreline')?'#b7a078':
-          (key.startsWith('bridgeZ')||key.startsWith('bridgeX'))?'#8b8d89':(colors[id]||'#365e70')
+      c.fillStyle='#123b55'
+      c.fillRect(0,0,w,h)
+      for(const [key,cx,cz,id] of db.zones){
+        c.fillStyle=key==='water'?'#123b55':
+          key.startsWith('shoreline')?'#b59a70':
+          (key.startsWith('bridgeZ')||key.startsWith('bridgeX'))?'#777d81':
+          (colors[id]||'#365e70')
         c.fillRect(mx(cx-size*.5),mz(cz-size*.5),size*scale+.35,size*scale+.35)
       }
+      // Draw the actual exported Blender road, boulevard, expressway and rail
+      // placements instead of imposing a uniform grid on the whole map.
+      const roadTypes=new Set(['road','boulevard','junction','bridge','road_approach','road_bridge_small'])
+      const highwayTypes=new Set(['expressway','expressway_bridge','expressway_ramp'])
+      const railTypes=new Set(['track','rail_bridge'])
+      c.lineCap='round'
+      for(let index=0;index<db.zones.length;index++){
+        const [zone,cx,cz]=db.zones[index]
+        const placements=db.tiles[zone]||[]
+        for(const [kind,dx,dz,rotation,assetScale] of placements){
+          let length=54,width=2.1,color='#d8d1b9'
+          if(kind==='boulevard'){length=54;width=3.9;color='#eee4c9'}
+          else if(highwayTypes.has(kind)){length=kind==='expressway_ramp'?176:256;width=4.5;color='#aab4b8'}
+          else if(railTypes.has(kind)){length=kind==='rail_bridge'?256:54;width=2;color='#e8bf68'}
+          else if(kind==='junction'){length=24;width=2;color='#d8d1b9'}
+          else if(!roadTypes.has(kind))continue
+          const x=cx+dx,z=cz+dz
+          const half=length*assetScale*.5
+          const ex=Math.sin(rotation)*half,ez=Math.cos(rotation)*half
+          c.beginPath()
+          c.moveTo(mx(x-ex),mz(z-ez))
+          c.lineTo(mx(x+ex),mz(z+ez))
+          c.strokeStyle=color
+          c.lineWidth=Math.max(.55,width*scale)
+          c.stroke()
+          if(kind==='junction'){
+            c.beginPath()
+            c.moveTo(mx(x-12),mz(z));c.lineTo(mx(x+12),mz(z))
+            c.strokeStyle='#d8d1b9';c.lineWidth=Math.max(.55,2.1*scale);c.stroke()
+          }
+        }
+      }
+      // Mark stations, public service places and the four-store delivery routes.
+      for(const [x,z] of places)dot(x,z,'#fff0bd',3.8)
       for(const sites of Object.values(db.jobSites||{})){
-        const board=sites.jobBoard
-        if(board)dot(board[0],board[1],'#ffd451',3)
-        for(const point of sites.restaurantPoints||[])dot(point[0],point[1],'#e9b06a',2)
+        if(sites.jobBoard)dot(sites.jobBoard[0],sites.jobBoard[1],'#ffd451',3.2)
+        for(const point of sites.restaurantPoints||[])dot(point[0],point[1],'#e9b06a',2.1)
       }
-      // Road grid and junctions mirror Blender's 64m road layout.
-      c.beginPath()
-      for (const [key,cx,cz] of db.zones) {
-        if(key==='water')continue
-        if(key.startsWith('bridgeZ')){c.moveTo(mx(cx-32),mz(cz-128));c.lineTo(mx(cx-32),mz(cz+128));continue}
-        if(key.startsWith('bridgeX')){c.moveTo(mx(cx-128),mz(cz-32));c.lineTo(mx(cx+128),mz(cz-32));continue}
-        for(let i=-2;i<2;i++){
-          const rx=cx+i*64-32,rz=cz+i*64-32
-          c.moveTo(mx(rx),mz(cz-128));c.lineTo(mx(rx),mz(cz+128))
-          c.moveTo(mx(cx-128),mz(rz));c.lineTo(mx(cx+128),mz(rz))
-        }
-      }
-      c.strokeStyle='rgba(225,219,194,.72)';c.lineWidth=Math.max(.55,scale*9.5);c.stroke()
-      // Gold metro lines include the dedicated elevated rail bridges.
-      c.beginPath()
-      for(const [key,cx,cz,id] of db.zones) {
-        if(key.startsWith('bridgeZ')||(world.railCities.includes(id)&&key!=='water'&&!key.startsWith('bridgeX'))){
-          c.moveTo(mx(cx-32),mz(cz-128));c.lineTo(mx(cx-32),mz(cz+128))
-        }
-      }
-      c.strokeStyle='#e8bf68';c.lineWidth=Math.max(1.1,scale*5.2);c.stroke()
       places.forEach(([x,z],i)=>{
-        dot(x,z,'#fff0bd',4.2);c.fillStyle='#fff7df'
-        c.font='600 '+Math.max(8,Math.round(w/54))+'px Kanit';c.textAlign='center';c.textBaseline='bottom'
-        c.fillText(db.towns[i],mx(x),mz(z)-7)
+        c.fillStyle='#fff7df'
+        c.font='700 '+Math.max(8,Math.round(w/54))+'px Kanit'
+        c.textAlign='center';c.textBaseline='bottom'
+        c.fillText(db.towns[i].toUpperCase(),mx(x),mz(z)-7)
       })
+      const seen=new Set()
+      for(const [zone,cx,cz,city,sub] of db.zones){
+        if(!sub||city===undefined)continue
+        const token=city+':'+sub
+        if(seen.has(token))continue
+        seen.add(token)
+        c.fillStyle='#f1e3bdaf'
+        c.font='500 '+Math.max(6,Math.round(w/105))+'px Kanit'
+        c.textAlign='center';c.textBaseline='middle'
+        c.fillText(sub,mx(cx),mz(cz)+8)
+      }
       c.fillStyle='#e7e7e0';c.font='bold '+Math.max(9,Math.round(w/48))+'px Arial'
       c.textAlign='left';c.textBaseline='top';c.fillText('N',12,10)
       c.strokeStyle='rgba(255,255,255,.45)';c.lineWidth=1;c.strokeRect(.5,.5,w-1,h-1)
@@ -1550,7 +1578,12 @@ export function play({ db, view, player, scooter, taxi, train, waterScooter, boa
       dot(traffic[0].position.x,traffic[0].position.z,'#f0cf83',3.6)
       c.fillStyle='#fff';c.font='bold 20px Arial';c.textBaseline='top';c.fillText('N',10,8)
     }
-    const goal=destination();if(goal)dot(goal.x,goal.z,'#ffc42b',10)
+    const goal=destination()
+    if(goal){
+      c.beginPath();c.moveTo(mx(p.x),mz(p.z));c.lineTo(mx(goal.x),mz(goal.z))
+      c.setLineDash(full?[7,5]:[4,4]);c.strokeStyle='#ffcf48';c.lineWidth=full?2:2.5;c.stroke();c.setLineDash([])
+      dot(goal.x,goal.z,'#ffc42b',full?6:10)
+    }
     c.save();c.translate(mx(p.x),mz(p.z));c.rotate(-angle);c.fillStyle='#fff';c.beginPath()
     c.moveTo(0,15);c.lineTo(-11,-10);c.lineTo(11,-10);c.fill();c.restore()
   }
