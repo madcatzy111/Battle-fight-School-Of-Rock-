@@ -10,50 +10,6 @@ type ZoneModel = { id:string; url:string; position:[number,number,number]; rotat
 
 function Zone({ gx, gz, detail }: {gx:number;gz:number;detail:'full'|'mid'}) {
  const [cx,cz]=zoneCenter(gx,gz), info=getZoneInfo(cx,cz), seed=gx*31+gz*17+9
- const buildings=useMemo(()=>{
-  const arr=[]
-  for(let i=0;i<9;i++){
-   const a=((seed*(i+3)*13)%997)/997, b=((seed*(i+7)*19)%991)/991
-   const x=cx+(a-.5)*190,z=cz+(b-.5)*190
-   if(Math.abs(x-cx)<35||Math.abs(z-cz)<35)continue
-   const h=info.kind==='urban'?9+((seed+i*7)%7)*3:info.kind==='rural'?4+((seed+i*3)%3)*1.4:5+((seed+i*5)%4)*2
-   arr.push({x,z,w:9+((seed+i*11)%12),d:9+((seed+i*5)%10),h,seed:seed+i})
-  }
-  return arr
- },[cx,cz,seed,info.kind])
- const groundColor=info.kind==='rural'?'#54764a':info.kind==='coastal'?'#a89b76':'#65704f'
- return info.kind === 'campus' ? (
-  <mesh rotation={[-Math.PI/2,0,0]} position={[cx,-.20,cz]} receiveShadow>
-    <planeGeometry args={[ZONE_SIZE,ZONE_SIZE]}/>
-    <PBRMaterial maps={PBR_TEXTURES.grass} color="#54764a" repeat={[12,12]} roughness={1}/>
-  </mesh>
- ) : <group>
-  <mesh rotation={[-Math.PI/2,0,0]} position={[cx,-.08,cz]} receiveShadow><planeGeometry args={[ZONE_SIZE,ZONE_SIZE]}/><PBRMaterial maps={PBR_TEXTURES.grass} color={groundColor} repeat={[12,12]} roughness={1}/></mesh>
-  {/* Asphalt crossroad, lane markings and raised Thai footpaths */}
-  <mesh position={[cx,.015,cz]} rotation={[-Math.PI/2,0,0]}><planeGeometry args={[15,ZONE_SIZE]}/><PBRMaterial maps={PBR_TEXTURES.asphalt} color="#777777" repeat={[5,48]} roughness={.96}/></mesh>
-  <mesh position={[cx,.016,cz]} rotation={[-Math.PI/2,0,0]}><planeGeometry args={[ZONE_SIZE,15]}/><PBRMaterial maps={PBR_TEXTURES.asphalt} color="#777777" repeat={[48,5]} roughness={.96}/></mesh>
-  {[-1,1].map(side=><group key={side}>
-   <mesh position={[cx+side*10.5,.13,cz]}><boxGeometry args={[5.5,.26,ZONE_SIZE]}/><PBRMaterial maps={PBR_TEXTURES.sidewalk} color="#b9b5a9" repeat={[2,24]} roughness={.94}/></mesh>
-   <mesh position={[cx,.13,cz+side*10.5]}><boxGeometry args={[ZONE_SIZE,.26,5.5]}/><PBRMaterial maps={PBR_TEXTURES.sidewalk} color="#b9b5a9" repeat={[24,2]} roughness={.94}/></mesh>
-   <mesh position={[cx+side*7.65,.09,cz]}><boxGeometry args={[.25,.16,ZONE_SIZE]}/><meshStandardMaterial color="#88877e" roughness={1}/></mesh>
-   <mesh position={[cx,.09,cz+side*7.65]}><boxGeometry args={[ZONE_SIZE,.16,.25]}/><meshStandardMaterial color="#88877e" roughness={1}/></mesh>
-  </group>)}
-  {Array.from({length:9}).map((_,i)=><group key={i}>
-   <mesh position={[cx,.03,cz-112+i*28]} rotation={[-Math.PI/2,0,0]}><planeGeometry args={[.18,5]}/><meshBasicMaterial color="#e7dfc3"/></mesh>
-   <mesh position={[cx-112+i*28,.03,cz]} rotation={[-Math.PI/2,0,0]}><planeGeometry args={[5,.18]}/><meshBasicMaterial color="#e7dfc3"/></mesh>
-  </group>)}
-  {buildings.slice(0,detail==='full'?9:3).map((b,i)=><Building key={i} position={[b.x,.02,b.z]} width={b.w} depth={b.d} height={b.h} color={facadeColors[(b.seed)%facadeColors.length]} roof={roofColors[(b.seed)%roofColors.length]} seed={b.seed}/>)}
-  {Array.from({length:detail==='full'?8:3}).map((_,i)=><Tree key={i} position={[cx+(i%4-1.5)*48,.02,cz+(i<4?-1:1)*91]} scale={.7+(i%3)*.13} variant={i%2}/>)}
-  {(detail==='full'?[-1,1]:[-1]).map(side=><group key={side}>
-    <StreetLamp position={[cx+side*14,.02,cz-76]}/>
-    <StreetLamp position={[cx+side*14,.02,cz+76]}/>
-  </group>)}
-  <mesh position={[cx,.11,cz]}><boxGeometry args={[ZONE_SIZE,.08,ZONE_SIZE]}/><meshBasicMaterial color="#ffffff" wireframe transparent opacity={.025}/></mesh>
- </group>
-}
-
-function Zone({ gx, gz, detail }: {gx:number;gz:number;detail:'full'|'mid'}) {
- const [cx,cz]=zoneCenter(gx,gz), info=getZoneInfo(cx,cz), seed=gx*31+gz*17+9
  const groundColor=info.kind==='rural'?'#54764a':info.kind==='coastal'?'#a89b76':'#65704f'
  const zoneModels = useMemo(() => {
   if (info.kind === 'campus') return []
