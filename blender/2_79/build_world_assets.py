@@ -569,6 +569,246 @@ def street():
         trim('stucco',0,.728,z,1.491,.146,.346)
 
 
+# High-detail, separately editable Thai city assets. Blender 2.79b / Python 3.5.
+def detail_materials():
+    specs=('tilewhite:f4f0e7 wood:80502f woodlight:b98252 concrete:858b8c '
+    'sevenred:e5262f sevenorange:f28b22 signblue:164d8e food:ce8a43 '
+    'bottle:36a58b paper:f0dfbd weaponmetal:596b7a fabric:9a425d fabricblue:315d9a '
+    'fabricblack:252934 gymred:bd3434 petrol:247f9a warning:edc33d '
+    'glasslit:8dc7d1 plantpot:9c5435').split()
+    for spec in specs:
+        name,code=spec.split(':')
+        if name not in materials:
+            paint(name,code,.46,.12 if name=='weaponmetal' else 0)
+
+def storefront(name, wall, accent, width=13, height=7.5, depth=11):
+    model(name)
+    part('slab','concrete',0,.12,0,width,.24,depth)
+    trim(wall,0,height/2,-depth/2,width,height,.32)
+    for side in (-1,1):
+        trim(wall,side*width/2,height/2,0,.32,height,depth)
+        trim('steel',side*width*.39,2.45,depth/2-.08,.11,4.55,.16)
+    trim(wall,0,height-.16,0,width,.32,depth)
+    trim(accent,0,height-.78,depth/2+.08,width*.92,.88,.34)
+    trim('tube',0,height-1.23,depth/2+.27,width*.82,.075,.08)
+    for x in (-width*.27,width*.27):
+        trim('glass',x,2.48,depth/2-.10,width*.21,4.38,.09)
+    trim('silver',0,2.3,depth/2-.2,.13,4.7,.18)
+    for x in (-4.2,-2.1,0,2.1,4.2):
+        trim('silver',x,height-.38,-.5,.065,.065,depth-1.2)
+        orb('lamp',x,height-.51,-.5,.12,.12,.12)
+    data['anchors'][name]=[width,height,depth/2,1.5]
+
+def detail_shelf(x,z,material='wood'):
+    trim(material,x,1.05,z,3.65,.18,.72)
+    for row in range(1,4):
+        trim(material,x,1.05+row*.93,z,3.65,.12,.72)
+    for side in (-1,1):
+        trim('steel',x+side*1.72,2.0,z,.12,2.2,.78)
+    palette=['food','bottle','yellow','red','paper','teal']
+    for row in range(4):
+        for col in range(4):
+            px=x+(col-1.5)*.78
+            py=1.27+row*.91
+            trim(palette[(row*4+col+int(abs(x)*3))%len(palette)],px,py,z-.015,.37,.47,.43)
+            if row%2==0:
+                trim('tilewhite',px,py+.25,z-.015,.39,.045,.45)
+
+def detail_counter(x,z,material='wood'):
+    trim(material,x,1.02,z,4.1,1.05,.95)
+    trim('woodlight',x,1.57,z,4.12,.12,.99)
+    trim('black',x,1.62,z-.02,3.9,.045,.82)
+    trim('glass',x-.6,1.79,z-.14,.72,.24,.48)
+
+def high_detail_interiors():
+    detail_materials()
+    storefront('seven_eleven','tilewhite','sevenred',13.5,7.5,11.5)
+    for x in (-4.4,-1.5,1.5,4.4):
+        detail_shelf(x,-1.35,'tilewhite')
+    detail_counter(0,3.65,'tilewhite')
+    for x in (-5.35,5.35):
+        trim('glass',x,2.25,-4.15,1.65,3.85,.36)
+        for y in (1.0,1.9,2.8,3.7):
+            trim('silver',x,y,-3.92,1.68,.08,.3)
+    model('restaurant_interior')
+    storefront('restaurant_interior','stucco','china',14,7.7,12)
+    for x in (-4.5,0,4.5):
+        trim('wood',x,1.02,-1.8,2.3,.16,1.25)
+        for j in range(4):
+            orb('food',x-.5+(j%2)*.85,1.16,-1.8-.34*(j//2),.28,.12,.28)
+    detail_counter(0,4.1,'wood')
+    model('weapon_shop')
+    storefront('weapon_shop','mortar','weaponmetal',13,7.8,11)
+    for x in (-4.5,4.5):
+        detail_shelf(x,-1.8,'steel')
+    detail_counter(0,3.8,'steel')
+    for x in (-4.5,4.5):
+        for row in range(3):
+            for col in range(3):
+                trim('weaponmetal',x+(col-1)*.78,1.45+row*.88,-1.31,.48,.18,.15,0,0,.1*(col-1))
+    model('clothing_shop')
+    storefront('clothing_shop','stucco','fabric',13,7.6,11)
+    for x in (-4.2,0,4.2):
+        trim('steel',x,3.5,-2.2,3,.12,.12)
+        for j,mat in enumerate(('fabric','fabricblue','fabricblack','red','purple')):
+            px=x+(j-2)*.5
+            line('steel',(px,3.42,-2.2),(px,2.9,-2.2),.035)
+            trim(mat,px,2.45,-2.2,.42,.91,.16)
+    detail_counter(0,3.9,'wood')
+    model('skill_shop')
+    storefront('skill_shop','navy','purple',12,7.6,10.5)
+    for x in (-3.7,0,3.7):
+        trim('purple',x,2.7,-2.3,1.7,3.8,.35)
+        for j,mat in enumerate(('neon','tube','gold')):
+            orb(mat,x,2.1+j*.9,-2.06,.58,.58,.15)
+    detail_counter(0,3.7,'steel')
+    model('gym_interior')
+    storefront('gym_interior','mortar','gymred',17,8.2,14)
+    for x in (-4.8,-1.6,1.6,4.8):
+        line('steel',(x,7.3,-.3),(x,5.9,-.3),.055)
+        part('oval','rubber',x,4.75,-.3,.82,2.45,.82)
+        for y in (4.0,4.8,5.6):
+            trim('gymred',x,y,-.3,.85,.09,.85)
+    for x in (-6.2,6.2):
+        trim('steel',x,.95,3.2,3,.18,.6)
+        for j in range(6):
+            px=x-1.2+j*.48
+            line('silver',(px-.2,1.35,3.2),(px+.2,1.35,3.2),.1)
+            for side in (-1,1):
+                orb('steel',px+side*.21,1.35,3.2,.2,.32,.32)
+    model('bank_interior')
+    storefront('bank_interior','cream','signblue',14,7.5,11)
+    for x in (-4.1,0,4.1):
+        trim('steel',x,2,-2.5,2.4,2.8,.38)
+        trim('glass',x,2.2,-2.27,2.18,2.2,.12)
+    for x in (-4.4,0,4.4):
+        trim('steel',x,1.25,3,1.5,2.1,.6)
+        trim('black',x,1.25,2.67,1.25,1.65,.08)
+        trim('green',x,2.22,2.59,.55,.2,.08)
+    detail_counter(0,4.05,'wood')
+    model('gas_station')
+    storefront('gas_station','tilewhite','petrol',12,6.9,9)
+    for x in (-3.8,3.8):
+        trim('petrol',x,1.5,-1.8,1,2.7,.55)
+        trim('glasslit',x,2.25,-1.48,.72,.8,.08)
+        for side in (-1,1):
+            line('black',(x+side*.25,.42,-1.8),(x+side*.25,2.1,-1.8),.06)
+    model('garage_interior')
+    storefront('garage_interior','steelblue','yellow',16,8.5,15)
+    for x in (-4.7,4.7):
+        trim('steel',x,2.5,-3,.28,4.7,.28)
+    for z in (-3.5,0,3.5):
+        trim('warning',0,.42,z,12,.12,.5)
+    model('police_station')
+    storefront('police_station','cream','signblue',17,8.6,14)
+    detail_counter(0,4.5,'steel')
+    model('army_checkpoint')
+    storefront('army_checkpoint','mortar','warning',16,7.4,12)
+    for x in (-5.2,5.2):
+        trim('warning',x,2,-2.5,.3,3.6,.3)
+    model('school_guard')
+    storefront('school_guard','cream','navy',11,6.8,9)
+    detail_counter(0,3.5,'wood')
+
+def high_detail_buildings():
+    high_detail_interiors()
+    styles=[
+      ('seven_store','tilewhite','sevenred',14,2,'store'),
+      ('thai_restaurant','stucco','china',15,2,'thai'),
+      ('weapon_store','mortar','weaponmetal',13,2,'garage'),
+      ('clothing_store','cream','fabric',13,2,'store'),
+      ('skill_academy','navy','purple',14,3,'tower'),
+      ('bank','cream','signblue',16,3,'tower'),
+      ('petrol_pump','tilewhite','petrol',14,1,'store'),
+      ('auto_garage','steelblue','yellow',18,2,'garage'),
+      ('police_hq','cream','signblue',18,3,'tower'),
+      ('army_post','mortar','warning',17,2,'garage'),
+      ('school_guard_post','cream','navy',12,1,'school'),
+      ('apartment_block','stucco','teal',17,6,'tower'),
+      ('riverside_market','jade','ochre',16,2,'thai'),
+      ('chinatown_shophouse','china','gold',12,3,'china')]
+    for key,wall,accent,width,floors,kind in styles:
+        facade(key,width,floors,wall,accent,kind)
+        model(key+'_details')
+        h=3.56*floors
+        for floor in range(floors):
+            y=1.2+floor*3.56
+            for x in (-width*.36,width*.36):
+                trim('concrete',x,y,5.45,.95,.15,.92)
+                trim('steel',x,y+.52,5.85,.08,.92,.08)
+                for j in range(4):
+                    trim('silver',x-.36+j*.24,y+.25,5.85,.045,.48,.045)
+                trim('steel',x*1.22,y+.75,-4.96,.85,.56,.5)
+                orb('silver',x*1.22,y+.75,-4.68,.24,.24,.12)
+            trim('steel',-width*.47,y+.25,-4.98,.11,.5,.11)
+        for x in (-width*.48,width*.48):
+            trim('gold',x,h+.42,4.1,.2,.84,.2)
+        if floors>=3:
+            trim('steel',0,h+.68,-3.8,2.4,.82,1.7)
+            trim('silver',0,h+1.15,-3.8,1.8,.16,1.2)
+    model('atm')
+    trim('steelblue',0,1.4,0,1.25,2.8,.62)
+    trim('black',0,2,.34,.88,.62,.08)
+    trim('glasslit',0,2.52,.34,.88,.3,.08)
+    for i in range(12):
+        trim('silver',-.27+(i%3)*.27,.84+(i//3)*.15,.36,.13,.08,.06)
+    model('bus_stop')
+    trim('steel',0,1.65,0,4.8,.18,.18)
+    for x in (-2.3,2.3):
+        trim('steel',x,1.25,0,.16,2.5,.16)
+    trim('glass',0,1.35,0,4.4,2.2,.08)
+    trim('silver',0,.58,.25,3.7,.3,.65)
+    model('official_spawn')
+    trim('navy',0,1.25,0,4.6,2.5,.7)
+    trim('gold',0,2.62,.1,4.5,.16,.78)
+    trim('neon',0,3.1,.1,4.1,.5,.22)
+    trim('signwhite',0,3.8,.1,4.6,.72,.3)
+    model('mission_board')
+    trim('steel',0,1.65,0,2.6,3.3,.32)
+    trim('signblue',0,2.2,.2,2.35,1.9,.12)
+    for j in range(3):
+        trim('yellow',0,1.35-j*.48,.28,2.1,.08,.08)
+    model('gang_war_marker')
+    for j in range(3):
+        orb(('red','purple','gold')[j],0,1.5+j*.42,0,1.25-j*.19,.16,1.25-j*.19)
+    model('thai_bus')
+    part('bodywork','cream',0,1.55,0,2.42,2.8,8.4)
+    part('cabin','glass',0,2,-.15,2.28,1.35,6.8)
+    for side in (-1,1):
+        trim('red',side*1.19,1.1,0,.12,.42,8.1)
+        for z in (-2.8,2.8):
+            part('rim','rubber',side*.95,.47,z,.82,.82,.82,0,0,pi/2)
+    model('thai_pickup')
+    part('bodywork','teal',0,.83,0,1.9,1.4,4.8)
+    part('cabin','glass',0,1.65,-.4,1.72,1,2.1)
+    trim('steel',0,.92,1.4,1.65,.75,1.5)
+    for side in (-1,1):
+        for z in (-1.5,1.5):
+            part('rim','rubber',side*.95,.48,z,.78,.78,.78,0,0,pi/2)
+    model('thai_motorbike')
+    part('bodywork','red',0,.8,0,.52,.66,1.4)
+    for z in (-.9,.9):
+        part('rim','rubber',0,.42,z,.7,.7,.7,0,0,pi/2)
+    line('steel',(0,.9,.1),(0,1.8,.65),.08)
+    trim('silver',0,1.8,.65,.8,.09,.12)
+
+def place_district_specials(place,town,x,z):
+    specials={
+    0:[('seven_store','seven_eleven',-17,-13),('thai_restaurant','restaurant_interior',18,-13),('bank','bank_interior',-17,15),('petrol_pump','gas_station',18,15)],
+    1:[('clothing_store','clothing_shop',-17,-13),('auto_garage','garage_interior',18,-13),('school_guard_post','school_guard',-17,15),('police_hq','police_station',18,15)],
+    2:[('chinatown_shophouse','restaurant_interior',-17,-13),('weapon_store','weapon_shop',18,-13),('skill_academy','skill_shop',-17,15),('bank','bank_interior',18,15)],
+    3:[('seven_store','seven_eleven',-17,-13),('apartment_block','bank_interior',18,-13),('petrol_pump','gas_station',-17,15),('thai_restaurant','restaurant_interior',18,15)],
+    4:[('riverside_market','restaurant_interior',-17,-13),('seven_store','seven_eleven',18,-13),('thai_restaurant','restaurant_interior',-17,15)],
+    5:[('riverside_market','restaurant_interior',-17,-13),('petrol_pump','gas_station',18,-13),('weapon_store','weapon_shop',-17,15)],
+    6:[('skill_academy','gym_interior',-17,-13),('school_guard_post','school_guard',18,-13),('police_hq','police_station',-17,15),('apartment_block','bank_interior',18,15)],
+    7:[('auto_garage','garage_interior',-17,-13),('weapon_store','weapon_shop',18,-13),('army_post','army_checkpoint',-17,15),('petrol_pump','gas_station',18,15)]}
+    for building,interior,dx,dz in specials[town]:
+        place(building,x+dx,z+dz,0,1,building.replace('_',' ').upper(),.98)
+        place(interior,x+dx,z+dz,0,1,'INTERIOR:'+building,0)
+    place('official_spawn',x-2,z+27,0,1,'OFFICIAL SPAWN',.95)
+    place('mission_board',x+8,z+27,0,1,'MISSIONS',.2)
+    place('gang_war_marker',x-10,z-28,0,1,'GANG WAR',.1)
+
 TOWNS = ['Riverside City','Western City','Chinatown City','Boyaland','Country Tree','Fishing Jerry','School Of Rock','Industrial District']
 # Eight large playable islands inside a 50 x 50 zone world.
 # Each island has its own road grid, neighbourhood style and central landmark.
@@ -665,11 +905,14 @@ def tile(name, town, center=False, rural=False):
                 place('cart',x-24.18,z-14,pi/2,.95,'',.96)
             if rural and ix==1 and town==5:
                 place('cliff',x,z,0,1.64,'',8)
+    if name.startswith('main'):
+        place_district_specials(place,town,0,0)
     return name
 
 
 def world():
     # Instance district templates at kilometre scale, never duplicate mesh data.
+    high_detail_buildings()
     for i,(gx,gz) in enumerate(SITES):
         data['sites'].append([(gx-25)*256+128,(gz-25)*256+128])
         tile('main{}'.format(i),i,True)
@@ -740,7 +983,7 @@ def main():
     world()
     assert len(data['zones'])==2500
     assert len(data['sites'])==8
-    assert sum(1 for zone in data['zones'] if zone[0]=='bridge') > 0
+    assert sum(1 for zone in data['zones'] if zone[0] in ('bridgeX','bridgeZ')) > 0
     assert sum(1 for zone in data['zones'] if zone[0]=='water') > 0
     assert all(len(k[2])%3==0 for k in data['meshes'].values())
     raw = json.dumps(data,separators=(',',':'),sort_keys=True,allow_nan=False).encode('utf8')
