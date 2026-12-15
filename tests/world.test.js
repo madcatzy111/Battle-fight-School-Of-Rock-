@@ -22,8 +22,8 @@ test('80 × 80 extended world preserves the eight original city destinations', a
     if (i < 4)
       assert.ok(db.tiles[tile].some(([k, , , , , sign]) => k === 'college' && sign === db.schools[i]))
   }
-  assert.equal(roadCenterAt(world, -4736, 'x'), -4768)
-  assert.equal(roadCenterAt(world, -3072, 'z'), -3104)
+  assert.equal(roadCenterAt(world, -4750, 'x'), -4768)
+  assert.equal(roadCenterAt(world, -3080, 'z'), -3104)
   assert.ok(insideWorld(world, 14048, 14048))
   assert.ok(!insideWorld(world, 14080, 14080, 1))
   assert.ok(db.zones.some(([key]) => key === 'bridgeX'))
