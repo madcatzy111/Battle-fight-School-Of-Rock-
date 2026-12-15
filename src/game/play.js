@@ -28,14 +28,33 @@ const timeString = (m) =>
   [floor(m / 60) % 24, floor(m) % 60].map((n) => String(n).padStart(2, '0')).join(':')
 const modes = ['โลกอิสระ', 'Battle Royale', '4 vs 4', 'แข่งรถ']
 const rivals = ['นักเลงข้างถนน', 'เด็กแว้น', 'แก๊งขาสั้น', 'แก๊งมาเฟีย', 'หัวหน้าแก๊ง', 'แก๊งไบค์เกอร์', 'นักเลงตลาด', 'แก๊งช่างกล']
-const tabs = ['ตัวละคร', 'แผนที่', 'โรงเรียน', 'งาน RP', 'ร้านค้า', 'อุปกรณ์', 'แก๊ง', 'แข่งขัน', 'ตลาด', 'Official Spawn', 'คลังอาวุธ']
+const tabs = ['ตัวละคร','แผนที่','โรงเรียน','งาน RP','ร้านค้า','อุปกรณ์','แก๊ง','แข่งขัน','ตลาด','Official Spawn','คลังอาวุธ','Premium']
 const weaponModels = {
   Colt: 'weapon_revolver', 'Glock 17': 'weapon_pistol', 'ลูกโม่': 'weapon_revolver',
   M4A1: 'weapon_rifle', M16: 'weapon_rifle', Shotgun: 'weapon_shotgun',
   'Combat Shotgun': 'weapon_shotgun', Uzi: 'weapon_smg', 'Mini Uzi': 'weapon_smg',
   RPG: 'weapon_rifle', Minigun: 'weapon_smg', Sniper: 'weapon_sniper',
-  'ไม้เบสบอล': 'weapon_bat', 'สนับมือ': 'weapon_bat', 'ระเบิด': 'weapon_grenade',
+  'ไม้เบสบอล': 'weapon_bat', 'ไม้หน้าสาม': 'weapon_bat',
+  'สนับมือ': 'weapon_bat', 'ระเบิด': 'weapon_grenade',
   'ระเบิดขวด': 'weapon_grenade', 'ระเบิดแฟลช': 'weapon_grenade'
+}
+const itemModels = {
+  'ข้าวกะเพรา':'item_food','น้ำเย็น':'item_bottle',
+  'ยาฟื้นพลัง':'item_medkit','พักผ่อน':'item_medkit',
+  'ขวด':'item_bottle','เก้าอี้':'item_chair',
+  'ก้อนหิน':'item_stone','กล่องทอง':'item_golden_crate'
+}
+const itemIcons = {
+  'ข้าวกะเพรา':'./items/food.svg','น้ำเย็น':'./items/water.svg',
+  'ยาฟื้นพลัง':'./items/medkit.svg','พักผ่อน':'./items/medkit.svg',
+  'ขวด':'./items/water.svg','เก้าอี้':'./items/chair.svg',
+  'ก้อนหิน':'./items/stone.svg','ไม้หน้าสาม':'./items/bat.svg',
+  'ไม้เบสบอล':'./items/bat.svg','Colt':'./items/pistol.svg',
+  'Glock 17':'./items/pistol.svg','ลูกโม่':'./items/pistol.svg',
+  'M4A1':'./items/rifle.svg','M16':'./items/rifle.svg',
+  'Uzi':'./items/rifle.svg','Mini Uzi':'./items/rifle.svg',
+  'Shotgun':'./items/shotgun.svg','Combat Shotgun':'./items/shotgun.svg',
+  'Sniper':'./items/rifle.svg','กล่องทอง':'./items/crate-premium.svg'
 }
 
 function buildGym(scene, site, index) {
@@ -118,7 +137,7 @@ function buildGym(scene, site, index) {
   }
 }
 
-export function play({ db, view, player, scooter, taxi, train, $, key, save, profile, online }) {
+export function play({ db, view, player, scooter, taxi, train, waterScooter, boat, $, key, save, profile, online }) {
   const p = Object.assign(initial(profile), save, profile),
     panel = $('panel'),
     audio = sound()
@@ -139,28 +158,39 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
   }
   let waypoint = null, populationZone = -1, cityBanner = -1, cityBannerUntil = 0
   let weaponRoot = null, lastShot = -10, wheelieUntil = 0
+  let aimMode=false, slowMode=false, focus=100, combatStyle=0
+  let combatStyleUntil=0, grappleTarget=null, autoHealAt=0
   const gyms = places.slice(0, 4).map((site, index) => buildGym(scene, site, index))
   const distance = (o) => hypot(p.x - o.x, p.z - o.z)
+  const vehicleForRide = (id) => id===1?scooter:id===2?taxi:id===3?waterScooter:boat
   const roadLane = (x,z) =>
     abs(x-roadCenterAt(world,x,'x'))<6.6 || abs(z-roadCenterAt(world,z,'z'))<6.6
   function safePedPosition(x,z,seed=0) {
-    const offsets = [
-      [15,15],[-15,15],[15,-15],[-15,-15],[21,6],[-21,6],[21,-6],[-21,-6],
-      [6,21],[-6,21],[6,-21],[-6,-21],[25,18],[-25,18],[25,-18],[-25,-18],
-      [0,25],[0,-25],[25,0],[-25,0],[0,0]
-    ]
-    const start=Math.abs(Math.floor(seed))%offsets.length
-    let fallback={x,z}
-    for(let i=0;i<offsets.length;i++){
-      const [dx,dz]=offsets[(start+i)%offsets.length]
-      const point={x:x+dx,z:z+dz}
-      if(!insideWorld(world,point.x,point.z,8)||water(point.x,point.z))continue
-      fallback=point
-      if(roadLane(point.x,point.z))continue
-      if(view.blockers.some(([a,b,w,h])=>abs(a-point.x)<w+1.1&&abs(b-point.z)<h+1.1))continue
-      return point
+    // Multi-ring sidewalk search: never choose a road centre if a safe
+    // pedestrian position exists nearby, and reject canal/ocean points first.
+    const start=Math.abs(Math.floor(seed))%24
+    let best=null
+    for(let ring=0;ring<5;ring++){
+      const radius=18+ring*10
+      for(let step=0;step<24;step++){
+        const angle=((step+start)%24)*Math.PI*2/24
+        const point={x:x+Math.cos(angle)*radius,z:z+Math.sin(angle)*radius}
+        if(!insideWorld(world,point.x,point.z,10)||water(point.x,point.z))continue
+        if(!best)best=point
+        if(roadLane(point.x,point.z))continue
+        if(view.blockers.some(([a,b,w,h])=>abs(a-point.x)<w+1.6&&abs(b-point.z)<h+1.6))continue
+        return point
+      }
     }
-    return fallback
+    if(best)return best
+    for(let radius=20;radius<=100;radius+=10){
+      for(let step=0;step<24;step++){
+        const angle=step*Math.PI*2/24
+        const point={x:x+Math.cos(angle)*radius,z:z+Math.sin(angle)*radius}
+        if(insideWorld(world,point.x,point.z,10)&&!water(point.x,point.z))return point
+      }
+    }
+    return {x,z}
   }
   let theta = -0.26,
     tilt = 0.65,
@@ -188,8 +218,8 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     foes = [],
     civilians = [],
     drops = [],
-    quest,
-    job,
+    quest = p.savedQuest ? { ...p.savedQuest } : null,
+    job = p.savedJob ? { ...p.savedJob, orders: (p.savedJob.orders || []).map(order=>({pickup:[...order.pickup],drop:[...order.drop]})) } : null,
     match
   let wanted = 0,
     wantedTime = 0,
@@ -250,6 +280,10 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
   }
   const saveGame = () => {
     try {
+      if(quest)p.savedQuest={...quest}
+      else if(p.savedQuest===undefined)p.savedQuest=null
+      if(job)p.savedJob=JSON.parse(JSON.stringify(job))
+      else if(p.savedJob===undefined)p.savedJob=null
       localStorage.setItem(key, JSON.stringify(p))
     } catch {
       notice('บันทึกไม่ได้ โปรดตรวจพื้นที่จัดเก็บ')
@@ -378,6 +412,20 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     const x=near?site[0]:zone[1], z=near?site[1]:zone[2]
     station=[p.x,p.z]
     populationZone=loc.index
+    const jetMarker=view.nearby.filter(o=>o.type==='water_scooter')
+      .sort((a,b)=>hypot(a.x-p.x,a.z-p.z)-hypot(b.x-p.x,b.z-p.z))[0]
+    const boatMarker=view.nearby.filter(o=>o.type==='speedboat')
+      .sort((a,b)=>hypot(a.x-p.x,a.z-p.z)-hypot(b.x-p.x,b.z-p.z))[0]
+    waterScooter.visible=!!jetMarker
+    boat.visible=!!boatMarker
+    if(jetMarker){
+      waterScooter.position.set(jetMarker.x,-.18,jetMarker.z)
+      waterScooter.rotation.y=jetMarker.angle||0
+    }
+    if(boatMarker){
+      boat.position.set(boatMarker.x,-.2,boatMarker.z)
+      boat.rotation.y=boatMarker.angle||0
+    }
     if(near){
       guide=actor(i<4?'อาจารย์ • รับเควส':'หัวหน้าชุมชน','#dd8939',x+8,z-7,'guide')
       const team=[
@@ -410,9 +458,13 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     }
     loot.forEach((name,j)=>{
       const point=safePedPosition(x-6+(j%2)*12,z+5+floor(j/2)*9,j+33)
-      const mesh=addModel('drop')
+      const weapon=weaponModels[name]
+      const itemModel=itemModels[name]
+      const mesh=addModel(weapon||itemModel||'drop')
       const d={name,x:point.x,z:point.z,mesh}
-      mesh.position.set(d.x,.12,d.z)
+      mesh.position.set(d.x,weapon ? 0.18 : itemModel ? 0.08 : 0.12,d.z)
+      if(weapon){mesh.scale.setScalar(.56);mesh.rotation.set(.25,0,-.28)}
+      else if(itemModel){mesh.scale.setScalar(name==='เก้าอี้' ? 0.62 : 0.54);mesh.rotation.y=(j%4)*Math.PI/2}
       drops.push(d)
     })
     if(near&&!quest&&!match){
@@ -478,7 +530,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     if (a.ride !== m.ride) {
       if (a.car) scene.remove(a.car)
       a.ride = m.ride
-      a.car = m.ride ? addModel(m.ride === 1 ? 'scooter' : 'taxi') : null
+      a.car = m.ride ? addModel(m.ride===1?'scooter':m.ride===2?'sedan':m.ride===3?'water_scooter':'speedboat') : null
     }
     if (
       m.target === net.id &&
@@ -516,46 +568,53 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     }
   }
   function water(x,z) {
-    const inCanal=view.nearby.some(o=>o.type==='water'&&abs(x-o.x)<13.97&&abs(z-o.z)<27)
+    const loc=zoneAt(world,x,z)
+    const zone=db.zones[loc.index]
+    const ocean=zone&&(zone[0]==='water'||zone[0].startsWith('shoreline'))
+    const inCanal=view.nearby.some(o=>o.type==='water'&&abs(x-o.x)<19.4&&abs(z-o.z)<32)
     const onCrossing=view.nearby.some(o=>o.type==='crossing'&&abs(x-o.x)<32&&abs(z-o.z)<5.7)
-    return inCanal&&!onCrossing
+    return !!ocean||(inCanal&&!onCrossing)
   }
-  function blocked(x, z) {
-    const radius = ride === 2 ? 1.08 : ride ? 0.52 : 0.3
-    return (
-      !insideWorld(world, x, z, 2) ||
-      (ride && water(x, z)) ||
-      gyms.some((gym) => gym.blocks(x, z)) ||
-      view.blockers.some(([a, b, w, h]) => abs(a - x) < w + radius && abs(b - z) < h + radius)
-    )
+  function blocked(x,z) {
+    const radius = ride === 2 || ride === 4 ? 1.08 : ride ? 0.72 : 0.3
+    const wet=water(x,z)
+    if(ride>=3&&!wet)return true
+    if((ride===1||ride===2)&&wet)return true
+    return !insideWorld(world,x,z,2) ||
+      gyms.some(gym=>gym.blocks(x,z)) ||
+      view.blockers.some(([a,b,w,h])=>abs(a-x)<w+radius&&abs(b-z)<h+radius)
   }
   function move(dx, dz) {
     if (!blocked(p.x + dx, p.z)) p.x += dx
     if (!blocked(p.x, p.z + dz)) p.z += dz
   }
   function drive(id) {
-    ride = id
-    velocity = 0
-    if (!id) {
-      for (const [dx, dz] of [
-        [1.65, 0],
-        [-1.65, 0],
-        [0, 2.8],
-        [0, -2.8],
-      ]) {
-        if (!blocked(p.x + dx, p.z + dz)) {
-          p.x += dx
-          p.z += dz
-          break
-        }
+    const previous=ride
+    if(id>=3&&!water(p.x,p.z)){
+      notice('ต้องลงเรือจากท่าเทียบในคลองหรือพื้นที่น้ำก่อน')
+      return
+    }
+    if((id===1||id===2)&&water(p.x,p.z)){
+      notice('นำรถขึ้นจากน้ำก่อน')
+      return
+    }
+    ride=id
+    velocity=0
+    if(!id){
+      const exits=previous>=3?[[24,0],[-24,0],[0,24],[0,-24],[30,12],[-30,12]]:[[1.65,0],[-1.65,0],[0,2.8],[0,-2.8]]
+      for(const [dx,dz] of exits){
+        const x=p.x+dx,z=p.z+dz
+        if(previous>=3&&water(x,z))continue
+        if(!blocked(x,z)){p.x=x;p.z=z;break}
       }
-    } else {
-      const ob = ride === 1 ? scooter : taxi
-      p.x = ob.position.x
-      p.z = ob.position.z
-      targetAngle = angle = ob.rotation.y
-      theta = angle - PI
-      notice('W / S เร่ง–ถอย • A / D เลี้ยว • E ลงรถ')
+    }else{
+      const ob=vehicleForRide(id)
+      if(!ob.visible){ride=0;return notice('ยานพาหนะยังไม่พร้อมใช้งานที่จุดนี้')}
+      p.x=ob.position.x
+      p.z=ob.position.z
+      targetAngle=angle=ob.rotation.y
+      theta=angle-PI
+      notice(id>=3?'W / S ขับเรือ • A / D เลี้ยว • E ขึ้นฝั่ง':'W / S เร่ง–ถอย • A / D เลี้ยว • E ลงรถ')
     }
     updateDisguise()
   }
@@ -663,13 +722,17 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     }
     notice(j === 5 ? 'LAST BOSS' : 'WAVE ' + j + ' / 4')
   }
+  // Restore the saved quest wave after the player's world and actors are ready.
+  if(quest){clear(foes);wave()}
   function accept() {
     if (quest || job || match || wanted || ride) return notice('จบกิจกรรมเดิมและลงรถก่อน')
     if (!guide || distance(guide) > 3.4) return notice('ไปหาอาจารย์หรือหัวหน้าชุมชน')
     if (p.level < minLevel[city()]) return notice('ปลดล็อกเลเวล ' + minLevel[city()])
     clear(foes)
-    quest = { name: story[p.school], wave: 1 }
+    quest={name:story[p.school],wave:1}
+    p.savedQuest={...quest}
     panel.close()
+    saveGame()
     wave()
   }
   function strike(kick) {
@@ -749,9 +812,12 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
           p.sp = clamp(p.sp + 65)
           p.hp = clamp(p.hp + 15, 0, p.maxHp)
           quest.wave++
+          p.savedQuest={...quest}
+          saveGame()
           wave()
         } else {
           quest = null
+          p.savedQuest=null
           p.items.push('ตราสถาบัน')
           collect(160, 420)
         }
@@ -759,16 +825,24 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     }
   }
   function updateAI(dt) {
-    for (const a of [...foes, ...policeUnits()]) {
-      const d = distance(a),
-        cop = a.kind === 'police'
-      const chasing = d < (cop ? 80 : quest || match ? 46 : 7) && !swim
-      a.root.rotation.z *= 0.78
+    for (const a of [...foes,...policeUnits()]) {
+      const d=distance(a),cop=a.kind==='police'
+      if(a===grappleTarget&&t<combatStyleUntil){
+        a.root.position.set(a.x,.45+Math.sin((combatStyleUntil-t)*Math.PI)*1.1,a.z)
+        a.root.rotation.x=-.9
+        continue
+      }else if(a===grappleTarget){
+        a.root.position.y=0
+        a.root.rotation.x=0
+        grappleTarget=null
+      }
+      const chasing=d<(cop?80:quest||match?46:7)&&!swim
+      a.root.rotation.z*=.78
       let pace = 0
       if (chasing && !(a.stun > t)) {
         a.root.rotation.y = atan2(p.x - a.x, p.z - a.z)
         if (d > 1.36) {
-          const k=Math.min(.18,(dt*(cop?3.6+wanted*.42:2.1))/d)
+          const k=Math.min(.2,(dt*(cop?4.1+wanted*.48:2.65+a.level*.075))/d)
           const target=safePedPosition(p.x,p.z,a.level+4)
           const nx=a.x+(target.x-a.x)*k
           const nz=a.z+(target.z-a.z)*k
@@ -779,14 +853,13 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
             pace=1
             break
           }
-        } else if (t - a.hit > 1.42) {
-          if (cop) {
-            fail('ถูกจับ')
-            return
-          }
-          a.hit = t
-          hurt(combatDamage(a.level, p.combatLevel, quest?.wave === 5 ? 11 : 6))
-          if (!foes.includes(a)) return
+        } else if(t-a.hit>1.18){
+          if(cop){fail('ถูกจับ');return}
+          a.hit=t
+          a.root.rotation.z=.32
+          const heavy=quest?.wave===5||a.level>=p.combatLevel+3
+          hurt(combatDamage(a.level,p.combatLevel,heavy?14:7+a.level*.28))
+          if(!foes.includes(a))return
         }
       }
       a.root.position.set(a.x, 0, a.z)
@@ -828,7 +901,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
         continue
       }
       const m = a.info
-      a.root.visible = m.ride !== 2 && distance(a) < 52
+      a.root.visible = m.ride !== 2 && m.ride !== 4 && distance(a) < 52
       a.root.position.lerp(v.set(m.x, 0, m.z), Math.min(1, dt * 16))
       a.root.rotation.y = m.angle
       if (a.car) {
@@ -855,6 +928,10 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       option(scooter.position, 'ขี่สกูตเตอร์', () =>
         p.wear > 0 ? drive(1) : notice('ซ่อมรถที่เมนูโรงเรียน'),
       )
+    if(!quest&&!match&&waterScooter.visible)
+      option(waterScooter.position,'ขี่สกูตเตอร์น้ำ',()=>drive(3),4.2)
+    if(!quest&&!match&&boat.visible)
+      option(boat.position,'ขับเรือเร็ว',()=>drive(4),5.2)
     if (!match && !quest)
       option(
         taxi.position,
@@ -872,10 +949,12 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
         'เก็บ ' + d.name,
         () => {
           p.items.push(d.name)
-          p.gear = d.name
+          p.gear=d.name
+          equipWeapon()
           scene.remove(d.mesh)
-          drops.splice(drops.indexOf(d), 1)
-          notice('เก็บ ' + d.name)
+          drops.splice(drops.indexOf(d),1)
+          saveGame()
+          notice('เก็บ '+d.name+' • ติดตั้งแล้ว')
         },
         1.72,
       )
@@ -925,15 +1004,53 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       audio.tone(180, 0.17, 380)
     }
   }
-  function shoot() {
+  function toggleAim() {
     if(panel.open)return
+    if(!weaponModels[p.gear])return notice('ติดตั้งอาวุธก่อนเปิดโหมดเล็ง')
+    aimMode=!aimMode
+    if(aimMode){theta=angle-PI;targetAngle=angle;notice('AIM MODE • กล้องเหนือไหล่ • จุดเล็งพร้อม')}
+    else notice('ออกจากโหมดเล็ง')
+  }
+  function toggleSlow() {
+    if(panel.open)return
+    if(!slowMode&&focus<18)return notice('FOCUS ยังไม่เพียงพอ')
+    slowMode=!slowMode
+    notice(slowMode?'FOCUS TIME • SLOW MOTION':'กลับสู่ความเร็วปกติ')
+  }
+  function grapple() {
+    if(panel.open||ride||swim||t-lastHit<.55||p.sp<16)return
+    const a=foes.filter(n=>n.hp>0&&distance(n)<2.8).sort((a,b)=>distance(a)-distance(b))[0]
+    if(!a)return notice('เข้าประชิดศัตรูก่อนใช้ท่าจับทุ่ม')
+    p.sp-=16;lastHit=t;combatStyle=5;combatStyleUntil=t+1.05
+    grappleTarget=a;a.stun=t+1.05
+    a.hp-=combatDamage(p.combatLevel,a.level,26+p.power*2)
+    a.root.rotation.x=-.9;chain=0
+    audio.tone(105,.24,42,.48)
+    if(a.hp<=0){erase(a);foes.splice(foes.indexOf(a),1);collect(24,38);grappleTarget=null}
+    else notice('GRAPPLE • จับทุ่ม!')
+  }
+  function bboySpecial() {
+    if(panel.open||ride||swim||focus<28||t-lastHit<.8)return
+    focus-=28;lastHit=t;combatStyle=6;combatStyleUntil=t+1.25
+    p.sp=clamp(p.sp-8)
+    audio.tone(190,.36,720,.42)
+    for(const a of [...foes].filter(n=>n.hp>0&&distance(n)<4.4)){
+      a.hp-=combatDamage(p.combatLevel,a.level,22+p.power*3)
+      a.stun=t+.95;a.root.rotation.z=.42
+      if(a.hp<=0){erase(a);foes.splice(foes.indexOf(a),1);collect(18,24)}
+    }
+    notice('BREAK DANCE • SPIN ATTACK!')
+  }
+  function shoot() {
+    if(panel.open)return notice('ปิดเมนูก่อนยิง')
     if(!weaponModels[p.gear])return notice('เลือกอาวุธจากเมนูคลังอาวุธก่อน')
     if(t-lastShot<.28)return
     lastShot=t
+    const range=aimMode ? 66 : 34, cone=aimMode ? 0.105 : 0.34
     const candidates=[...foes,...policeUnits()]
-      .filter(a=>a.hp>0&&distance(a)<34)
+      .filter(a=>a.hp>0&&distance(a)<range)
       .map(a=>({a,d:distance(a),bearing:atan2(a.x-p.x,a.z-p.z)}))
-      .filter(v=>Math.abs(atan2(sin(v.bearing-angle),cos(v.bearing-angle)))<.34)
+      .filter(v=>Math.abs(atan2(sin(v.bearing-angle),cos(v.bearing-angle)))<cone)
       .sort((a,b)=>a.d-b.d)
     const targetHit=candidates[0]?.a
     audio.tone(280,.07,110,.22)
@@ -951,11 +1068,15 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     }
     if(civilians.some(a=>distance(a)<18&&Math.abs(atan2(sin(atan2(a.x-p.x,a.z-p.z)-angle),cos(atan2(a.x-p.x,a.z-p.z)-angle)))<.5))
       alertPolice('มีเสียงปืนในพื้นที่',1)
-    if(ride===1)notice('ยิงจากมอเตอร์ไซค์')
+    if(ride===1||ride>=3)notice('ยิงขณะขี่ยานพาหนะ')
   }
   const input = bind($, {
     jump,
     shoot,
+    toggleAim,
+    toggleSlow,
+    grapple,
+    bboySpecial,
     use,
     menu,
     strike,
@@ -980,19 +1101,21 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     const sprint = run && p.sp > 1
     speed = mag ? Math.min(1, mag) * (sprint ? 1 : 0.72) : 0
     if (ride) {
-      const ob = ride === 1 ? scooter : taxi,
-        maxSpeed = (ride === 1 ? 12 : 20) + Math.min(3,p.rideStyle)
-      velocity = clamp(velocity - down * dt * 12, -6, maxSpeed)
+      const ob=vehicleForRide(ride)
+      const maxSpeed=(ride===1?12:ride===2?20:ride===3?10:14)+Math.min(3,p.rideStyle)
+      velocity=clamp(velocity-down*dt*(ride>=3?9:12),-6,maxSpeed)
       velocity *= Math.exp(-dt * (down ? 0.22 : 2.1))
-      angle -= right * dt * 1.88 * (velocity < 0 ? -1 : 1)
+      angle-=right*dt*(ride===4?1.35:1.88)*(velocity<0?-1:1)
       targetAngle = angle
       const diff = angle - PI - theta
       if (mag) theta += atan2(sin(diff), cos(diff)) * Math.min(1, dt * 4)
       const steps = Math.ceil((abs(velocity) * dt) / 0.35)
       for (let i = 0; i < steps; i++)
         move((sin(angle) * velocity * dt) / steps, (cos(angle) * velocity * dt) / steps)
-      ob.position.set(p.x, 0, p.z)
-      ob.rotation.y = angle
+      ob.position.set(p.x,ride>=3?-.18:0,p.z)
+      ob.rotation.y=angle
+      if(ride===3){waterScooter.rotation.z=Math.sin(t*4)*.035;waterScooter.rotation.x=Math.sin(t*5)*.025}
+      if(ride===4){boat.rotation.z=Math.sin(t*1.8)*.025;boat.rotation.x=Math.sin(t*2.2)*.018}
       if (ride === 1) {
         scooter.rotation.x=t<wheelieUntil?-.32:0
         p.wear = clamp(p.wear - abs(velocity) * dt * 0.008)
@@ -1033,20 +1156,26 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     p.rest = clamp(p.rest - 0.024 * dt)
     player.root.position.set(p.x, jumpY - (swim ? 0.98 : 0), p.z)
     player.root.rotation.y = angle
-    player.root.visible = ride !== 2
+    player.root.visible = ride !== 2 && ride !== 4
     action = clamp((t - lastHit) / 0.36, 0, 1)
-    pose(player, t * (sprint ? 1.35 : 1), speed, action, didKick, chain, jumpY * 0.82, swim, !!ride)
+    const poseHit=t<combatStyleUntil
+      ? clamp((combatStyleUntil-t)/(combatStyle===6?1.25:1.05),0,1)
+      : action
+    pose(player,t*(sprint?1.35:1),speed,poseHit,didKick,chain,jumpY*.82,swim,!!ride,aimMode,
+      t<combatStyleUntil?combatStyle:0)
     if (didKick && chain === 4 && action < 1) player.root.rotation.y += action * PI * 2
-    const radius = zoom * (ride ? 1.27 : 1)
+    if(aimMode){angle=targetAngle=theta+PI;player.root.rotation.y=angle}
+    const radius=aimMode?5.8:zoom*(ride?1.27:1)
+    const shoulder=aimMode ? 0.72 : 0
     cam.position.set(
-      p.x + sin(theta) * cos(tilt) * radius,
-      0.89 + sin(tilt) * radius,
-      p.z + cos(theta) * cos(tilt) * radius,
+      p.x+sin(theta)*cos(tilt)*radius+cos(angle)*shoulder,
+      .89+sin(tilt)*radius,
+      p.z+cos(theta)*cos(tilt)*radius-sin(angle)*shoulder,
     )
-    cam.lookAt(p.x, 0.91 + jumpY * 0.27, p.z)
+    cam.lookAt(p.x+(aimMode?sin(angle)*3.8:0),.91+jumpY*.27,p.z+(aimMode?cos(angle)*3.8:0))
     const location = zoneAt(world, p.x, p.z)
-    const column = world.originX + location.gx * world.zoneSize + world.zoneSize * 0.5 - 32
-    train.position.set(column, 7.83, p.z + ((((t * 11 - p.z) % 174) + 174) % 174) - 87)
+    const column = world.originX + location.gx * world.zoneSize + world.zoneSize * 0.5 - 46
+    train.position.set(column,7.83,p.z+((((t*11-p.z)%174)+174)%174)-87)
     train.visible =
       view.nearby.some((n) => n.type === 'platform' && abs(n.x - column) < 7) ||
       (world.railCities.includes(city()) && abs(column - p.x) < 55)
@@ -1090,34 +1219,76 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
   }
 
   function startJob(i) {
-    if (match || quest || wanted || job) return notice('ทำกิจกรรมเดิมให้จบก่อน')
-    const x = p.x,
-      z = p.z,
-      far = places[city() === 0 ? 6 : 0],
-      angle = Math.round((x - 12) / 64) * 64 + 32
-    const list = [
-      [angle - 20, z - 42],
-      [angle - 20, z + 73],
-      [angle - 20, z - 118],
-      [x, z],
-      [x, z],
-      [x, z],
-      far,
-      [x, z],
-    ]
-    const goal = [...list[i]]
-    goal[0] = clamp(goal[0], world.minX + 32, world.maxX - 32)
-    goal[1] = clamp(goal[1], world.minZ + 32, world.maxZ - 32)
-    job = {
-      name: jobs[i],
-      id: i,
-      x: goal[0],
-      z: goal[1],
-      duration: [0, 0, 0, 9, 15, 12, 0, 20][i],
-      done: 0,
+    if(match||quest||wanted||job||ride)return notice('จบกิจกรรมเดิมและลงรถก่อน')
+    const cityIndex=[city(),city(),city(),4,4,6,7,1][i]
+    const site=db.jobSites?.[String(cityIndex)]||db.jobSites?.[String(city())]
+    if(!site)return notice('เมืองนี้ยังไม่มีจุดงานที่กำหนด')
+    const board=site.jobBoard||places[cityIndex]
+    if(hypot(p.x-board[0],p.z-board[1])>9){
+      setWaypoint(board[0],board[1],'บอร์ดงาน • '+db.towns[cityIndex])
+      return notice('ไปที่บอร์ดงานของ '+db.towns[cityIndex]+' เพื่อรับงาน')
     }
-    panel.close()
-    notice(jobs[i] + (job.duration ? ' • อยู่บริเวณนี้จนเสร็จ' : ' • ตามจุดสีทองบนแผนที่'))
+    const workKeys=['foodPickup','pizzaPickup','parcelPickup','wood','farm','art','transport','garage']
+    if(i===0||i===1||i===2){
+      const pickups=i===2?[site.parcelPickup]:[...(site.restaurantPoints||[site.foodPickup,site.pizzaPickup])]
+      const drops=[...(site.deliveryPoints||[])]
+      if(pickups.length<1||drops.length<4)return notice('เส้นทางงานยังไม่สมบูรณ์')
+      const shuffled=[...pickups].sort(()=>Math.random()-.5)
+      const orders=Array.from({length:4},(_,n)=>({
+        pickup:[...shuffled[n%shuffled.length]],
+        drop:[...drops[n%drops.length]]
+      }))
+      job={name:jobs[i],id:i,stage:'pickup',orders,orderIndex:0,
+        x:orders[0].pickup[0],z:orders[0].pickup[1],done:0,duration:0}
+      panel.close()
+      saveGame()
+      notice(i===2?'รับพัสดุ 4 จุด • ไปยังคลังรับพัสดุ':'สุ่มร้าน 4 ร้าน • ไปรับออเดอร์แรก')
+      return
+    }
+    const goal=site[workKeys[i]]
+    if(!goal||goal.length<2)return notice('ไม่พบสถานที่ทำงานนี้')
+    if(i===6){
+      const far=db.jobSites?.['0']?.transport||places[0]
+      job={name:jobs[i],id:i,stage:'travel',x:far[0],z:far[1],done:0,duration:0}
+      panel.close();saveGame();notice('รับงานขนส่ง • เดินทางไปยังปลายทางอีกเมือง')
+      return
+    }
+    job={name:jobs[i],id:i,stage:'work',x:goal[0],z:goal[1],
+      duration:[0,0,0,9,15,12,0,20][i],done:0}
+    panel.close();saveGame()
+    notice(jobs[i]+' • เดินทางไปสถานที่ทำงานจริง')
+  }
+
+  function pauseJob() {
+    if(!job)return
+    p.savedJob=JSON.parse(JSON.stringify(job))
+    job=null
+    saveGame()
+    notice('พักงานแล้ว • สามารถกลับมาทำต่อได้')
+  }
+  function resumeJob() {
+    if(job||quest||match||wanted||ride||!p.savedJob)return
+    job={...p.savedJob,orders:(p.savedJob.orders||[]).map(order=>({pickup:[...order.pickup],drop:[...order.drop]}))}
+    p.savedJob=null
+    saveGame()
+    notice('กลับมาทำงานต่อแล้ว • GPS แสดงจุดถัดไป')
+  }
+  function pauseQuest() {
+    if(!quest)return
+    p.savedQuest={...quest}
+    quest=null
+    clear(foes)
+    saveGame()
+    notice('พักเควสแล้ว • ความคืบหน้าถูกบันทึก')
+  }
+  function resumeQuest() {
+    if(quest||job||match||wanted||ride||!p.savedQuest)return
+    quest={...p.savedQuest}
+    p.savedQuest=null
+    clear(foes)
+    wave()
+    saveGame()
+    notice('กลับมาทำเควสต่อแล้ว')
   }
   const allies = []
   function begin(i) {
@@ -1160,29 +1331,59 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     }
   }
   function cancel() {
-    mode = 0
-    quest = job = match = null
+    mode=0
+    quest=job=match=null
+    p.savedQuest=null
+    p.savedJob=null
     clear(foes)
     clear(allies)
-    ring.visible = false
+    ring.visible=false
+    saveGame()
   }
   function win() {
     cancel()
     collect(95, 210)
   }
   function progress(dt) {
-    ring.visible = false
-    liveCanvas.hidden = job?.id !== 5
-    if (job?.id === 5) artwork(job.done / 12)
-    if (job) {
-      if (distance(job) < 4) {
-        job.done += dt
-        if (job.done >= job.duration) {
-          const i = job.id
-          job = null
-          if (i === 3 || i === 4) p.resources++
-          if (i === 5) p.items.push('ภาพวาด')
-          collect(i === 6 ? 170 : 36, i === 6 ? 850 : 85 + i * 9)
+    ring.visible=false
+    liveCanvas.hidden=job?.id!==5
+    if(job?.id===5&&job.stage==='work')artwork(job.done/12)
+    if(job){
+      if(job.stage==='pickup'&&distance(job)<5){
+        job.done+=dt
+        if(job.done>=2){
+          const order=job.orders[job.orderIndex]
+          job.stage='delivery';job.x=order.drop[0];job.z=order.drop[1];job.done=0
+          notice('รับออเดอร์แล้ว • ไปส่งจุด '+(job.orderIndex+1)+'/4')
+          saveGame()
+        }
+      }else if(job.stage==='delivery'&&distance(job)<5){
+        job.done+=dt
+        if(job.done>=1.4){
+          collect(12,22)
+          job.orderIndex++
+          if(job.orderIndex>=job.orders.length){
+            const i=job.id;job=null;p.savedJob=null
+            collect(i===2?75:65,i===2?240:210)
+            saveGame()
+          }else{
+            const order=job.orders[job.orderIndex]
+            job.stage='pickup';job.x=order.pickup[0];job.z=order.pickup[1];job.done=0
+            notice('ส่งสำเร็จ • ไปรับออเดอร์ร้านที่ '+(job.orderIndex+1)+'/4')
+            saveGame()
+          }
+        }
+      }else if(job.stage==='travel'&&distance(job)<7){
+        job=null;p.savedJob=null
+        collect(95,620);saveGame()
+      }else if(job.stage==='work'&&distance(job)<4){
+        job.done+=dt
+        if(job.done>=job.duration){
+          const i=job.id;job=null;p.savedJob=null
+          if(i===3||i===4)p.resources++
+          if(i===5)p.items.push('ภาพวาด')
+          collect(i===7?52:36,i===7?160:85+i*9)
+          saveGame()
         }
       }
     }
@@ -1257,7 +1458,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     return true
   }
   function destination() {
-    if(job&&!job.duration)return job
+    if(job)return {x:job.x,z:job.z}
     if(match&&mode===3){
       const [x,z]=match.path[match.count]
       return {x,z}
@@ -1295,39 +1496,75 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     const dot = (x,z,color,r) => {
       c.fillStyle=color;c.beginPath();c.arc(clamp(mx(x),7,w-7),clamp(mz(z),7,h-7),r,0,PI*2);c.fill()
     }
-    if (full) {
+    if(full){
       const colors=['#315e73','#806047','#984c52','#58537c','#4d7654','#327181','#a07c3c','#5d707a']
       const size=world.zoneSize
-      for (const [key,cx,cz,id] of db.zones) {
-        c.fillStyle=key==='water'?'#174963':(key.startsWith('bridgeZ')||key.startsWith('bridgeX'))?'#8b8d89':(colors[id]||'#365e70')
+      c.fillStyle='#123b55'
+      c.fillRect(0,0,w,h)
+      for(const [key,cx,cz,id] of db.zones){
+        c.fillStyle=key==='water'?'#123b55':
+          key.startsWith('shoreline')?'#b59a70':
+          (key.startsWith('bridgeZ')||key.startsWith('bridgeX'))?'#777d81':
+          (colors[id]||'#365e70')
         c.fillRect(mx(cx-size*.5),mz(cz-size*.5),size*scale+.35,size*scale+.35)
       }
-      // Road grid and junctions mirror Blender's 64m road layout.
-      c.beginPath()
-      for (const [key,cx,cz] of db.zones) {
-        if(key==='water')continue
-        if(key.startsWith('bridgeZ')){c.moveTo(mx(cx-32),mz(cz-128));c.lineTo(mx(cx-32),mz(cz+128));continue}
-        if(key.startsWith('bridgeX')){c.moveTo(mx(cx-128),mz(cz-32));c.lineTo(mx(cx+128),mz(cz-32));continue}
-        for(let i=-2;i<2;i++){
-          const rx=cx+i*64-32,rz=cz+i*64-32
-          c.moveTo(mx(rx),mz(cz-128));c.lineTo(mx(rx),mz(cz+128))
-          c.moveTo(mx(cx-128),mz(rz));c.lineTo(mx(cx+128),mz(rz))
+      // Draw the actual exported Blender road, boulevard, expressway and rail
+      // placements instead of imposing a uniform grid on the whole map.
+      const roadTypes=new Set(['road','junction','bridge','road_approach','road_bridge_small'])
+      const highwayTypes=new Set(['expressway','expressway_bridge','expressway_ramp'])
+      const railTypes=new Set(['track','rail_bridge'])
+      const routes={local:[],boulevard:[],highway:[],rail:[]}
+      c.lineCap='round'
+      for(let index=0;index<db.zones.length;index++){
+        const [zone,cx,cz]=db.zones[index]
+        for(const [kind,dx,dz,rotation,assetScale] of db.tiles[zone]||[]){
+          let route='local',length=54
+          if(kind==='boulevard'){route='boulevard'}
+          else if(highwayTypes.has(kind)){route='highway';length=kind==='expressway_ramp'?176:256}
+          else if(railTypes.has(kind)){route='rail';length=kind==='rail_bridge'?256:54}
+          else if(kind==='junction'){length=24}
+          else if(!roadTypes.has(kind))continue
+          const x=cx+dx,z=cz+dz,half=length*assetScale*.5
+          const ex=Math.sin(rotation)*half,ez=Math.cos(rotation)*half
+          routes[route].push([x-ex,z-ez,x+ex,z+ez])
+          if(kind==='junction')routes.local.push([x-12,z,x+12,z])
         }
       }
-      c.strokeStyle='rgba(225,219,194,.72)';c.lineWidth=Math.max(.55,scale*9.5);c.stroke()
-      // Gold metro lines include the dedicated elevated rail bridges.
-      c.beginPath()
-      for(const [key,cx,cz,id] of db.zones) {
-        if(key.startsWith('bridgeZ')||(world.railCities.includes(id)&&key!=='water'&&!key.startsWith('bridgeX'))){
-          c.moveTo(mx(cx-32),mz(cz-128));c.lineTo(mx(cx-32),mz(cz+128))
+      // Batch canvas strokes by road class: detailed route geometry stays cheap
+      // to draw even on mobile when the full 6,400-zone map opens.
+      for(const [route,color,width] of [
+        ['local','#d8d1b9',2.1],['boulevard','#f0e2c0',3.8],
+        ['highway','#aab4b8',4.5],['rail','#e8bf68',2.0]
+      ]){
+        c.beginPath()
+        for(const [x1,z1,x2,z2] of routes[route]){
+          c.moveTo(mx(x1),mz(z1));c.lineTo(mx(x2),mz(z2))
         }
+        c.strokeStyle=color;c.lineWidth=Math.max(.55,width*scale);c.stroke()
       }
-      c.strokeStyle='#e8bf68';c.lineWidth=Math.max(1.1,scale*5.2);c.stroke()
+      // Mark stations, public service places and the four-store delivery routes.
+      for(const [x,z] of places)dot(x,z,'#fff0bd',3.8)
+      for(const sites of Object.values(db.jobSites||{})){
+        if(sites.jobBoard)dot(sites.jobBoard[0],sites.jobBoard[1],'#ffd451',3.2)
+        for(const point of sites.restaurantPoints||[])dot(point[0],point[1],'#e9b06a',2.1)
+      }
       places.forEach(([x,z],i)=>{
-        dot(x,z,'#fff0bd',4.2);c.fillStyle='#fff7df'
-        c.font='600 '+Math.max(8,Math.round(w/54))+'px Kanit';c.textAlign='center';c.textBaseline='bottom'
-        c.fillText(db.towns[i],mx(x),mz(z)-7)
+        c.fillStyle='#fff7df'
+        c.font='700 '+Math.max(8,Math.round(w/54))+'px Kanit'
+        c.textAlign='center';c.textBaseline='bottom'
+        c.fillText(db.towns[i].toUpperCase(),mx(x),mz(z)-7)
       })
+      const seen=new Set()
+      for(const [zone,cx,cz,city,sub] of db.zones){
+        if(!sub||city===undefined)continue
+        const token=city+':'+sub
+        if(seen.has(token))continue
+        seen.add(token)
+        c.fillStyle='#f1e3bdaf'
+        c.font='500 '+Math.max(6,Math.round(w/105))+'px Kanit'
+        c.textAlign='center';c.textBaseline='middle'
+        c.fillText(sub,mx(cx),mz(cz)+8)
+      }
       c.fillStyle='#e7e7e0';c.font='bold '+Math.max(9,Math.round(w/48))+'px Arial'
       c.textAlign='left';c.textBaseline='top';c.fillText('N',12,10)
       c.strokeStyle='rgba(255,255,255,.45)';c.lineWidth=1;c.strokeRect(.5,.5,w-1,h-1)
@@ -1340,7 +1577,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       }
       c.stroke()
       c.fillStyle='#299d9f'
-      for(const o of view.nearby)if(o.type==='water')c.fillRect(mx(o.x-14),mz(o.z-32),28*scale,64*scale)
+      for(const o of view.nearby)if(o.type==='water')c.fillRect(mx(o.x-19),mz(o.z-32),38*scale,64*scale)
       const loc=zoneAt(world,p.x,p.z),currentZone=db.zones[loc.index]
       if(currentZone&&world.railCities.includes(currentZone[3])){
         const railX=world.originX+loc.gx*world.zoneSize+world.zoneSize*.5-32
@@ -1355,7 +1592,12 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       dot(traffic[0].position.x,traffic[0].position.z,'#f0cf83',3.6)
       c.fillStyle='#fff';c.font='bold 20px Arial';c.textBaseline='top';c.fillText('N',10,8)
     }
-    const goal=destination();if(goal)dot(goal.x,goal.z,'#ffc42b',10)
+    const goal=destination()
+    if(goal){
+      c.beginPath();c.moveTo(mx(p.x),mz(p.z));c.lineTo(mx(goal.x),mz(goal.z))
+      c.setLineDash(full?[7,5]:[4,4]);c.strokeStyle='#ffcf48';c.lineWidth=full?2:2.5;c.stroke();c.setLineDash([])
+      dot(goal.x,goal.z,'#ffc42b',full?6:10)
+    }
     c.save();c.translate(mx(p.x),mz(p.z));c.rotate(-angle);c.fillStyle='#fff';c.beginPath()
     c.moveTo(0,15);c.lineTo(-11,-10);c.lineTo(11,-10);c.fill();c.restore()
   }
@@ -1364,6 +1606,11 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     $('level').textContent = String(p.level).padStart(2, '0')
     $('hp').style.width = clamp((p.hp / (p.maxHp || 220)) * 100) + '%'
     $('sp').style.width = p.sp + '%'
+    const focusBar=$('focusFill')
+    if(focusBar)focusBar.style.width=focus+'%'
+    $('reticle').hidden=!aimMode
+    $('aim').classList.toggle('active',aimMode)
+    $('slow').classList.toggle('active',slowMode)
     $('xp').style.width = p.xp / p.level + '%'
     const cityNow=city()
     if(cityNow!==cityBanner){
@@ -1394,7 +1641,10 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       : job
         ? job.name +
           ' • ' +
-          (job.duration ? Math.ceil(job.duration - job.done) + ' วิ' : Math.ceil(distance(job)) + ' ม.')
+          (job.stage==='pickup'?'รับออเดอร์ '+(job.orderIndex+1)+'/4':
+           job.stage==='delivery'?'ส่งออเดอร์ '+(job.orderIndex+1)+'/4':
+           job.stage==='travel'?'เดินทางปลายทาง':
+           job.duration?Math.ceil(job.duration-job.done)+' วิ':Math.ceil(distance(job))+' ม.')
         : match
           ? modes[mode] +
             ' • ' +
@@ -1436,10 +1686,18 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     })
     const info = (text) => el('p', text)
     const row = (text, caption, fn) => {
-      const r = el('div', '')
-      r.className = 'row'
-      el('span', text, r)
-      const b = el('button', caption, r)
+      const r = el('div','')
+      r.className='row'
+      const icon=itemIcons[text]
+      if(icon){
+        const image=el('img','',r)
+        image.src=icon
+        image.alt=text
+        image.className='item-icon'
+        image.loading='lazy'
+      }
+      el('span',text,r)
+      const b=el('button',caption,r)
       b.onclick = () => {
         const result = fn()
         equipWeapon()
@@ -1564,20 +1822,18 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       row(story[p.school] + ' · 4 เวฟ + บอส', 'รับเควส', accept)
       info('คุยกับ NPC จุดสีทองเพื่อเริ่มต่อสู้ รับ EXP เงิน และตราสถาบัน')
     }
-    if (index === 3) {
-      if (job) {
-        info(job.name)
-        if (job.id === 5) {
-          const art = el('progress', '')
-          art.max = 12
-          art.value = job.done
-        }
+    if(index===3){
+      if(job){
+        info(job.name+' • '+(job.stage==='pickup'?'ไปรับของ':job.stage==='delivery'?'นำส่งออเดอร์':job.stage==='travel'?'เดินทางปลายทาง':'ทำงาน ณ สถานที่'))
+        if(job.orders)info('งานส่งของ '+(job.orderIndex+1)+' / '+job.orders.length)
+        row('งานปัจจุบัน','พักงาน',pauseJob)
       }
-      jobs.forEach((j, i) => row(j, i === 6 ? 'ข้ามเมือง' : 'เริ่มงาน', () => startJob(i)))
-      row('ร้านค้าและ NPC ใกล้ตัว', 'ปล้น', () => {
-        panel.close()
-        crime()
-      })
+      if(p.savedJob&&!job)row(p.savedJob.name,'ทำงานต่อ',resumeJob)
+      if(quest)row(quest.name+' • เวฟ '+quest.wave,'พักเควส',pauseQuest)
+      if(p.savedQuest&&!quest)row(p.savedQuest.name+' • เวฟ '+p.savedQuest.wave,'ทำเควสต่อ',resumeQuest)
+      jobs.forEach((j,i)=>row(j,i===6?'ดูเส้นทาง':'รับงาน',()=>startJob(i)))
+      row('ร้านค้าและ NPC ใกล้ตัว','ปล้น',()=>{panel.close();crime()})
+      info('งานทุกประเภทต้องเดินทางไปบอร์ดงานประจำเมืองก่อนรับงาน • GPS จะนำทางไปสถานที่จริง')
     }
     if (index === 4) {
       for (const [name, cost, attr] of foods)
@@ -1750,28 +2006,68 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       }
       info('อาวุธจะแสดงเป็นโมเดล 3D เมื่อติดตั้ง • กด L หรือปุ่มยิงเพื่อใช้งาน')
     }
+    if(index===11){
+      info('BATTLE FIGHT • PREMIUM COLLECTION')
+      info('ตัวอย่างชุดท่าต่อสู้และไอเทมพิเศษ • ปัจจุบันเป็นภาพตัวอย่าง ยังไม่เปิดชำระเงินจริง')
+      const premium=[
+        ['กล่องทองแห่งแชมป์','./items/crate-premium.svg','สุ่มไอเทมตกแต่งและของสะสม'],
+        ['ท่าต่อสู้ PREMIUM COMBO','./items/premium-combo.svg','ท่าคอมโบพิเศษและเอฟเฟกต์ภาพ'],
+        ['AURA BREAKDANCE','./items/premium-aura.svg','เอฟเฟกต์ออร่ารอบตัวละคร']
+      ]
+      premium.forEach(([name,image,description])=>{
+        const card=el('div','')
+        card.className='premium-card'
+        const art=el('img','',card);art.src=image;art.alt=name;art.loading='lazy'
+        const details=el('div','',card);details.className='premium-details'
+        el('strong',name,details)
+        el('small',description,details)
+        const badge=el('span','PREMIUM PREVIEW',card);badge.className='premium-badge'
+      })
+      info('ระบบซื้อ Premium และรับสิทธิ์ถาวรจะเปิดเมื่อเชื่อมต่อระบบบัญชีและ Payment Gateway ฝั่งเซิร์ฟเวอร์')
+    }
     if (match || job || quest) row('กิจกรรมปัจจุบัน', 'ยกเลิก', cancel)
   }
   window.addEventListener('pagehide', saveGame)
   return {
     shoot,
+    toggleAim,
+    toggleSlow,
+    grapple,
+    bboySpecial,
     tick(dt) {
-      const pause = panel.open && !net
-      if (pause) {
-        audio.update(p.mute, 0, false, false)
-        return
+      const pause=panel.open&&!net
+      if(pause){audio.update(p.mute,0,false,false);return}
+      t+=dt
+      p.minutes+=dt*2
+      if(slowMode){
+        focus=Math.max(0,focus-dt*33)
+        if(focus===0){slowMode=false;notice('FOCUS หมดแล้ว')}
+      }else focus=Math.min(100,focus+dt*13)
+      const simDt=slowMode?dt*.34:dt
+      if(p.hp<=Math.max(30,(p.maxHp||220)*.18)&&p.sp>=18&&t>=autoHealAt){
+        p.sp-=18
+        p.hp=clamp(p.hp+Math.round((p.maxHp||220)*.28),0,p.maxHp||220)
+        autoHealAt=t+48
+        audio.tone(360,.2,760,.25)
+        notice('AUTO HEAL • ฟื้นฟู HP อัตโนมัติ')
       }
-      t += dt
-      p.minutes += dt * 2
+      if(grappleTarget&&t<combatStyleUntil){
+        grappleTarget.root.position.y=.45+Math.sin((combatStyleUntil-t)*Math.PI)*1.1
+        grappleTarget.root.rotation.x=-.9
+      }else if(grappleTarget){
+        grappleTarget.root.position.y=0
+        grappleTarget.root.rotation.x=0
+        grappleTarget=null
+      }
       view.stream(p.x,p.z)
       if(waypoint&&hypot(waypoint.x-p.x,waypoint.z-p.z)<14){
         const reached=waypoint.name
         waypoint=null
         notice('ถึงจุดหมายแล้ว • '+reached)
       }
-      motion(dt)
-      updateAI(dt)
-      progress(dt)
+      motion(simDt)
+      updateAI(simDt)
+      progress(simDt)
       if (net && t - lastNet > 0.095) {
         lastNet = t
         net.send(netState())

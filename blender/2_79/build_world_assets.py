@@ -31,7 +31,7 @@ scene.world.node_tree.nodes['Background'].inputs[0].default_value = (.55, .76, .
 C = Matrix.Rotation(pi / 2, 4, 'X')
 IC = C.inverted()
 mesh_bank, paints, prefabs, groups, materials = {}, {}, {}, {}, {}
-data = dict(meshes={}, paints=paints, models=prefabs, tiles={}, zones=[], anchors={}, joints={}, interiors={})
+data = dict(meshes={},paints=paints,models=prefabs,tiles={},zones=[],anchors={},joints={},interiors={},jobSites={})
 rand = random.Random(279)
 
 
@@ -446,6 +446,7 @@ def transit():
             trim('navy',side*(.81+k*1.38),12.68-.091*k*k,0,1.512,.16,24,0,0,-side*k*.127)
         trim('tube',side*1.504,12.224,0,.12,.085,23.884)
     # Wide, continuous elevated station access stairs on both platform ends.
+    # These stairs are placed 14m away from the road centreline by tile().
     model('station_stairs')
     for direction in (-1,1):
         for step in range(12):
@@ -476,6 +477,47 @@ def transit():
             line('steel',(side*2.2,7.02,z-2.8),(side*2.2,7.02,z+2.8),.11)
         for side in (-1,1):
             line('mortar',(0,5.0,z),(side*2.25,7.0,z),.38)
+
+    # Four-lane elevated expressway. Its piers, barriers, lamps and lane
+    # markings are modelled here in Blender 2.79, not assembled in the browser.
+    model('expressway')
+    trim('asphalt',0,13.45,0,18.2,.48,256)
+    trim('silver',0,13.72,0,.18,.12,256)
+    for side in (-1,1):
+        trim('steel',side*8.75,14.08,0,.34,1.2,256)
+        trim('cream',side*8.5,14.66,0,.18,.12,256)
+        trim('yellow',side*7.8,13.72,0,.11,.08,256)
+        for z in (-112,-80,-48,-16,16,48,80,112):
+            trim('lamp',side*8.25,15.02,z,.36,.24,.36)
+        for z in (-96,-32,32,96):
+            trim('steelblue',side*6.4,6.8,z,.7,13.6,.7)
+            trim('mortar',side*6.4,13.12,z,2.0,.36,2.0)
+            line('mortar',(side*6.4,7.4,z),(side*8.4,13.1,z),.32)
+    for z in range(-112,113,16):
+        trim('pearl',0,13.72,z,.14,.035,5.3)
+    model('expressway_bridge')
+    # Deeper piers for the water crossings, retaining the same deck and rails.
+    instance('expressway', 'expressway_bridge', 0, 0, 0)
+    prefabs['expressway_bridge'] = [list(part) for part in prefabs['expressway']]
+    for z in (-112,-56,0,56,112):
+        trim('steelblue',0,6.2,z,1.3,12.4,1.3)
+        trim('mortar',0,13.08,z,2.4,.48,2.4)
+    model('expressway_ramp')
+    # Long, shallow 8% approach between street height and the elevated deck.
+    part('slab','asphalt',0,7.0,0,13.5,.42,176,.16)
+    for side in (-1,1):
+        line('steel',(side*6.6,.45,-87),(side*6.6,13.6,87),.34)
+        trim('yellow',side*6.2,7.1,0,.12,.08,174,.16)
+    for z in (-64,-32,0,32,64):
+        trim('steelblue',0,3.3,z,1.3,6.6,1.3)
+
+    # Metro curve and station access concourse are reusable island-level prefabs.
+    model('station_concourse')
+    part('slab','concrete',0,.14,0,8,.28,26)
+    for side in (-1,1):
+        trim('steel',side*3.8,1.35,0,.16,2.7,26)
+        trim('glass',side*3.66,1.4,0,.08,2.3,25)
+    trim('tube',0,2.84,0,7.8,.13,25)
 
 
 def facade(name, width, floors, wall, accent, kind):
@@ -617,6 +659,15 @@ def street():
     trim('cream',0,1.136,-1.99,.504,.156,.502)
     for y in [.53,.976]:
         line('steel',(0,y,-2),(0,y,2),.074)
+    model('boulevard')
+    part('slab','asphalt',0,-.116,0,16,.205,54.014)
+    for side in (-1,1):
+        part('slab','pearl',side*7.45,.003,0,.13,.033,54)
+        trim('yellow',side*1.0,.015,0,.16,.038,54)
+    trim('grass',0,.015,0,1.3,.045,54)
+    for z in (-22,-8,8,22):
+        trim('lamp',-6.2,5.2,z,.25,.25,.25)
+        trim('lamp',6.2,5.2,z,.25,.25,.25)
     model('road')
     part('slab','asphalt',0,-.116,0,10,.205,54.014)
     for s in [-1,1]:
@@ -629,16 +680,37 @@ def street():
     part('slab','asphalt',0,-.116,0,10.01,.205,10.01)
     for i in range(8):
         part('slab','pearl',(i-3.5)*1.051,.002,3.364,.54,.02,2.121)
+    model('roundabout')
+    for j in range(12):
+        a=j*2*pi/12
+        x=16*cos(a);z=16*sin(a)
+        part('slab','asphalt',x,-.12,z,13,.22,20,0,0,a+pi/2)
+    part('slab','grass',0,-.02,0,15,.24,15)
+    for j in range(8):
+        a=j*pi/4
+        orb('leaf',6*cos(a),1.3,6*sin(a),1.2,1.8,1.2)
+    orb('lamp',0,2.2,0,1.15,2.2,1.15)
     model('square')
     part('slab','mortar',0,-.174,0,54.012,.332,54.012)
     model('field')
     part('slab','grass',0,-.174,0,54.012,.332,54.012)
     model('riverwalk')
     for s in [-1,1]:
-        part('slab','mortar',s*20.5,-.174,0,13.019,.332,54.013)
-        trim('sandstone',s*14.151,-1.6,0,.315,3.213,54)
+        part('slab','mortar',s*27.5,-.174,0,16.019,.332,64.013)
+        trim('sandstone',s*19.45,-1.6,0,.315,3.213,64)
+        trim('steel',s*20.4,.22,0,.12,.44,64)
+        for z in (-28,-14,0,14,28):
+            orb('lamp',s*20.4,1.1,z,.14,.14,.14)
     model('canal')
-    part('swell','water',0,-.895,0,28.17,.451,64.017)
+    part('swell','water',0,-.895,0,38.2,.451,64.017)
+    model('beach_strip')
+    part('slab','sandstone',0,-.14,0,28,.28,256)
+    part('slab','sandstone',0,-.285,0,26,.06,254)
+    trim('steel',12.6,.44,0,.18,.88,256)
+    trim('cream',12.25,.94,0,.18,.12,256)
+    for z in (-112,-80,-48,-16,16,48,80,112):
+        trim('lamp',-10.2,5.2,z,.22,.22,.22)
+        trim('steel',-12.5,.18,z,.1,.36,.1)
     model('road_approach')
     part('slab','asphalt',0,-.14,0,10.8,.34,27)
     model('bridge')
@@ -667,6 +739,41 @@ def street():
     part('bodywork','darkroof',0,.611,0,1.511,.117,4.097)
     for z in [-.97,0,.97]:
         trim('stucco',0,.728,z,1.491,.146,.346)
+
+    model('water_scooter')
+    part('bodywork','red',0,-.05,0,.92,.36,2.8)
+    part('bodywork','teal',0,.18,-.22,.72,.38,1.58)
+    part('pad','black',0,.38,-.08,.54,.16,1.12)
+    part('pad','yellow',0,.22,.92,.48,.16,.86)
+    trim('silver',0,.54,.92,.1,.08,.52)
+    line('steel',(-.54,.53,.78),(-.54,.9,.93),.07)
+    line('steel',(.54,.53,.78),(.54,.9,.93),.07)
+    orb('lamp',0,.21,1.34,.24,.18,.16)
+    for side in (-1,1):
+        trim('silver',side*.36,.12,-.8,.12,.12,.65)
+    model('speedboat')
+    part('bodywork','navy',0,.12,0,2.6,.62,6.8)
+    part('bodywork','pearl',0,.48,.05,2.42,.32,5.7)
+    part('bodywork','teal',0,.73,-.35,1.72,.66,2.65)
+    part('cabin','window',0,.85,-.35,1.75,.52,2.6)
+    trim('black',0,1.17,-1.15,1.78,.13,1.05)
+    trim('silver',0,.91,2.8,1.12,.18,.16)
+    for side in (-1,1):
+        trim('red',side*1.16,.35,-2.25,.18,.19,.4)
+        trim('lamp',side*.84,.52,2.92,.32,.2,.12)
+
+    def fish_model(name,body,fin):
+        model(name)
+        orb(body,0,-.64,0,1.32,.42,.66,0,0,.12)
+        part('bodywork',fin,.93,-.64,-.01,.54,.11,.18,0,0,.28)
+        part('bodywork',fin,-.83,-.64,0,.38,.09,.68,0,0,.1)
+        orb('black',-.35,-.49,.51,.11,.11,.08)
+        line('pearl',(.25,-.53,.45),(.57,-.55,.4),.035)
+    fish_model('fish_tilapia','silver','teal')
+    fish_model('fish_catfish','navy','gold')
+    fish_model('fish_snakehead','green','yellow')
+    fish_model('fish_carp','gold','red')
+    fish_model('fish_gourami','teal','pink')
 
 
 # High-detail, separately editable Thai city assets. Blender 2.79b / Python 3.5.
@@ -1104,6 +1211,44 @@ def city_service_props():
     line('steel',(0,.36,0),(.2,.52,0),.045)
 
 
+def item_prefabs():
+    """Reusable high-detail floor pickups and inventory showcase models."""
+    model('item_food')
+    orb('cream',0,.08,0,.92,.12,.72)
+    orb('yellow',-.12,.22,-.06,.48,.15,.43)
+    orb('green',.21,.31,.03,.2,.09,.25)
+    orb('red',-.06,.32,.22,.16,.08,.14)
+    orb('ochre',.12,.29,-.19,.2,.08,.16)
+    model('item_medkit')
+    trim('cream',0,.44,0,1.05,.82,.72)
+    trim('red',0,.44,.38,.26,.78,.08)
+    trim('red',0,.44,.38,.8,.24,.08)
+    trim('silver',0,.88,0,1.08,.08,.74)
+    model('item_bottle')
+    part('bodywork','teal',0,.32,0,.38,.62,.38)
+    part('bodywork','glass',0,.67,0,.27,.18,.27)
+    trim('silver',0,.79,0,.2,.09,.2)
+    trim('yellow',0,.82,0,.22,.06,.22)
+    model('item_chair')
+    trim('red',0,.67,0,.8,.16,.78)
+    trim('red',0,1.12,-.31,.8,.96,.16)
+    for x in (-.31,.31):
+        for z in (-.29,.29):
+            line('steel',(x,.08,z),(x,.6,z),.09)
+    model('item_stone')
+    orb('mortar',0,.26,0,.74,.48,.6,.12,.2,.18)
+    orb('silver',-.22,.42,.08,.22,.11,.18,.1,.1,.3)
+    model('item_golden_crate')
+    trim('gold',0,.48,0,1.0,.96,1.0)
+    for x in (-.32,.32):
+        trim('yellow',x,.48,.51,.12,.88,.06)
+        trim('yellow',x,.48,-.51,.12,.88,.06)
+    for z in (-.32,.32):
+        trim('yellow',.51,.48,z,.06,.88,.12)
+        trim('yellow',-.51,.48,z,.06,.88,.12)
+    orb('lamp',0,1.08,0,.25,.16,.25)
+
+
 def place_district_specials(place,town,x,z):
     specials={
     0:[('seven_store','seven_eleven',-17,-13),('thai_restaurant','restaurant_interior',18,-13),('bank','bank_interior',-17,15),('petrol_pump','gas_station',18,15)],
@@ -1152,15 +1297,17 @@ WORLD_ROWS = 80
 WORLD_ZONE_SIZE = 256
 WORLD_ORIGIN_X = -6400
 WORLD_ORIGIN_Z = -6400
-WORLD_REVISION = 3
+WORLD_REVISION = 4
 SITES = [(10,16),(30,16),(50,16),(70,16),
          (10,64),(30,64),(50,64),(70,64)]
-# Organic coastlines create eight physically separated islands with true ocean gaps.
+# Eight differently scaled island landmasses, arranged as a scattered GTA-style
+# archipelago instead of eight identical rectangles. Existing school/city hubs
+# keep their original logical IDs and coordinates.
 ISLANDS = [
-    (10,16,8.7,12.5,.15),(30,16,8.3,12.6,1.05),
-    (50,16,8.5,12.0,2.15),(70,16,8.6,12.7,3.05),
-    (10,64,8.2,11.9,4.05),(30,64,8.6,12.4,5.10),
-    (50,64,8.4,12.7,6.00),(70,64,8.5,12.1,6.90),
+    (10,16,8.8,13.4,.15),(30,16,9.6,12.2,1.05),
+    (50,16,8.1,10.6,2.15),(70,16,9.0,13.3,3.05),
+    (10,64,8.0,10.2,4.05),(30,64,9.8,9.4,5.10),
+    (50,64,9.1,11.7,6.00),(70,64,7.6,9.2,6.90),
 ]
 RIVER_COLUMNS = {0:16,5:24}
 RAIL_CITIES = tuple(range(8))
@@ -1188,14 +1335,43 @@ def district(x,z):
         dx=(x-cx)/rx
         dz=(z-cz)/rz
         a=math.atan2(dz,dx)
-        coast=1.0 + .075*math.sin(3*a+phase) + .042*math.sin(7*a-phase*.7) + .022*math.cos(11*a+phase)
+        coast=1.0 + .105*math.sin(3*a+phase) + .061*math.sin(7*a-phase*.7) + .034*math.cos(11*a+phase)
+        # Different bay and headland profiles give each island its own coastline.
+        coast += .038*math.sin(2*a+phase*.8) + .018*math.cos(5*a-phase)
         if city in (0,5):
-            coast -= .06*math.exp(-((a-1.1)**2)/.18)
+            coast -= .10*math.exp(-((a-1.1)**2)/.18)
         if city in (2,7):
-            coast += .045*math.sin(2*a+phase)
+            coast += .065*math.sin(2*a+phase)
+        if city in (1,6):
+            coast -= .045*math.exp(-((a+2.2)**2)/.12)
         if math.sqrt(dx*dx+dz*dz) <= coast:
             return city
     return -1
+
+
+SUBDISTRICTS = [
+    ['ริมน้ำเก่า','ตลาดกลาง','ย่านสำนักงาน','ชุมชนท่าเรือ'],
+    ['ย่านธุรกิจ','หมู่บ้านตะวันตก','เขตมหาวิทยาลัย','ย่านสถานี'],
+    ['เยาวราชเก่า','ตลาดกลางคืน','ย่านอาหาร','เขตวัฒนธรรม'],
+    ['หมู่บ้านจัดสรร','ศูนย์การค้า','โซนพักอาศัย','ย่านสถานี'],
+    ['หมู่บ้านชนบท','ตลาดเกษตร','เขตสวน','ชุมชนริมนา'],
+    ['ท่าเรือประมง','ตลาดปลา','ชุมชนชายฝั่ง','ย่านอาหารทะเล'],
+    ['เขตโรงเรียน','สนามกีฬา','หอพักนักเรียน','ย่านฝึกซ้อม'],
+    ['เขตโรงงาน','คลังสินค้า','ย่านซ่อมรถ','ท่าเทียบสินค้า']
+]
+
+
+def subdistrict(gx,gz,town):
+    sx,sz=SITES[town]
+    dx=gx-sx
+    dz=gz-sz
+    if abs(dx)>4:
+        index=0 if dx<0 else 2
+    elif abs(dz)>4:
+        index=1 if dz<0 else 3
+    else:
+        index=(abs(dx)+abs(dz))%4
+    return SUBDISTRICTS[town][index]
 
 
 def bridge_axis(x,z):
@@ -1242,7 +1418,8 @@ def tile(name, town, center=False, rural=False, variant=0, river=False):
             square=center and not(ix or iz)
             water=river and ix==0
             place('junction',x-32,z-32)
-            place('road',x-32,z)
+            avenue = (not rural and (ix == 0 or iz == 0))
+            place('boulevard' if avenue else 'road',x-32,z)
             if water:
                 # A separate raised cross-road carries traffic over the canal.
                 place('road_bridge_small',x,z-32,pi/2,1,'',0)
@@ -1250,18 +1427,40 @@ def tile(name, town, center=False, rural=False, variant=0, river=False):
                 place('canal',x,z)
                 for j in range(-5,6):
                     if j not in (2,-3):
-                        place('quay',x-14.43,z+4*j,0,1,'',.24)
+                        place('quay',x-21.0,z+4*j,0,1,'',.24)
+                        place('quay',x+21.0,z+4*j,0,1,'',.24)
+                species=['fish_tilapia','fish_catfish','fish_snakehead','fish_carp','fish_gourami']
+                for j in range(5):
+                    place(species[(j+town+variant)%len(species)],
+                          x-10+j*5,z-21+(j%2)*13,(j*.7)%pi,.82+.12*(j%3),'',0)
                 if town==5:
-                    place('boat',x+6,z-10,0,.89)
+                    place('boat',x+7,z-12,0,.89)
+                    if variant%2==0:
+                        place('water_scooter',x-7,z+14,0,.92,'สกูตเตอร์น้ำ • JETSKI',0)
+                        place('speedboat',x+7,z+22,0,.85,'เรือเร็ว • BOAT',0)
             else:
-                place('road',x,z-32,pi/2)
+                place('boulevard' if avenue else 'road',x,z-32,pi/2)
                 place('field' if rural else 'square',x,z)
-            if not rural and ix==0 and town in RAIL_CITIES:
-                for dz in [-16,16]:
-                    place('track',x-32,z+dz,0,1,'',0)
+            if square and not rural:
+                place('roundabout',x,z,0,1,'วงเวียน '+TOWNS[town],0)
+            if not rural and town in RAIL_CITIES:
+                # A cross-island metro grid. Both track axes sit clear of road lanes.
+                if ix == 0:
+                    for dz in [-16,16]:
+                        place('track',x-46,z+dz,0,1,'',0)
+                if iz == 0:
+                    for dx in [-16,16]:
+                        place('track',x+dx,z-46,pi/2,1,'',0)
                 if square:
-                    place('platform',x-36,z,0,1,'สถานี '+TOWNS[town])
-                    place('station_stairs',x-36,z,0,1,'ทางขึ้นสถานีรถไฟฟ้า')
+                    place('platform',x-46,z,0,1,'สถานี '+TOWNS[town])
+                    place('station_stairs',x-46,z,0,1,'ทางขึ้นสถานีรถไฟฟ้า')
+                    place('station_concourse',x-68,z+31,0,1,'ทางเข้าสถานี',0)
+            if square and center and not rural:
+                # Elevated expressway flyover above the main boulevard.
+                place('expressway',x-32,z,0,1,'ทางด่วน '+TOWNS[town],0)
+                place('expressway',x,z-32,pi/2,1,'',0)
+                place('expressway_ramp',x-32,z+216,0,1,'ทางลงทางด่วน',0)
+                place('expressway_ramp',x-32,z-216,pi,1,'ทางขึ้นทางด่วน',0)
             if not rural and local_rand.random()<.78:
                 for dz in [-24,8]:
                     place('utility',x-26.41,z+dz,0,1,'',.22)
@@ -1322,6 +1521,23 @@ def world():
         x=WORLD_ORIGIN_X+gx*WORLD_ZONE_SIZE+WORLD_ZONE_SIZE*.5
         z=WORLD_ORIGIN_Z+gz*WORLD_ZONE_SIZE+WORLD_ZONE_SIZE*.5
         data['sites'].append([x,z])
+        data['jobSites'][str(i)] = {
+            'foodPickup':[x+18,z-13],
+            'pizzaPickup':[x-17,z-13],
+            'parcelPickup':[x+18,z+15],
+            'wood':[x-27,z+48],
+            'farm':[x+27,z+48],
+            'art':[x-27,z-48],
+            'transport':[x+27,z-48],
+            'garage':[x+58,z+48],
+            'jobBoard':[x+8,z+27],
+            'restaurantPoints':[
+                [x+18,z-13],[x-17,z-13],[x-17,z+15],[x+18,z+15]
+            ],
+            'deliveryPoints':[
+                [x-190,z-150],[x+192,z-144],[x-184,z+176],[x+190,z+182]
+            ],
+        }
         tile('main{}'.format(i),i,True,i==4,0,False)
         for variant in range(4):
             tile('zone{}v{}'.format(i,variant),i,False,i==4,variant,False)
@@ -1331,26 +1547,40 @@ def world():
     theme_park_tile('themepark3')
 
     data['tiles']['water']=[['canal',offset,0,0,4.25,'',0] for offset in (-110,-55,0,55,110)]
-    base_z=[['bridge',-32,0,0,1,'สะพานข้ามเกาะ',0]]
-    rail_z=base_z+[['rail_bridge',-32,0,0,1,'',0]]
+    shore_offsets = {
+        1: (-118,0,0), 2: (118,0,0), 4: (0,-118,pi/2), 8: (0,118,pi/2)
+    }
+    for mask in range(1,16):
+        shore = [list(part) for part in data['tiles']['water']]
+        for bit,(dx,dz,angle) in shore_offsets.items():
+            if mask & bit:
+                shore.append(['beach_strip',dx,dz,angle,1,'',0])
+        data['tiles']['shoreline{}'.format(mask)] = shore
+    base_z=[['bridge',-32,0,0,1,'สะพานข้ามเกาะ',0],
+            ['expressway_bridge',-32,0,0,1,'',0]]
+    rail_z=base_z+[['rail_bridge',-46,0,0,1,'',0]]
     data['tiles']['bridgeZ']=rail_z
     data['tiles']['bridgeZRoad']=base_z
     data['tiles']['bridgeZNorthApproach']=rail_z+[
         ['junction',-32,-160,0,1,'',0],['road_approach',-32,-141.5,0,1,'',0],
-        ['track',-32,-144,0,1,'',0]]
+        ['track',-46,-144,0,1,'',0]]
     data['tiles']['bridgeZSouthApproach']=rail_z+[
         ['junction',-32,160,0,1,'',0],['road_approach',-32,141.5,0,1,'',0],
-        ['track',-32,144,0,1,'',0]]
+        ['track',-46,144,0,1,'',0]]
     data['tiles']['bridgeZRoadNorthApproach']=base_z+[
         ['junction',-32,-160,0,1,'',0],['road_approach',-32,-141.5,0,1,'',0]]
     data['tiles']['bridgeZRoadSouthApproach']=base_z+[
         ['junction',-32,160,0,1,'',0],['road_approach',-32,141.5,0,1,'',0]]
-    base_x=[['bridge',0,-32,pi/2,1,'สะพานข้ามเกาะ',0]]
+    base_x=[['bridge',0,-32,pi/2,1,'สะพานข้ามเกาะ',0],
+            ['rail_bridge',0,-46,pi/2,1,'',0],
+            ['expressway_bridge',0,-32,pi/2,1,'',0]]
     data['tiles']['bridgeX']=base_x
     data['tiles']['bridgeXWestApproach']=base_x+[
-        ['junction',-160,-32,pi/2,1,'',0],['road_approach',-141.5,-32,pi/2,1,'',0]]
+        ['junction',-160,-32,pi/2,1,'',0],['road_approach',-141.5,-32,pi/2,1,'',0],
+        ['track',-144,-46,pi/2,1,'',0]]
     data['tiles']['bridgeXEastApproach']=base_x+[
-        ['junction',160,-32,pi/2,1,'',0],['road_approach',141.5,-32,pi/2,1,'',0]]
+        ['junction',160,-32,pi/2,1,'',0],['road_approach',141.5,-32,pi/2,1,'',0],
+        ['track',144,-46,pi/2,1,'',0]]
 
     for ob in list(scene.objects):
         scene.objects.unlink(ob)
@@ -1385,9 +1615,15 @@ def world():
                     for key,dx,dz,rotation,scale,sign,solid in data['tiles'][name]:
                         instance(key,None,x+dx,0,z+dz,rotation,scale)
                 else:
-                    for offset in (-110,-55,0,55,110):
-                        instance('canal',None,x+offset,0,z,0,4.25)
-                data['zones'].append([name,x,z,0])
+                    mask=0
+                    if district(gx-1,gz)>=0: mask|=1
+                    if district(gx+1,gz)>=0: mask|=2
+                    if district(gx,gz-1)>=0: mask|=4
+                    if district(gx,gz+1)>=0: mask|=8
+                    name='shoreline{}'.format(mask) if mask else 'water'
+                    for key,dx,dz,rotation,scale,sign,solid in data['tiles'][name]:
+                        instance(key,None,x+dx,0,z+dz,rotation,scale)
+                data['zones'].append([name,x,z,0,'ocean'])
                 continue
             if town==3 and gx==SITES[3][0]+3 and gz==SITES[3][1]:
                 name='themepark3'
@@ -1400,7 +1636,13 @@ def world():
                 variant=(gx*31+gz*17+town*13)%4
                 name='zone{}v{}'.format(town,variant)
             instance(name,None,x,0,z)
-            data['zones'].append([name,x,z,town])
+            # Aerial road bridges join the centre of each island to its cross-island network.
+            sx,sz=SITES[town]
+            if gx==sx:
+                instance('expressway',None,x-32,0,z,0)
+            if gz==sz:
+                instance('expressway',None,x,0,z-32,pi/2)
+            data['zones'].append([name,x,z,town,subdistrict(gx,gz,town)])
     x,z=data['sites'][0]
     for key,dx,dz,y in [('taxi',-9,-3,0),('scooter',-3,1,0),('train',-12,-9,7.82)]:
         instance(key,None,x+dx,y,z+dz)
@@ -1411,6 +1653,7 @@ def world():
                 instance(name,None,p.x,p.y,p.z)
                 pose(name,p)
     pose('',Vector((x,0,z)))
+    apply_editor_overrides()
     sun=bpy.data.lamps.new('Morning sun','SUN')
     sun.use_nodes=True
     sun.node_tree.nodes['Emission'].inputs[1].default_value=4.2
@@ -1431,10 +1674,55 @@ def world():
     bpy.data.libraries.write(os.path.join(OUT,'SchoolOfRock279.blend'),
                              set([scene,library]+list(groups.values())),fake_user=True,compress=True)
 
+def apply_editor_overrides():
+    """Merge Blender Building Editor placements into the streamed world pack."""
+    path = os.path.join(OUT, 'building_overrides.json')
+    applied = []
+    if not os.path.isfile(path):
+        data['editorPlacements'] = applied
+        return
+    with open(path, 'r') as handle:
+        records = json.load(handle)
+    for record in records:
+        prefab = record.get('prefab')
+        if prefab not in prefabs:
+            print('Building Editor: unknown prefab {}'.format(prefab))
+            continue
+        position = record.get('position', [])
+        if len(position) != 3:
+            continue
+        x,y,z = [float(v) for v in position]
+        if not all(math.isfinite(v) for v in (x,y,z)):
+            continue
+        gx = int(math.floor((x-WORLD_ORIGIN_X)/WORLD_ZONE_SIZE))
+        gz = int(math.floor((z-WORLD_ORIGIN_Z)/WORLD_ZONE_SIZE))
+        if gx < 0 or gx >= WORLD_COLUMNS or gz < 0 or gz >= WORLD_ROWS:
+            print('Building Editor: object outside world {}'.format(record.get('name','')))
+            continue
+        index = gz*WORLD_COLUMNS+gx
+        zone = data['zones'][index][0]
+        if zone not in data['tiles']:
+            continue
+        cx = WORLD_ORIGIN_X+gx*WORLD_ZONE_SIZE+WORLD_ZONE_SIZE*.5
+        cz = WORLD_ORIGIN_Z+gz*WORLD_ZONE_SIZE+WORLD_ZONE_SIZE*.5
+        yaw = float(record.get('yaw',0.0))
+        scale = max(.1,min(8.0,float(record.get('scale',1.0))))
+        sign = str(record.get('sign',''))
+        entry = [prefab,x-cx,z-cz,yaw,scale,sign,0]
+        data['tiles'][zone].append(entry)
+        instance(prefab,None,x,y,z,yaw,scale)
+        applied.append({
+            'prefab':prefab,'position':[x,y,z],'yaw':yaw,
+            'scale':scale,'zone':[gx,gz],'name':record.get('name','')
+        })
+    data['editorPlacements'] = applied
+    print('Building Editor: merged {} placements'.format(len(applied)),flush=True)
+
+
 def main():
     import traceback
-    stages = [('forms', forms), ('student', student), ('transit', transit),
-              ('street', street), ('world', world)]
+    stages = [('forms',forms),('student',student),('transit',transit),
+              ('street',street),('items',item_prefabs),('world',world)]
     for stage_name, stage_fn in stages:
         print('BUILD STAGE START: {}'.format(stage_name), flush=True)
         try:
@@ -1455,7 +1743,8 @@ def main():
                 'gacha_machine','slot_machine','ferris_wheel','roller_coaster','carousel',
                 'park_gate','park_lamp','park_board','road_bridge_small','sedan','sports_car',
                 'pickup_truck','weapon_pistol','weapon_revolver','weapon_smg','weapon_rifle',
-                'weapon_shotgun','weapon_sniper','weapon_bat','weapon_knife','weapon_grenade'):
+                'weapon_shotgun','weapon_sniper','weapon_bat','weapon_knife','weapon_grenade',
+                'item_food','item_medkit','item_bottle','item_chair','item_stone','item_golden_crate'):
         assert key in prefabs
     assert 'themepark3' in data['tiles']
     assert all(len(k[2])%3==0 for k in data['meshes'].values())

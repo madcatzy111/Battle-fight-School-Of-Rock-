@@ -82,7 +82,7 @@ export function lobby(onData, notice) {
         team: m.team === 1 ? 1 : 0,
         cap: !!m.cap,
         bag: !!m.bag,
-        ride: m.ride === 1 ? 1 : m.ride === 2 ? 2 : 0,
+        ride: [1,2,3,4].includes(m.ride) ? m.ride : 0,
         stamp: Number.isSafeInteger(m.stamp) ? m.stamp : 0,
         target: typeof m.target === 'string' ? m.target.slice(0, 80) : '',
         flag: Number.isInteger(m.flag) ? m.flag : -1,

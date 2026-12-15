@@ -10,7 +10,7 @@ export const jobs = [
   'ขนส่งทางไกล',
   'เข้าเวรอู่',
 ]
-export const loot = ['ไม้หน้าสาม', 'ขวด', 'เก้าอี้', 'ก้อนหิน']
+export const loot = ['ไม้หน้าสาม','ขวด','เก้าอี้','ก้อนหิน','Glock 17','Colt','ไม้เบสบอล']
 export const shop = [
   'Colt',
   'Glock 17',
@@ -139,6 +139,7 @@ export function validState(v) {
     Math.max(Math.abs(v.x), Math.abs(v.z)) <= 15000 &&
     v.hp >= 0 &&
     v.hp <= 500 &&
+    (v.ride === undefined || [0,1,2,3,4].includes(v.ride)) &&
     typeof v.crew === 'string' &&
     v.crew.length <= 14 &&
     [0, 1, 2, 3].includes(v.mode)

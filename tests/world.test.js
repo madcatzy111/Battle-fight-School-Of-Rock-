@@ -15,14 +15,28 @@ test('80 × 80 extended world preserves the eight original city destinations', a
   assert.equal(world.zoneSize, 256)
   assert.deepEqual([world.originX, world.originZ, world.maxX, world.maxZ], [-6400, -6400, 14080, 14080])
   assert.equal(db.sites.length, 8)
-  assert.equal(db.world.revision, 3)
+  assert.equal(Object.keys(db.jobSites).length,8)
+  for(const site of Object.values(db.jobSites)){
+    assert.equal(site.restaurantPoints.length,4)
+    assert.equal(site.deliveryPoints.length,4)
+    assert.equal(site.jobBoard.length,2)
+    for(const point of [...site.restaurantPoints,...site.deliveryPoints,site.jobBoard])
+      assert.equal(point.length,2)
+  }
+  assert.ok(db.zones.some((zone)=>zone.length>=5&&typeof zone[4]==='string'))
+  assert.ok(Object.keys(db.tiles).some(name=>name.startsWith('shoreline')))
+  assert.equal(db.world.revision, 4)
   assert.equal(db.world.islands.length, 8)
   assert.ok(db.zones.some(([key]) => key === 'themepark3'))
   for (const key of ['spawn_hub','spawn_garage','topup_counter','advertising_board',
     'staff_kiosk','gacha_machine','slot_machine','ferris_wheel','roller_coaster',
     'carousel','park_gate','park_lamp','park_board','road_bridge_small','sedan',
     'sports_car','pickup_truck','weapon_pistol','weapon_revolver','weapon_smg',
-    'weapon_rifle','weapon_shotgun','weapon_sniper','weapon_bat','weapon_knife','weapon_grenade'])
+    'weapon_rifle','weapon_shotgun','weapon_sniper','weapon_bat','weapon_knife','weapon_grenade',
+    'boulevard','roundabout','expressway','expressway_bridge','expressway_ramp',
+    'station_concourse','beach_strip','water_scooter','speedboat','fish_tilapia',
+    'fish_catfish','fish_snakehead','fish_carp','fish_gourami',
+    'item_food','item_medkit','item_bottle','item_chair','item_stone','item_golden_crate'])
     assert.ok(db.models[key], key)
   for (const [i, [x, z]] of db.sites.entries()) {
     const location = zoneAt(world, x, z)
@@ -41,8 +55,10 @@ test('80 × 80 extended world preserves the eight original city destinations', a
   assert.ok(db.models.rail_bridge)
   assert.ok(db.models.station_stairs)
   assert.ok(db.models.road_approach)
-  assert.ok(db.tiles.bridgeZ.some(([key, x]) => key === 'rail_bridge' && x === -32))
-  assert.ok(db.tiles.bridgeX.some(([key, x, z]) => key === 'bridge' && x === 0 && z === -32))
+  assert.ok(db.tiles.bridgeZ.some(([key,x])=>key==='rail_bridge'&&x===-46))
+  assert.ok(db.tiles.bridgeX.some(([key,x,z])=>key==='rail_bridge'&&x===0&&z===-46))
+  assert.ok(db.tiles.bridgeZ.some(([key])=>key==='expressway_bridge'))
+  assert.ok(db.tiles.bridgeX.some(([key])=>key==='expressway_bridge'))
   assert.ok(Object.entries(db.tiles).some(([name,tile]) => name.startsWith('bridgeZ') && tile.some(([key])=>key==='road_approach')))
   assert.ok(Object.entries(db.tiles).some(([name,tile]) => name.startsWith('bridgeX') && tile.some(([key])=>key==='road_approach')))
   assert.ok(Object.keys(db.tiles).some(name=>name.startsWith('river0v')))
@@ -50,6 +66,15 @@ test('80 × 80 extended world preserves the eight original city destinations', a
   assert.ok(Object.keys(db.tiles).some(name=>name.startsWith('zone0v')))
   assert.ok(Object.keys(db.tiles).some(name=>name.startsWith('zone2v')))
   assert.ok(Object.values(db.tiles).some(tile => tile.some(([key]) => key === 'station_stairs')))
+  assert.ok(db.tiles.main0.some(([key,x])=>key==='platform'&&x===-46))
+  assert.ok(db.tiles.main0.some(([key,x])=>key==='station_stairs'&&x===-46))
+  assert.ok(db.tiles.main0.some(([key])=>key==='expressway'))
+  assert.ok(db.tiles.main0.some(([key])=>key==='roundabout'))
+  assert.ok(db.tiles.main0.some(([key])=>key==='expressway_ramp'))
+  assert.ok(db.tiles.main0.some(([key,x])=>key==='station_concourse'&&x===-68))
+  for(const [name,tile] of Object.entries(db.tiles).filter(([name])=>name.startsWith('shoreline'))){
+    assert.ok(tile.some(([key])=>key==='beach_strip'),name)
+  }
   for (const [key, x, z] of db.zones) {
     assert.ok(db.tiles[key])
     assert.ok(x - 160 >= world.minX - 32 && x + 96 <= world.maxX - 32 &&
@@ -107,6 +132,9 @@ test('carry surplus XP, filter malformed state and respect teams', () => {
   assert.ok(!validState({ ...a, x: Infinity }))
   assert.ok(!validState({ ...a, school: 4 }))
   assert.ok(validState({ ...a, x: 9000, z: -9000 }))
+  assert.ok(validState({ ...a, ride: 3 }))
+  assert.ok(validState({ ...a, ride: 4 }))
+  assert.ok(!validState({ ...a, ride: 5 }))
   assert.ok(!canDuel(a, a))
   assert.ok(canDuel(a, { ...a, school: 1 }))
   assert.ok(!canDuel({ ...a, mode: 2 }, { ...a, school: 1, mode: 2 }))
@@ -127,10 +155,33 @@ test('game coordinates and navigation use Blender world metadata rather than sta
   assert.ok(play.includes('setWaypoint'))
   assert.ok(!play.includes('travel(...places[nearest])'))
   assert.ok(play.includes('safePedPosition'))
+  assert.ok(play.includes('radius=18+ring*10'))
+  assert.ok(play.includes('!water(point.x,point.z)'))
+  assert.ok(play.includes('const weapon=weaponModels[name]'))
+  assert.ok(play.includes('const itemModel=itemModels[name]'))
+  assert.ok(play.includes("'ข้าวกะเพรา':'item_food'"))
   assert.ok(play.includes('function shoot'))
+  assert.ok(play.includes('function water'))
+  const net=readFileSync(new URL('../src/game/net.js',import.meta.url),'utf8')
+  assert.ok(net.includes('[1,2,3,4].includes(m.ride)'))
+  assert.ok(play.includes('function startJob'))
+  assert.ok(play.includes('job.stage===\'delivery\''))
+  assert.ok(play.includes('function pauseJob'))
+  assert.ok(play.includes('function resumeQuest'))
+  assert.ok(play.includes('savedJob'))
   assert.ok(play.includes('wheelieUntil'))
 })
 
+test('Blender 2.79 Building Editor exports placements back into the streamed game pack', () => {
+  const builder=readFileSync(new URL('../blender/2_79/build_world_assets.py',import.meta.url),'utf8')
+  const editor=readFileSync(new URL('../blender/2_79/building_editor.py',import.meta.url),'utf8')
+  assert.ok(builder.includes('def apply_editor_overrides()'))
+  assert.ok(builder.includes('building_overrides.json'))
+  assert.ok(editor.includes('SOR_OT_place_prefab'))
+  assert.ok(editor.includes('SOR_OT_duplicate_prefab'))
+  assert.ok(editor.includes('SOR_OT_export_placements'))
+  assert.doesNotMatch(editor,/^\s*(prefab|filepath)\s*:/m)
+})
 test('authoring script uses only direct 2.79 data APIs', () => {
   const code = readFileSync(new URL('../blender/2_79/build_world_assets.py', import.meta.url), 'utf8')
   assert.doesNotMatch(code, /bpy[.]ops|active_object/)
@@ -146,6 +197,24 @@ test('authoring script uses only direct 2.79 data APIs', () => {
     assert.ok(code.includes(name))
 })
 
+
+test('combat aim, focus slow motion, grapple, breakdance and automatic healing are wired', async () => {
+  const play=(await import('../src/game/play.js')).play.toString()
+  const view=(await import('../src/game/view.js')).pose.toString()
+  const controls=readFileSync(new URL('../src/game/controls.js',import.meta.url),'utf8')
+  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8')
+  assert.ok(play.includes('function toggleAim'))
+  assert.ok(play.includes('function toggleSlow'))
+  assert.ok(play.includes('function grapple'))
+  assert.ok(play.includes('function bboySpecial'))
+  assert.ok(play.includes('AUTO HEAL'))
+  assert.ok(play.includes('simDt=slowMode?dt*.34:dt'))
+  assert.ok(play.includes('aimMode ? 0.105 : 0.34'))
+  assert.ok(view.includes('flourish = style===6'))
+  assert.ok(view.includes('grapple = style===5'))
+  for(const key of ['KeyQ','KeyR','KeyG','KeyB'])assert.ok(controls.includes(key))
+  for(const id of ['reticle','focusFill','aim','slow','grapple'])assert.ok(html.includes('id="'+id+'"'))
+})
 
 test('combat training grows slowly to level 20 and increases max HP', async () => {
   const { awardCombatXp, combatXpNeeded, MAX_COMBAT_LEVEL } = await import('../src/game/rules.js')

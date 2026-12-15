@@ -19,8 +19,11 @@ async function init() {
     prev = performance.now()
   const taxi = view.mesh('sedan'),
     scooter = view.mesh('scooter'),
-    train = view.mesh('train')
-  view.scene.add(taxi, scooter, train)
+    train = view.mesh('train'),
+    waterScooter = view.mesh('water_scooter'),
+    boat = view.mesh('speedboat')
+  waterScooter.visible = boat.visible = false
+  view.scene.add(taxi, scooter, train, waterScooter, boat)
   function dress() {
     if (player) view.scene.remove(player.root)
     player = view.human(uniforms[state.school], hair[state.hair])
@@ -101,6 +104,8 @@ async function init() {
         scooter,
         taxi,
         train,
+        waterScooter,
+        boat,
         $,
         key,
         save,
