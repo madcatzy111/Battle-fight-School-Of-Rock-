@@ -31,6 +31,35 @@ export function Canal({ length=1800, width=22, depth=5.5, position=[0,0,0] as [n
   }),[])
   useFrame((_,delta)=>{waterMaterial.uniforms.uTime.value += Math.min(delta,.05)})
 
+  const canalGuardrails = useMemo(() => {
+    const group = new THREE.Group()
+    const metal = new THREE.MeshStandardMaterial({color:'#46565a',metalness:.72,roughness:.34})
+    const postSpacing = 4
+    const postCount = Math.ceil(length/postSpacing)-2
+    const posts = new THREE.InstancedMesh(new THREE.BoxGeometry(.13,1.05,.13),metal,Math.max(0,postCount*2))
+    const topRails = new THREE.InstancedMesh(new THREE.BoxGeometry(.13,.13,length),metal,2)
+    const midRails = new THREE.InstancedMesh(new THREE.BoxGeometry(.10,.10,length),metal,2)
+    const matrix = new THREE.Matrix4()
+    let postIndex = 0
+    for(const side of [-1,1]){
+      const railX = side*(width/2+3.1)
+      for(let z=-length/2+postSpacing;z<length/2-postSpacing;z+=postSpacing){
+        matrix.makeTranslation(railX,.98,z)
+        posts.setMatrixAt(postIndex++,matrix)
+      }
+      matrix.makeTranslation(railX,1.38,0)
+      topRails.setMatrixAt(side===-1?0:1,matrix)
+      matrix.makeTranslation(railX,.88,0)
+      midRails.setMatrixAt(side===-1?0:1,matrix)
+    }
+    posts.instanceMatrix.needsUpdate=true
+    topRails.instanceMatrix.needsUpdate=true
+    midRails.instanceMatrix.needsUpdate=true
+    posts.castShadow=true
+    group.add(posts,topRails,midRails)
+    return group
+  },[length,width])
+
   const canalLadders = useMemo(() => {
     const group = new THREE.Group()
     const ladderMaterial = new THREE.MeshStandardMaterial({color:'#d5d0bd',roughness:.78,metalness:.12})
@@ -85,6 +114,7 @@ export function Canal({ length=1800, width=22, depth=5.5, position=[0,0,0] as [n
     <mesh position={[0,-depth+.08,0]} receiveShadow>
       <boxGeometry args={[width-1,.16,length]}/><meshStandardMaterial color="#353d37" roughness={1}/>
     </mesh>
+    <primitive object={canalGuardrails}/>
     <primitive object={canalLadders}/>
   </group>
 }
