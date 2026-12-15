@@ -8,8 +8,11 @@ export const RIVERSIDE_ASSET_PLAN: WorldAssetPlacement[] = [
  {id:'school-of-rock-campus',model:MODEL_ASSETS.school,position:[0,0,0],rotation:0,scale:1.0,purpose:'landmark'},
  {id:'riverside-market',model:MODEL_ASSETS.marketStall,position:[-900,0,-1210],purpose:'landmark'},
  {id:'riverside-bus-stop',model:MODEL_ASSETS.busStop,position:[-600,0,-1430],rotation:Math.PI/2,purpose:'street-prop'},
- {id:'riverside-bridge',model:MODEL_ASSETS.canalBridge,position:[105,0,-1300],purpose:'landmark'},
+ {id:'riverside-bridge',model:MODEL_ASSETS.canalBridge,position:[-1434,0,0],purpose:'landmark'},
  {id:'riverside-palm-01',model:MODEL_ASSETS.palmTree,position:[-930,0,-1740],scale:1.2,purpose:'vegetation'},
  {id:'riverside-tree-02',model:MODEL_ASSETS.tropicalTree,position:[-870,0,-1350],scale:1.1,purpose:'vegetation'},
  {id:'riverside-scooter-display',model:MODEL_ASSETS.scooter,position:[-740,0,-1560],rotation:-Math.PI/2,purpose:'vehicle'},
+ {id:'city-convenience-store',model:MODEL_ASSETS.convenienceStore,position:[820,0,-940],purpose:'landmark'},
+ {id:'industrial-gas-station',model:MODEL_ASSETS.gasStation,position:[-1500,0,180],purpose:'landmark'},
+ {id:'industrial-electric-pole',model:MODEL_ASSETS.electricPole,position:[-1250,0,420],purpose:'street-prop'},
 ]
