@@ -335,6 +335,8 @@ def vehicle_interior(width=1.42, length=2.4):
 
 
 def transit():
+    # Register all trim, lamp and vehicle-finish materials before creating the expanded fleet.
+    detail_materials()
     model('scooter')
     wheels(True)
     part('bodywork','red',0,.575,-.372,.568,.373,.824)
