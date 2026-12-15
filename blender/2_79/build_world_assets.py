@@ -1211,6 +1211,44 @@ def city_service_props():
     line('steel',(0,.36,0),(.2,.52,0),.045)
 
 
+def item_prefabs():
+    """Reusable high-detail floor pickups and inventory showcase models."""
+    model('item_food')
+    orb('cream',0,.08,0,.92,.12,.72)
+    orb('yellow',-.12,.22,-.06,.48,.15,.43)
+    orb('green',.21,.31,.03,.2,.09,.25)
+    orb('red',-.06,.32,.22,.16,.08,.14)
+    orb('ochre',.12,.29,-.19,.2,.08,.16)
+    model('item_medkit')
+    trim('cream',0,.44,0,1.05,.82,.72)
+    trim('red',0,.44,.38,.26,.78,.08)
+    trim('red',0,.44,.38,.8,.24,.08)
+    trim('silver',0,.88,0,1.08,.08,.74)
+    model('item_bottle')
+    part('bodywork','teal',0,.32,0,.38,.62,.38)
+    part('bodywork','glass',0,.67,0,.27,.18,.27)
+    trim('silver',0,.79,0,.2,.09,.2)
+    trim('yellow',0,.82,0,.22,.06,.22)
+    model('item_chair')
+    trim('red',0,.67,0,.8,.16,.78)
+    trim('red',0,1.12,-.31,.8,.96,.16)
+    for x in (-.31,.31):
+        for z in (-.29,.29):
+            line('steel',(x,.08,z),(x,.6,z),.09)
+    model('item_stone')
+    orb('mortar',0,.26,0,.74,.48,.6,.12,.2,.18)
+    orb('silver',-.22,.42,.08,.22,.11,.18,.1,.1,.3)
+    model('item_golden_crate')
+    trim('gold',0,.48,0,1.0,.96,1.0)
+    for x in (-.32,.32):
+        trim('yellow',x,.48,.51,.12,.88,.06)
+        trim('yellow',x,.48,-.51,.12,.88,.06)
+    for z in (-.32,.32):
+        trim('yellow',.51,.48,z,.06,.88,.12)
+        trim('yellow',-.51,.48,z,.06,.88,.12)
+    orb('lamp',0,1.08,0,.25,.16,.25)
+
+
 def place_district_specials(place,town,x,z):
     specials={
     0:[('seven_store','seven_eleven',-17,-13),('thai_restaurant','restaurant_interior',18,-13),('bank','bank_interior',-17,15),('petrol_pump','gas_station',18,15)],
@@ -1683,8 +1721,8 @@ def apply_editor_overrides():
 
 def main():
     import traceback
-    stages = [('forms', forms), ('student', student), ('transit', transit),
-              ('street', street), ('world', world)]
+    stages = [('forms',forms),('student',student),('transit',transit),
+              ('street',street),('items',item_prefabs),('world',world)]
     for stage_name, stage_fn in stages:
         print('BUILD STAGE START: {}'.format(stage_name), flush=True)
         try:
