@@ -32,7 +32,7 @@ const FISHING_MARKET_BUILDINGS:BuildingBounds[]=[
   {x:2280,z:2250,halfWidth:6.5,halfDepth:4.5}
 ]
 
-const FISHING_RESTAURANTS:BuildingBounds[]=[
+const FISHING_COLD_STORAGE:BuildingBounds[]=[\n  {x:2030,z:1850,halfWidth:14,halfDepth:10}\n]\n\nconst FISHING_RESTAURANTS:BuildingBounds[]=[
   {x:2180,z:1650,halfWidth:9,halfDepth:11},
   {x:2180,z:2050,halfWidth:9,halfDepth:11}
 ]
@@ -61,7 +61,7 @@ function isBlocked(x:number,z:number,radius:number):boolean {
     const dx=x-closestX,dz=z-closestZ
     return dx*dx+dz*dz<radius*radius
   }
-  if(CAMPUS_BUILDINGS.some(test)||RIVERSIDE_BUILDINGS.some(test)||FISHING_MARKET_BUILDINGS.some(test)||FISHING_COTTAGES.some(test)||FISHING_RESTAURANTS.some(test))return true
+  if(CAMPUS_BUILDINGS.some(test)||RIVERSIDE_BUILDINGS.some(test)||FISHING_MARKET_BUILDINGS.some(test)||FISHING_COTTAGES.some(test)||FISHING_RESTAURANTS.some(test)||FISHING_COLD_STORAGE.some(test))return true
   const gx=Math.max(0,Math.min(ZONE_COLUMNS-1,Math.floor((x+WORLD_HALF_X)/ZONE_SIZE)))
   const gz=Math.max(0,Math.min(ZONE_ROWS-1,Math.floor((z+WORLD_HALF_Z)/ZONE_SIZE)))
   for(let zoneZ=Math.max(0,gz-1);zoneZ<=Math.min(ZONE_ROWS-1,gz+1);zoneZ++){
