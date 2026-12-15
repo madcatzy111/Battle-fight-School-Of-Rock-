@@ -1743,7 +1743,8 @@ def main():
                 'gacha_machine','slot_machine','ferris_wheel','roller_coaster','carousel',
                 'park_gate','park_lamp','park_board','road_bridge_small','sedan','sports_car',
                 'pickup_truck','weapon_pistol','weapon_revolver','weapon_smg','weapon_rifle',
-                'weapon_shotgun','weapon_sniper','weapon_bat','weapon_knife','weapon_grenade'):
+                'weapon_shotgun','weapon_sniper','weapon_bat','weapon_knife','weapon_grenade',
+                'item_food','item_medkit','item_bottle','item_chair','item_stone','item_golden_crate'):
         assert key in prefabs
     assert 'themepark3' in data['tiles']
     assert all(len(k[2])%3==0 for k in data['meshes'].values())
