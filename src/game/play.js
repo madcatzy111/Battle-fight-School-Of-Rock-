@@ -1,10 +1,13 @@
-import { Vector3 } from 'three'
+import { BoxGeometry, CanvasTexture, CylinderGeometry, Group, Mesh, MeshStandardMaterial, PlaneGeometry, Vector3 } from 'three'
 import { uniforms, pose } from './view.js'
 import { bind } from './controls.js'
 import { lobby } from './net.js'
 import { sound } from './sound.js'
 import {
   attend,
+  awardCombatXp,
+  combatDamage,
+  combatXpNeeded,
   canDuel,
   clamp,
   courses,
@@ -25,6 +28,87 @@ const timeString = (m) =>
 const modes = ['โลกอิสระ', 'Battle Royale', '4 vs 4', 'แข่งรถ']
 const rivals = ['นักเลงข้างถนน', 'เด็กแว้น', 'แก๊งขาสั้น', 'แก๊งมาเฟีย', 'หัวหน้าแก๊ง']
 const tabs = ['ตัวละคร', 'แผนที่', 'โรงเรียน', 'งาน RP', 'ร้านค้า', 'อุปกรณ์', 'แก๊ง', 'แข่งขัน', 'ตลาด']
+
+function buildGym(scene, site, index) {
+  const root = new Group()
+  const accent = ['#e3a33a', '#4e91bf', '#c85b4b', '#55a58b'][index % 4]
+  const concrete = new MeshStandardMaterial({ color: '#727a7c', roughness: 0.94 })
+  const wall = new MeshStandardMaterial({ color: '#273746', roughness: 0.83 })
+  const trim = new MeshStandardMaterial({ color: accent, metalness: 0.22, roughness: 0.54 })
+  const dark = new MeshStandardMaterial({ color: '#151b23', roughness: 0.72 })
+  const rubber = new MeshStandardMaterial({ color: '#a83d3d', roughness: 0.9 })
+  const metal = new MeshStandardMaterial({ color: '#7d898e', metalness: 0.78, roughness: 0.3 })
+  const box = (w, h, d, x, y, z, material) => {
+    const mesh = new Mesh(new BoxGeometry(w, h, d), material)
+    mesh.position.set(x, y, z)
+    mesh.castShadow = mesh.receiveShadow = true
+    root.add(mesh)
+    return mesh
+  }
+  const cylinder = (radiusTop, radiusBottom, height, x, y, z, material) => {
+    const mesh = new Mesh(new CylinderGeometry(radiusTop, radiusBottom, height, 14), material)
+    mesh.position.set(x, y, z)
+    mesh.castShadow = mesh.receiveShadow = true
+    root.add(mesh)
+    return mesh
+  }
+  box(16, 0.32, 14, 0, 0.12, 0, concrete)
+  box(16, 0.38, 14, 0, 4.05, 0, wall)
+  box(16, 3.55, 0.48, 0, 2.0, -6.78, wall)
+  box(0.48, 3.55, 14, -7.78, 2.0, 0, wall)
+  box(0.48, 3.55, 14, 7.78, 2.0, 0, wall)
+  box(5.15, 3.55, 0.48, -5.42, 2.0, 6.78, wall)
+  box(5.15, 3.55, 0.48, 5.42, 2.0, 6.78, wall)
+  for (const x of [-7.5, 7.5]) for (const z of [-6.5, 6.5]) cylinder(0.23, 0.23, 4.3, x, 2.1, z, trim)
+  box(15.9, 0.17, 0.34, 0, 3.68, 6.94, trim)
+  box(8.2, 0.23, 1.0, 0, 4.55, 7.0, trim)
+  const signCanvas = document.createElement('canvas')
+  signCanvas.width = 720
+  signCanvas.height = 132
+  const ctx = signCanvas.getContext('2d')
+  ctx.fillStyle = '#182532'
+  ctx.fillRect(0, 0, 720, 132)
+  ctx.fillStyle = accent
+  ctx.fillRect(0, 0, 12, 132)
+  ctx.fillStyle = '#fff4d8'
+  ctx.font = 'bold 58px Kanit, sans-serif'
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillText('SCHOOL FIGHT GYM', 370, 49)
+  ctx.font = '500 29px Kanit, sans-serif'
+  ctx.fillText('โรงฝึกทักษะการต่อสู้', 370, 98)
+  const signTexture = new CanvasTexture(signCanvas)
+  const sign = new Mesh(new PlaneGeometry(7.9, 1.45), new MeshStandardMaterial({ map: signTexture, roughness: 0.72 }))
+  sign.position.set(0, 4.55, 7.53)
+  root.add(sign)
+  for (let i = 0; i < 3; i++) {
+    const x = -4.2 + i * 4.2
+    cylinder(0.055, 0.055, 2.5, x, 2.55, -0.7, metal)
+    cylinder(0.58, 0.66, 1.75, x, 1.65, -0.7, rubber)
+    cylinder(0.48, 0.48, 0.12, x, 2.55, -0.7, dark)
+    box(1.2, 0.13, 1.15, x, 0.39, -0.7, dark)
+  }
+  // A small free-weight rack makes the room read as a real training space.
+  box(0.2, 1.7, 0.2, 5.4, 0.95, -3.2, metal)
+  box(0.2, 1.7, 0.2, 6.9, 0.95, -3.2, metal)
+  box(2.1, 0.12, 0.12, 6.15, 1.65, -3.2, metal)
+  for (const x of [5.55, 6.75]) cylinder(0.34, 0.34, 0.2, x, 1.65, -3.2, dark)
+  root.position.set(site[0] + 22, 0, site[1] + 20)
+  scene.add(root)
+  const center = { x: root.position.x, z: root.position.z }
+  return {
+    root,
+    bag: { x: center.x, z: center.z - 0.7 },
+    blocks(x, z) {
+      const dx = x - center.x, dz = z - center.z
+      const side = Math.abs(dx) > 7.15 && Math.abs(dx) < 8.5 && Math.abs(dz) < 6.9
+      const back = dz < -6.6 && dz > -8.4 && Math.abs(dx) < 7.5
+      const front = dz > 6.6 && dz < 8.4 && Math.abs(dx) > 2.65
+      return side || back || front
+    },
+  }
+}
+
 export function play({ db, view, player, scooter, taxi, train, $, key, save, profile, online }) {
   const p = Object.assign(initial(profile), save, profile),
     panel = $('panel'),
@@ -36,6 +120,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
   const places = db.sites,
     home = () => places[p.school],
     v = new Vector3()
+  const gyms = places.slice(0, 4).map((site, index) => buildGym(scene, site, index))
   const distance = (o) => hypot(p.x - o.x, p.z - o.z)
   let theta = -0.26,
     tilt = 0.65,
@@ -67,7 +152,10 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     job,
     match
   let wanted = 0,
+    wantedTime = 0,
+    wantedLook = null,
     police = null,
+    backupPolice = [],
     guide,
     station,
     topic = 0,
@@ -145,7 +233,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
   const ring = addModel('drop'),
     traffic = addModel('taxi')
   ring.visible = false
-  function actor(name, color, x, z, kind, hp = 100) {
+  function actor(name, color, x, z, kind, hp = 100, level = 1) {
     const variant = kind === 'peer' ? 0 : name.charCodeAt(name.length - 1) % 5
     const av = view.human(color, hairTones[variant]),
       tag = document.createElement('span')
@@ -156,7 +244,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     av.cap.visible = kind === 'guide' || kind === 'police'
     $('targets').append(tag)
     tag.style.setProperty('--c', color)
-    return { ...av, name, kind, x, z, tag, hp, max: hp, hit: -10, spawnX: x, spawnZ: z }
+    return { ...av, name, kind, x, z, tag, hp, max: hp, level, hit: -10, spawnX: x, spawnZ: z }
   }
   function erase(a) {
     if (!a) return
@@ -178,6 +266,9 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     player.bag.visible = p.bag
   }
   replaceAvatar()
+  function policeUnits() {
+    return [...(police ? [police] : []), ...backupPolice]
+  }
   function populate() {
     erase(guide)
     guide = null
@@ -211,7 +302,8 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     })
     if (!quest && !match) {
       clear(foes)
-      foes.push(actor(rivals[i % 4], '#a7263c', x - 1, z - 12, 'enemy', 60))
+      const level = Math.max(1, Math.min(20, 1 + Math.floor(i / 2)))
+      foes.push(actor(rivals[i % 4], '#a7263c', x - 1, z - 12, 'enemy', 105 + level * 18, level))
     }
   }
   function travel(x, z) {
@@ -317,6 +409,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       abs(x) > 2558 ||
       abs(z) > 2558 ||
       (ride && water(x, z)) ||
+      gyms.some((gym) => gym.blocks(x, z)) ||
       view.blockers.some(([a, b, w, h]) => abs(a - x) < w + radius && abs(b - z) < h + radius)
     )
   }
@@ -348,6 +441,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       theta = angle - PI
       notice('W / S เร่ง–ถอย • A / D เลี้ยว • E ลงรถ')
     }
+    updateDisguise()
   }
   function crime() {
     if (ride || match || quest || job) return
@@ -356,19 +450,60 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       ...view.nearby.filter((n) => ['inn', 'hall', 'mini', 'garage', 'cart'].includes(n.type)),
     ].find((n) => distance(n) < 3.5)
     if (!o || wanted > 0) return notice('เข้าใกล้ร้านหรือ NPC เมื่อไม่มีดาว')
-    if (o.kind === 'npc') o.flee = t + 7
+    if (o.kind === 'npc') {
+      if (!o.attacked) {
+        o.attacked = true
+        o.flee = t + 12
+        alertPolice('ทำร้ายชาวบ้าน', 1)
+      }
+      return notice('ชาวบ้านกำลังแจ้งตำรวจ')
+    }
     p.money += o.name === 'ธนาคาร' ? 480 : o.name === 'ร้านทอง' ? 310 : 125
-    alertPolice()
+    alertPolice('ก่อเหตุปล้นร้าน', 1)
   }
-  function alertPolice() {
-    wanted = 28
-    if (!police) police = actor('ตำรวจ', '#584234', p.x - 2, p.z + 10, 'police')
-    notice('ถูกตามจับ • ออกจากพื้นที่ให้พ้นระยะ')
+  function updateDisguise() {
+    if (!wanted || !wantedLook) return
+    if (p.uniform !== wantedLook.uniform || p.cap !== wantedLook.cap || ride !== wantedLook.ride) {
+      wanted = Math.max(1, wanted - 1)
+      wantedTime = Math.max(0, wantedTime - 15)
+      wantedLook = { uniform: p.uniform, cap: p.cap, ride }
+      notice('เปลี่ยนชุดหรือยานพาหนะแล้ว • ลดการจดจำของตำรวจ')
+    }
+  }
+  function alertPolice(reason = 'มีผู้แจ้งเหตุ', severity = 1) {
+    const witnesses = civilians.filter((n) => distance(n) < 28)
+    for (const witness of witnesses) {
+      witness.flee = t + 12
+      witness.reported = true
+    }
+    wanted = Math.min(5, Math.max(1, wanted + severity))
+    wantedTime = Math.max(wantedTime, 22 + wanted * 12)
+    if (!wantedLook) wantedLook = { uniform: p.uniform, cap: p.cap, ride }
+    const wantedNames = ['ตำรวจสายตรวจ', 'ตำรวจจราจร', 'ตำรวจชุดปฏิบัติการ', 'หน่วยปราบจลาจล', 'หน่วยพิเศษ']
+    const targetCount = Math.min(5, wanted)
+    while (policeUnits().length < targetCount) {
+      const i = policeUnits().length
+      const cop = actor(
+        wantedNames[Math.min(wanted - 1, wantedNames.length - 1)],
+        wanted >= 4 ? '#30394c' : '#584234',
+        p.x - 3 + i * 1.5,
+        p.z + 10 + i * 2,
+        'police',
+        125 + wanted * 38,
+        Math.min(20, wanted + 2),
+      )
+      if (!police) police = cop
+      else backupPolice.push(cop)
+    }
+    notice(`${reason} • ${'★'.repeat(wanted)} • หลบออกจากระยะสายตาตำรวจ`)
   }
   function release() {
-    erase(police)
+    for (const officer of policeUnits()) erase(officer)
     police = null
+    backupPolice = []
     wanted = 0
+    wantedTime = 0
+    wantedLook = null
   }
   function fail(reason) {
     clear(foes)
@@ -376,7 +511,8 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     quest = match = job = null
     mode = 0
     release()
-    p.hp = p.sp = 100
+    p.hp = p.maxHp || 220
+    p.sp = 100
     p.money = Math.max(0, p.money - 80)
     travel(...home())
     notice(reason + ' • กลับสถาบัน −฿80')
@@ -384,13 +520,14 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
   function hurt(n) {
     const shield = Math.min(n, p.armor)
     p.armor -= shield
-    p.hp = clamp(p.hp - n + shield)
+    p.hp = clamp(p.hp - n + shield, 0, p.maxHp || 220)
     $('profile').animate([{ filter: 'brightness(2) sepia(1)' }, { filter: 'none' }], 230)
     if (!p.hp) fail('หมดแรง')
   }
   function wave() {
     const j = quest.wave
     const n = j === 5 ? 1 : 1 + floor(j / 2)
+    const level = Math.min(20, Math.max(1, p.combatLevel + (j === 5 ? 2 : floor(j / 2))))
     for (let k = 0; k < n; k++) {
       const f = actor(
         rivals[j - 1],
@@ -398,7 +535,8 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
         p.x + (k - (n - 1) * 0.5) * 2.1,
         p.z - 5 - k,
         'enemy',
-        j === 5 ? 130 : 28 + 6 * j,
+        j === 5 ? 320 + level * 18 : 95 + level * 15,
+        level,
       )
       if (j === 5) {
         f.root.scale.setScalar(1.24)
@@ -419,7 +557,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
   }
   function strike(kick) {
     if (ride || swim || p.sp < 7 || t - lastHit < 0.34 || panel.open) return
-    chain = t - lastHit < 1.18 ? (chain % 4) + 1 : 1
+    const nextChain = t - lastHit < 1.18 ? (chain % 4) + 1 : 1
     didKick = kick
     lastHit = t
     action = 0.01
@@ -427,38 +565,72 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     audio.tone(kick ? 173 : 145, 0.157, 38, 0.4)
     const options = [
       ...foes,
+      ...civilians,
       ...[...peers.values()].filter((a) => canDuel(a.info, netState())),
-      ...(police ? [police] : []),
+      ...policeUnits(),
     ]
     const reach = shop.slice(0, 12).includes(p.gear) && p.condition > 0 ? 10 : 2.64
     const a = options
       .filter((n) => n.hp > 0 && distance(n) < (n.kind === 'peer' ? 2.64 : reach))
       .sort((a, b) => distance(a) - distance(b))[0]
-    if (!a) return
+    if (!a) {
+      chain = 0
+      return
+    }
     if (p.gear) p.condition = clamp(p.condition - 2)
     angle = targetAngle = atan2(a.x - p.x, a.z - p.z)
     if (a.kind === 'peer') {
+      chain = 0
       target = [...peers].find(([, n]) => n === a)[0]
       stamp++
       return
     }
-    a.hp -= (kick ? 16 : 12) + chain * 3 + p.power * 3 + (p.gear && p.condition > 0 ? 8 + p.finish : 0)
+    if (a.kind === 'npc') {
+      chain = 0
+      if (!a.attacked) {
+        a.attacked = true
+        a.flee = t + 12
+        alertPolice('มีชาวบ้านเห็นเหตุทำร้าย', 1)
+      }
+      a.hp -= combatDamage(p.combatLevel, a.level, kick ? 14 : 10)
+      a.root.rotation.z = 0.19
+      a.stun = t + 0.27
+      if (a.hp <= 0) {
+        erase(a)
+        civilians.splice(civilians.indexOf(a), 1)
+        alertPolice('ชาวบ้านได้รับบาดเจ็บ', 1)
+      }
+      return
+    }
+    if (a.kind === 'police') {
+      chain = 0
+      a.hp -= combatDamage(p.combatLevel, a.level, kick ? 14 : 10)
+      a.stun = t + 0.3
+      if (a.hp <= 0) {
+        erase(a)
+        if (a === police) police = backupPolice.shift() || null
+        else backupPolice.splice(backupPolice.indexOf(a), 1)
+        alertPolice('ทำร้ายเจ้าหน้าที่ตำรวจ', 1)
+      }
+      return
+    }
+    chain = nextChain
+    const baseDamage = (kick ? 10 : 8) + p.combatLevel * 0.7 + chain * 2 + p.power * 2 +
+      (p.gear && p.condition > 0 ? 8 + p.finish : 0)
+    a.hp -= combatDamage(p.combatLevel, a.level, baseDamage)
+    const levels = awardCombatXp(p, 2 + chain)
+    if (levels) notice(`ฝึกต่อสู้เลเวล ${p.combatLevel} • HP สูงสุด ${p.maxHp}`)
     a.root.rotation.z = 0.19
     a.stun = t + 0.27
     if (a.hp <= 0) {
-      if (a === police) {
-        erase(police)
-        police = null
-        alertPolice()
-        return
-      }
       erase(a)
       foes.splice(foes.indexOf(a), 1)
+      awardCombatXp(p, 18 + p.combatLevel)
       collect(16, 28)
       if (!foes.length && quest) {
         if (quest.wave < 5) {
           p.sp = clamp(p.sp + 65)
-          p.hp = clamp(p.hp + 15)
+          p.hp = clamp(p.hp + 15, 0, p.maxHp)
           quest.wave++
           wave()
         } else {
@@ -470,16 +642,16 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     }
   }
   function updateAI(dt) {
-    for (const a of [...foes, ...(police ? [police] : [])]) {
+    for (const a of [...foes, ...policeUnits()]) {
       const d = distance(a),
-        cop = a === police
-      const chasing = d < (cop ? 32 : quest || match ? 46 : 6) && !swim
+        cop = a.kind === 'police'
+      const chasing = d < (cop ? 80 : quest || match ? 46 : 7) && !swim
       a.root.rotation.z *= 0.78
       let pace = 0
       if (chasing && !(a.stun > t)) {
         a.root.rotation.y = atan2(p.x - a.x, p.z - a.z)
         if (d > 1.36) {
-          const k = (dt * (cop ? 3.92 : 2.1)) / d
+          const k = (dt * (cop ? 3.6 + wanted * 0.42 : 2.1)) / d
           a.x += (p.x - a.x) * k
           a.z += (p.z - a.z) * k
           pace = 1
@@ -489,18 +661,20 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
             return
           }
           a.hit = t
-          hurt(quest?.wave === 5 ? 11 : 6)
+          hurt(combatDamage(a.level, p.combatLevel, quest?.wave === 5 ? 11 : 6))
           if (!foes.includes(a)) return
         }
       }
       a.root.position.set(a.x, 0, a.z)
       pose(a, t, pace, clamp((t - a.hit) * 2.74, 0, 1))
-      if (cop) {
-        wanted = Math.max(0, wanted - dt * (d > 14 ? 3 : 1))
-        if (!wanted) {
-          release()
-          notice('พ้นการตามจับแล้ว')
-        }
+    }
+    if (wanted && policeUnits().length) {
+      const closestOfficer = Math.min(...policeUnits().map(distance))
+      if (closestOfficer > 48) wantedTime = Math.max(0, wantedTime - dt)
+      else wantedTime = Math.max(wantedTime, 10 + wanted * 8)
+      if (wantedTime <= 0) {
+        release()
+        notice('หลบหนีสำเร็จ • ตำรวจยกเลิกการค้นหา')
       }
     }
     if (guide) {
@@ -541,6 +715,9 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     function option(o, label, run, r = 3.1) {
       if (o && distance(o) <= r) opts.push({ label, run, d: distance(o) })
     }
+    const trainingGym = gyms.find((g) => distance(g.bag) < 3.4)
+    if (trainingGym && !quest && !match && !job)
+      opts.push({ label: 'ฝึกชกกระสอบทราย', run: trainCombat, d: distance(trainingGym.bag) })
     if (!quest && (!match || mode === 3))
       option(scooter.position, 'ขี่สกูตเตอร์', () =>
         p.wear > 0 ? drive(1) : notice('ซ่อมรถที่เมนูโรงเรียน'),
@@ -582,6 +759,20 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
   }
   function use() {
     interact()?.run()
+  }
+  function trainCombat() {
+    if (ride || swim || quest || job || match || wanted) return notice('ต้องอยู่ในโรงยิมและไม่มีการต่อสู้หรือการไล่ล่า')
+    const gym = gyms.find((g) => distance(g.bag) < 3.4)
+    if (!gym) return notice('เดินเข้าไปที่โรงยิมของสถาบันเพื่อฝึก')
+    const hour = floor(p.minutes / 60)
+    if (p.lastTrainingHour === hour) return notice('ฝึกคาบนี้แล้ว • กลับมาฝึกชั่วโมงถัดไป')
+    if (p.money < 85 || p.sp < 30) return notice('ต้องมีเงิน ฿85 และสตามินาอย่างน้อย 30')
+    p.money -= 85
+    p.sp -= 30
+    p.lastTrainingHour = hour
+    const levels = awardCombatXp(p, 75)
+    saveGame()
+    notice(`ฝึกทักษะสำเร็จ • +75 FIGHT EXP${levels ? ` • เลเวล ${p.combatLevel}` : ''}`)
   }
   function jump() {
     if (!ride && !vy && !jumpY && !swim && p.sp >= 11) {
@@ -927,7 +1118,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
         }
       if (guide) dot(guide.x, guide.z, '#ffcf42', 8)
       for (const a of foes) dot(a.x, a.z, '#f74751', 6)
-      if (police) dot(police.x, police.z, '#4d8cff', 7)
+      for (const officer of policeUnits()) dot(officer.x, officer.z, '#ff4d55', 7)
       for (const a of peers.values()) dot(a.x, a.z, '#84ef87', 6)
       dot(scooter.position.x, scooter.position.z, '#e0c4fa', 5)
       c.fillStyle = '#fff'
@@ -950,15 +1141,17 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
   function updateUI() {
     $('user').textContent = p.name + '  ·  ฿' + p.money
     $('level').textContent = String(p.level).padStart(2, '0')
-    $('hp').style.width = p.hp + '%'
+    $('hp').style.width = clamp((p.hp / (p.maxHp || 220)) * 100) + '%'
     $('sp').style.width = p.sp + '%'
     $('xp').style.width = p.xp / p.level + '%'
     $('place').textContent = db.towns[city()]
     $('status').textContent =
+      `FIGHT LV ${p.combatLevel}/20 • ` +
       (net ? net.status + ' • ' + (peers.size + 1) + ' คน' : 'เล่นคนเดียว') +
       (ride ? ' • ' + Math.round(abs(velocity) * 3.6) + ' กม./ชม.' : '')
     $('clock').textContent = timeString(p.minutes) + ' • ' + floor(p.hp) + ' HP'
-    $('warning').textContent = wanted ? '★ ★ ' + Math.ceil(wanted) : ''
+    $('warning').textContent = wanted ? '★'.repeat(wanted) : ''
+    $('hud').dataset.wanted = wanted ? 'active' : ''
     $('combo').textContent = t - lastHit < 0.9 && chain > 1 ? chain + ' × COMBO' : ''
     selected = interact()
     $('use').hidden = !selected
@@ -989,7 +1182,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
               ? 'คาบเรียน • ' + courses[i] + '  › เมนูโรงเรียน'
               : 'ไปที่จุดสีทองเพื่อรับเควส')
     map($('mini'))
-    for (const a of [...civilians, ...foes, ...allies, ...peers.values(), guide, police]) if (a) portrait(a)
+    for (const a of [...civilians, ...foes, ...allies, ...peers.values(), guide, ...policeUnits()]) if (a) portrait(a)
   }
   function menu(index) {
     topic = index
@@ -1044,7 +1237,8 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
           '/' +
           p.level * 100,
       )
-      info(`HP ${floor(p.hp)}  •  เกราะ ${p.armor}  •  สตามินา ${floor(p.sp)}`)
+      info(`HP ${floor(p.hp)}/${p.maxHp}  •  เกราะ ${p.armor}  •  สตามินา ${floor(p.sp)}`)
+      info(`ทักษะต่อสู้ LV ${p.combatLevel}/20 • EXP ${p.combatXp}/${combatXpNeeded(p.combatLevel) || 'MAX'}`)
       info(`อิ่ม ${floor(p.food)}  •  น้ำ ${floor(p.water)}  •  พักผ่อน ${floor(p.rest)}`)
       row('เสียงเมืองและเอฟเฟกต์', p.mute ? 'เปิด' : 'ปิด', () => {
         p.mute = !p.mute
@@ -1052,6 +1246,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       row('เสื้อผ้า', ['ช็อปสถาบัน', 'แจ็กเก็ตดำ', 'เสื้อครีม', 'เสื้อแดง'][p.uniform], () => {
         p.uniform = (p.uniform + 1) % 4
         replaceAvatar()
+        updateDisguise()
       })
       for (const [k, name] of [
         ['cap', 'หมวก'],
@@ -1061,6 +1256,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
           row(name, p[k] ? 'ถอด' : 'สวม', () => {
             p[k] = !p[k]
             replaceAvatar()
+            updateDisguise()
           })
         else
           purchase(name, 90, () => {
@@ -1152,7 +1348,8 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       if (p.home < 2) purchase('บ้าน', 3000, () => (p.home = 2))
       if (p.home)
         row(p.home === 1 ? 'ห้องพัก' : 'บ้าน', 'พักฟื้น', () => {
-          p.rest = p.hp = 100
+          p.rest = 100
+          p.hp = p.maxHp || 220
         })
       if (p.home) purchase('ชุดตกแต่งห้อง ' + (p.decor + 1), 95, () => p.decor++)
       row('เรียกสกูตเตอร์', 'เรียกรถ', () => {
