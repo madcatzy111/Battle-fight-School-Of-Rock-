@@ -873,6 +873,155 @@ export function FishingHarbor() {
     palletJack.position.set(coldCenter.x+11,.22,coldCenter.z+12)
     group.add(palletJack)
 
+    // Marine fuel point for fishing boats, with protected tanks and two dispensers.
+    const fuelCenter={x:2320,z:2350}
+    const fuelPad=new THREE.Mesh(new THREE.BoxGeometry(34,.24,28),concrete)
+    fuelPad.position.set(fuelCenter.x,.12,fuelCenter.z)
+    fuelPad.receiveShadow=true
+    group.add(fuelPad)
+    const fuelCanopy=new THREE.Mesh(new THREE.BoxGeometry(22,.32,14),roofRed)
+    fuelCanopy.position.set(fuelCenter.x,5.2,fuelCenter.z+1)
+    fuelCanopy.castShadow=true
+    group.add(fuelCanopy)
+    for(const dx of [-9,9]){
+      const canopyPost=new THREE.Mesh(new THREE.BoxGeometry(.32,5,.32),darkTimber)
+      canopyPost.position.set(fuelCenter.x+dx,2.5,fuelCenter.z+1)
+      group.add(canopyPost)
+    }
+    const fuelPumpMat=new THREE.MeshStandardMaterial({color:'#d9dfd8',metalness:.25,roughness:.42})
+    const fuelScreenMat=new THREE.MeshStandardMaterial({color:'#172b30',emissive:'#173b42',emissiveIntensity:.45,roughness:.35})
+    for(const dx of [-5,5]){
+      const pump=new THREE.Mesh(new THREE.BoxGeometry(1.35,2.2,1.05),fuelPumpMat)
+      pump.position.set(fuelCenter.x+dx,1.35,fuelCenter.z+1)
+      group.add(pump)
+      const screen=new THREE.Mesh(new THREE.BoxGeometry(.82,.48,.06),fuelScreenMat)
+      screen.position.set(fuelCenter.x+dx,1.85,fuelCenter.z+1.56)
+      group.add(screen)
+      const hose=new THREE.Mesh(new THREE.TorusGeometry(.42,.055,8,16,Math.PI),darkTimber)
+      hose.rotation.z=Math.PI/2
+      hose.position.set(fuelCenter.x+dx+.72,1.1,fuelCenter.z+1.25)
+      group.add(hose)
+    }
+    // Bunded diesel tanks set behind a low safety wall.
+    const tankMat=new THREE.MeshStandardMaterial({color:'#66777a',metalness:.55,roughness:.38})
+    const tankWall=new THREE.Mesh(new THREE.BoxGeometry(25,1.2,8),concrete)
+    tankWall.position.set(fuelCenter.x, .6, fuelCenter.z-12)
+    group.add(tankWall)
+    for(const dx of [-7,0,7]){
+      const tank=new THREE.Mesh(new THREE.CylinderGeometry(1.45,1.45,7,16),tankMat)
+      tank.rotation.z=Math.PI/2
+      tank.position.set(fuelCenter.x+dx,2.1,fuelCenter.z-12)
+      tank.castShadow=true
+      group.add(tank)
+      const cap=new THREE.Mesh(new THREE.CylinderGeometry(.22,.22,.18,12),roofRed)
+      cap.rotation.z=Math.PI/2
+      cap.position.set(fuelCenter.x+dx+3.55,2.1,fuelCenter.z-12)
+      group.add(cap)
+    }
+    const fuelSign=new THREE.Mesh(new THREE.BoxGeometry(8,2.2,.22),roofBlue)
+    fuelSign.position.set(fuelCenter.x,6.8,fuelCenter.z+8)
+    group.add(fuelSign)
+    const safetyPost=new THREE.Mesh(new THREE.BoxGeometry(8,.16,.16),roofRed)
+    safetyPost.position.set(fuelCenter.x,1.25,fuelCenter.z-6)
+    group.add(safetyPost)
+
+    // Cargo pier with a sheltered loading platform and mooring bollards.
+    const cargoPierZ=2360
+    const cargoLanding=new THREE.Mesh(new THREE.BoxGeometry(28,.5,22),concrete)
+    cargoLanding.position.set(2370,.2,cargoPierZ)
+    cargoLanding.receiveShadow=true
+    group.add(cargoLanding)
+    const cargoPier=new THREE.Mesh(new THREE.BoxGeometry(132,.5,12),timber)
+    cargoPier.position.set(2448,.36,cargoPierZ)
+    cargoPier.receiveShadow=true
+    cargoPier.castShadow=true
+    group.add(cargoPier)
+    for(let x=2386;x<=2510;x+=3){
+      const seam=new THREE.Mesh(new THREE.BoxGeometry(.05,.035,11.8),darkTimber)
+      seam.position.set(x,.63,cargoPierZ)
+      group.add(seam)
+    }
+    for(let x=2390;x<=2510;x+=12){
+      for(const side of [-1,1]){
+        const pile=new THREE.Mesh(new THREE.CylinderGeometry(.24,.3,4.8,9),darkTimber)
+        pile.position.set(x,-1.65,cargoPierZ+side*4.5)
+        group.add(pile)
+      }
+    }
+    for(const x of [2390,2430,2470,2510]){
+      const bollard=new THREE.Mesh(new THREE.CylinderGeometry(.2,.25,.9,10),darkTimber)
+      bollard.position.set(x,.95,cargoPierZ-5.1)
+      group.add(bollard)
+    }
+    const cargoShed=new THREE.Mesh(new THREE.BoxGeometry(18,4.8,9),wallMat)
+    cargoShed.position.set(2380,2.9,cargoPierZ)
+    cargoShed.castShadow=true
+    group.add(cargoShed)
+    const cargoShedRoof=new THREE.Mesh(new THREE.BoxGeometry(20,.3,11),roofBlue)
+    cargoShedRoof.position.set(2380,5.45,cargoPierZ)
+    group.add(cargoShedRoof)
+    for(let i=0;i<5;i++){
+      const cargoCrate=new THREE.Mesh(new THREE.BoxGeometry(2.4,1.8,2.2),crate)
+      cargoCrate.position.set(2392+i*4,1.0,cargoPierZ+2)
+      group.add(cargoCrate)
+    }
+    // Loading gantry on the outer section of the cargo pier.
+    for(const x of [2470,2500]){
+      const gantryLeg=new THREE.Mesh(new THREE.BoxGeometry(.4,6,.4),darkTimber)
+      gantryLeg.position.set(x,3.35,cargoPierZ)
+      group.add(gantryLeg)
+    }
+    const cargoBeam=new THREE.Mesh(new THREE.BoxGeometry(30,.42,.42),darkTimber)
+    cargoBeam.position.set(2485,6.35,cargoPierZ)
+    group.add(cargoBeam)
+    const cargoHoist=new THREE.Mesh(new THREE.CylinderGeometry(.09,.09,3.2,8),darkTimber)
+    cargoHoist.position.set(2485,4.5,cargoPierZ)
+    group.add(cargoHoist)
+    const cargoHook=new THREE.Mesh(new THREE.TorusGeometry(.25,.06,8,12),darkTimber)
+    cargoHook.position.set(2485,2.85,cargoPierZ)
+    group.add(cargoHook)
+
+    // Staff and visitor parking yard beside the coastal access road.
+    const parkingCenter={x:2350,z:2100}
+    const parkingAsphalt=new THREE.Mesh(new THREE.BoxGeometry(42,.18,48),asphalt)
+    parkingAsphalt.position.set(parkingCenter.x,.09,parkingCenter.z)
+    parkingAsphalt.receiveShadow=true
+    group.add(parkingAsphalt)
+    const parkingLineMat=new THREE.MeshStandardMaterial({color:'#e9e5d6',roughness:.8})
+    for(let row=0;row<2;row++){
+      for(let bay=0;bay<6;bay++){
+        const line=new THREE.Mesh(new THREE.BoxGeometry(.12,.025,7.2),parkingLineMat)
+        line.position.set(parkingCenter.x-15+bay*6, .2, parkingCenter.z-16+row*32)
+        group.add(line)
+      }
+    }
+    const parkingEnd=new THREE.Mesh(new THREE.BoxGeometry(36,.025,.12),parkingLineMat)
+    parkingEnd.position.set(parkingCenter.x,.2,parkingCenter.z)
+    group.add(parkingEnd)
+    // Two parked local pickup trucks, kept clear of the marked drive aisle.
+    for(const p of [{x:parkingCenter.x-13,z:parkingCenter.z-9},{x:parkingCenter.x+13,z:parkingCenter.z+9}]){
+      const truck=new THREE.Group()
+      const body=new THREE.Mesh(new THREE.BoxGeometry(2.2,.85,4.4),hulls[2])
+      body.position.y=.85
+      truck.add(body)
+      const cabin=new THREE.Mesh(new THREE.BoxGeometry(2.05,1.0,2.0),windowMat)
+      cabin.position.set(0,1.65,-.45)
+      truck.add(cabin)
+      const bed=new THREE.Mesh(new THREE.BoxGeometry(2.0,.3,1.7),darkTimber)
+      bed.position.set(0,1.35,1.25)
+      truck.add(bed)
+      for(const wx of [-1.05,1.05]){
+        for(const wz of [-1.35,1.35]){
+          const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.42,.42,.24,12),darkTimber)
+          wheel.rotation.z=Math.PI/2
+          wheel.position.set(wx,.48,wz)
+          truck.add(wheel)
+        }
+      }
+      truck.position.set(p.x,.05,p.z)
+      group.add(truck)
+    }
+
     // Main fish-market sign and a small weighing / auction counter.
     const signBoard=new THREE.Mesh(new THREE.BoxGeometry(25,3.2,.55),roofRed)
     signBoard.position.set(2340,6.4,1320)
