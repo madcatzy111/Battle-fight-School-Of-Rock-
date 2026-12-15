@@ -24,7 +24,7 @@ function Zone({ gx, gz, detail }: {gx:number;gz:number;detail:'full'|'mid'}) {
    id:`zone-building-${gx}-${gz}-${index}`, url:item.url,
    position:[item.x,0,item.z] as [number,number,number], scale:1
   }))
-  const treeCount = detail === 'full' ? 6 : 3
+  const treeCount = detail === 'full' ? 4 : 2
   for (let i=0;i<treeCount;i++) {
    const palm = (seed+i)%3===0
    models.push({
@@ -34,7 +34,7 @@ function Zone({ gx, gz, detail }: {gx:number;gz:number;detail:'full'|'mid'}) {
     scale:0.8+((seed+i)%4)*0.08
    })
   }
-  const lampCount = detail === 'full' ? 4 : 2
+  const lampCount = detail === 'full' ? 2 : 1
   for (let i=0;i<lampCount;i++) {
    const side = i%2===0 ? -1 : 1
    models.push({
@@ -57,7 +57,7 @@ function Zone({ gx, gz, detail }: {gx:number;gz:number;detail:'full'|'mid'}) {
    <PBRMaterial maps={PBR_TEXTURES.grass} color="#54764a" repeat={[12,12]} roughness={1}/>
   </mesh>
  ) : <group>
-  <mesh rotation={[-Math.PI/2,0,0]} position={[cx,-.08,cz]} receiveShadow><planeGeometry args={[ZONE_SIZE,ZONE_SIZE]}/><meshStandardMaterial color={groundColor} roughness={1}/></mesh>
+  <mesh rotation={[-Math.PI/2,0,0]} position={[cx,-.08,cz]} receiveShadow><planeGeometry args={[ZONE_SIZE,ZONE_SIZE]}/><PBRMaterial maps={PBR_TEXTURES.grass} color={groundColor} repeat={[12,12]} roughness={1}/></mesh>
   <mesh position={[cx,.015,cz]} rotation={[-Math.PI/2,0,0]}><planeGeometry args={[15,ZONE_SIZE]}/><PBRMaterial maps={PBR_TEXTURES.asphalt} color="#777777" repeat={[5,48]} roughness={.96}/></mesh>
   <mesh position={[cx,.016,cz]} rotation={[-Math.PI/2,0,0]}><planeGeometry args={[ZONE_SIZE,15]}/><PBRMaterial maps={PBR_TEXTURES.asphalt} color="#777777" repeat={[48,5]} roughness={.96}/></mesh>
   {[-1,1].map(side=><group key={side}>
@@ -71,7 +71,6 @@ function Zone({ gx, gz, detail }: {gx:number;gz:number;detail:'full'|'mid'}) {
    <mesh position={[cx-112+i*28,.03,cz]} rotation={[-Math.PI/2,0,0]}><planeGeometry args={[5,.18]}/><meshBasicMaterial color="#e7dfc3"/></mesh>
   </group>)}
   {zoneModels.map(model=><AssetModel key={model.id} url={model.url} position={model.position} rotation={model.rotation} scale={model.scale}/>)}
-  <mesh position={[cx,.11,cz]}><boxGeometry args={[ZONE_SIZE,.08,ZONE_SIZE]}/><meshBasicMaterial color="#ffffff" wireframe transparent opacity={.025}/></mesh>
  </group>
 }
 export function WorldMap({ playerPosition=[0,0,0] }: {playerPosition?:[number,number,number]}) {
