@@ -1467,8 +1467,14 @@ export function play({ db, view, player, scooter, taxi, train, waterScooter, boa
       const colors=['#315e73','#806047','#984c52','#58537c','#4d7654','#327181','#a07c3c','#5d707a']
       const size=world.zoneSize
       for (const [key,cx,cz,id] of db.zones) {
-        c.fillStyle=key==='water'?'#174963':(key.startsWith('bridgeZ')||key.startsWith('bridgeX'))?'#8b8d89':(colors[id]||'#365e70')
+        c.fillStyle=key==='water'?'#174963':key.startsWith('shoreline')?'#b7a078':
+          (key.startsWith('bridgeZ')||key.startsWith('bridgeX'))?'#8b8d89':(colors[id]||'#365e70')
         c.fillRect(mx(cx-size*.5),mz(cz-size*.5),size*scale+.35,size*scale+.35)
+      }
+      for(const sites of Object.values(db.jobSites||{})){
+        const board=sites.jobBoard
+        if(board)dot(board[0],board[1],'#ffd451',3)
+        for(const point of sites.restaurantPoints||[])dot(point[0],point[1],'#e9b06a',2)
       }
       // Road grid and junctions mirror Blender's 64m road layout.
       c.beginPath()
@@ -1508,7 +1514,7 @@ export function play({ db, view, player, scooter, taxi, train, waterScooter, boa
       }
       c.stroke()
       c.fillStyle='#299d9f'
-      for(const o of view.nearby)if(o.type==='water')c.fillRect(mx(o.x-14),mz(o.z-32),28*scale,64*scale)
+      for(const o of view.nearby)if(o.type==='water')c.fillRect(mx(o.x-19),mz(o.z-32),38*scale,64*scale)
       const loc=zoneAt(world,p.x,p.z),currentZone=db.zones[loc.index]
       if(currentZone&&world.railCities.includes(currentZone[3])){
         const railX=world.originX+loc.gx*world.zoneSize+world.zoneSize*.5-32
