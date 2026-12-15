@@ -140,7 +140,7 @@ export function createView(canvas, db) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
   const world = readWorldGrid(db)
   const scene = new T.Scene(),
-    camera = new T.PerspectiveCamera(49, 1, 0.08, 320)
+    camera = new T.PerspectiveCamera(49, 1, 0.08, 1400)
   const time = { value: 0 },
     night = { value: 0 },
     mat = surfaces(time, night),
@@ -158,7 +158,7 @@ export function createView(canvas, db) {
   sun.shadow.bias = -0.00035
   sun.shadow.normalBias = 0.023
   scene.background = new T.Color(0xffe7c9)
-  scene.fog = new T.Fog(0xffe7c9, small ? 92 : 116, small ? 238 : 292)
+  scene.fog = new T.Fog(0xffe7c9, small ? 560 : 720, small ? 1050 : 1320)
   const daylight = new T.Color(0xffe6c7),
     moon = new T.Color(0x203153)
   function resize() {
@@ -250,16 +250,16 @@ export function createView(canvas, db) {
     instances.length=blockers.length=nearby.length=0;signs.clear()
     // Only stream nearby cells rather than scanning the entire 6,400-zone world.
     const center=zoneAt(world,x,z)
-    for(let gz=Math.max(0,center.gz-1);gz<=Math.min(world.rows-1,center.gz+1);gz++){
-      for(let gx=Math.max(0,center.gx-1);gx<=Math.min(world.columns-1,center.gx+1);gx++){
+    for(let gz=Math.max(0,center.gz-2);gz<=Math.min(world.rows-1,center.gz+2);gz++){
+      for(let gx=Math.max(0,center.gx-2);gx<=Math.min(world.columns-1,center.gx+2);gx++){
         const entry=db.zones[gz*world.columns+gx]
         if(!entry)continue
         const [zone,cx,cz,city]=entry
-        if(Math.abs(cx-x)>world.zoneSize*1.5||Math.abs(cz-z)>world.zoneSize*1.5)continue
+        if(Math.abs(cx-x)>world.zoneSize*2.5||Math.abs(cz-z)>world.zoneSize*2.5)continue
         for(const [key,dx,dz,r,s,sign,solid] of db.tiles[zone]){
           const a=cx+dx,b=cz+dz,dist=Math.hypot(a-x,b-z)
           const infrastructure=['bridge','rail_bridge','road_approach','road_bridge_small','track','junction'].includes(key)
-          if(dist>(infrastructure?220:172))continue
+          if(dist>(infrastructure?440:320))continue
           const anchor=db.anchors[key]
           const road=['road','junction','square','riverwalk','field','canal','bridge','rail_bridge','road_approach','road_bridge_small','track'].includes(key)
           if(anchor||solid){const w=anchor?anchor[1]*.5:solid,h=anchor?anchor[0]*.5:solid;blockers.push([a,b,w*s,h*s])}
@@ -277,10 +277,10 @@ export function createView(canvas, db) {
               board.rotation.y=angle;signs.add(board)
             }
           }
-          if(!road&&dist>(small?51:66))continue
+          if(!road&&dist>(small?176:240))continue
           const tr=new T.Matrix4().makeRotationY(r).scale(new V(s,s,s)).setPosition(a,0,b)
           if(!pools[key]){
-            const group=new T.InstancedMesh(get(key),mat,512)
+            const group=new T.InstancedMesh(get(key),mat,small?4096:8192)
             group.frustumCulled=false;group.castShadow=!road;group.receiveShadow=true
             group.instanceMatrix.setUsage(T.DynamicDrawUsage);pools[key]=group;scene.add(group)
           }
