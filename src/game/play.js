@@ -783,16 +783,24 @@ export function play({ db, view, player, scooter, taxi, train, waterScooter, boa
     }
   }
   function updateAI(dt) {
-    for (const a of [...foes, ...policeUnits()]) {
-      const d = distance(a),
-        cop = a.kind === 'police'
-      const chasing = d < (cop ? 80 : quest || match ? 46 : 7) && !swim
-      a.root.rotation.z *= 0.78
+    for (const a of [...foes,...policeUnits()]) {
+      const d=distance(a),cop=a.kind==='police'
+      if(a===grappleTarget&&t<combatStyleUntil){
+        a.root.position.set(a.x,.45+Math.sin((combatStyleUntil-t)*Math.PI)*1.1,a.z)
+        a.root.rotation.x=-.9
+        continue
+      }else if(a===grappleTarget){
+        a.root.position.y=0
+        a.root.rotation.x=0
+        grappleTarget=null
+      }
+      const chasing=d<(cop?80:quest||match?46:7)&&!swim
+      a.root.rotation.z*=.78
       let pace = 0
       if (chasing && !(a.stun > t)) {
         a.root.rotation.y = atan2(p.x - a.x, p.z - a.z)
         if (d > 1.36) {
-          const k=Math.min(.18,(dt*(cop?3.6+wanted*.42:2.1))/d)
+          const k=Math.min(.2,(dt*(cop?4.1+wanted*.48:2.65+a.level*.075))/d)
           const target=safePedPosition(p.x,p.z,a.level+4)
           const nx=a.x+(target.x-a.x)*k
           const nz=a.z+(target.z-a.z)*k
@@ -803,14 +811,13 @@ export function play({ db, view, player, scooter, taxi, train, waterScooter, boa
             pace=1
             break
           }
-        } else if (t - a.hit > 1.42) {
-          if (cop) {
-            fail('ถูกจับ')
-            return
-          }
-          a.hit = t
-          hurt(combatDamage(a.level, p.combatLevel, quest?.wave === 5 ? 11 : 6))
-          if (!foes.includes(a)) return
+        } else if(t-a.hit>1.18){
+          if(cop){fail('ถูกจับ');return}
+          a.hit=t
+          a.root.rotation.z=.32
+          const heavy=quest?.wave===5||a.level>=p.combatLevel+3
+          hurt(combatDamage(a.level,p.combatLevel,heavy?14:7+a.level*.28))
+          if(!foes.includes(a))return
         }
       }
       a.root.position.set(a.x, 0, a.z)
@@ -1107,7 +1114,10 @@ export function play({ db, view, player, scooter, taxi, train, waterScooter, boa
     player.root.rotation.y = angle
     player.root.visible = ride !== 2
     action = clamp((t - lastHit) / 0.36, 0, 1)
-    pose(player,t*(sprint?1.35:1),speed,action,didKick,chain,jumpY*.82,swim,!!ride,aimMode,
+    const poseHit=t<combatStyleUntil
+      ? clamp((combatStyleUntil-t)/(combatStyle===6?1.25:1.05),0,1)
+      : action
+    pose(player,t*(sprint?1.35:1),speed,poseHit,didKick,chain,jumpY*.82,swim,!!ride,aimMode,
       t<combatStyleUntil?combatStyle:0)
     if (didKick && chain === 4 && action < 1) player.root.rotation.y += action * PI * 2
     if(aimMode){angle=targetAngle=theta+PI;player.root.rotation.y=angle}
