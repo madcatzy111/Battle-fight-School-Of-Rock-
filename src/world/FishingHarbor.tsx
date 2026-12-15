@@ -580,6 +580,74 @@ export function FishingHarbor() {
       group.add(laneEdge)
     }
 
+    // Community net-mending shed and open work yard.
+    const netShedCenter={x:2120,z:1300}
+    const netShedPad=new THREE.Mesh(new THREE.BoxGeometry(20,.28,16),concrete)
+    netShedPad.position.set(netShedCenter.x,.14,netShedCenter.z)
+    netShedPad.receiveShadow=true
+    group.add(netShedPad)
+    const netShedBody=new THREE.Mesh(new THREE.BoxGeometry(15,4.4,11),wallMat)
+    netShedBody.position.set(netShedCenter.x,2.45,netShedCenter.z)
+    netShedBody.castShadow=true
+    group.add(netShedBody)
+    const netShedRoof=new THREE.Mesh(new THREE.BoxGeometry(17,.3,13),roofBlue)
+    netShedRoof.position.set(netShedCenter.x,4.8,netShedCenter.z)
+    netShedRoof.castShadow=true
+    group.add(netShedRoof)
+    const shedDoor=new THREE.Mesh(new THREE.BoxGeometry(4.2,3.2,.18),darkTimber)
+    shedDoor.position.set(netShedCenter.x,1.85,netShedCenter.z+5.62)
+    group.add(shedDoor)
+    // Long timber frames hold nets while villagers patch torn sections.
+    for(let frame=0;frame<3;frame++){
+      const fx=netShedCenter.x-10+frame*10
+      const top=new THREE.Mesh(new THREE.BoxGeometry(7,.14,.14),darkTimber)
+      top.position.set(fx,3.4,netShedCenter.z+13)
+      group.add(top)
+      for(const dx of [-3.3,3.3]){
+        const leg=new THREE.Mesh(new THREE.BoxGeometry(.14,3.4,.14),darkTimber)
+        leg.position.set(fx+dx,1.7,netShedCenter.z+13)
+        group.add(leg)
+      }
+      const hangingNet=new THREE.Mesh(new THREE.PlaneGeometry(6.3,2.7,9,5),new THREE.MeshStandardMaterial({
+        color:'#87968a',wireframe:true,transparent:true,opacity:.72,side:THREE.DoubleSide
+      }))
+      hangingNet.position.set(fx,1.95,netShedCenter.z+13)
+      group.add(hangingNet)
+    }
+    const repairBench=new THREE.Mesh(new THREE.BoxGeometry(6,.22,1.8),timber)
+    repairBench.position.set(netShedCenter.x,1.0,netShedCenter.z+7)
+    group.add(repairBench)
+    for(const dx of [-2.5,2.5]){
+      const benchLeg=new THREE.Mesh(new THREE.BoxGeometry(.18,.9,.18),darkTimber)
+      benchLeg.position.set(netShedCenter.x+dx,.48,netShedCenter.z+7)
+      group.add(benchLeg)
+    }
+    // Rope coils, floats and woven baskets bring activity to the repair yard.
+    for(let i=0;i<5;i++){
+      const coil=new THREE.Mesh(new THREE.TorusGeometry(.48,.12,8,18),roofRed)
+      coil.rotation.x=Math.PI/2
+      coil.position.set(netShedCenter.x-7+i*3.5,.48,netShedCenter.z+8.5)
+      group.add(coil)
+      const float=new THREE.Mesh(new THREE.SphereGeometry(.25,10,8),i%2?roofBlue:roofRed)
+      float.position.set(netShedCenter.x-8+i*2.4,.65,netShedCenter.z-7)
+      group.add(float)
+    }
+    for(const dx of [-7,7]){
+      const basket=new THREE.Mesh(new THREE.CylinderGeometry(.58,.42,.72,12),crate)
+      basket.position.set(netShedCenter.x+dx,.5,netShedCenter.z+5)
+      group.add(basket)
+    }
+    // A short paved lane links the work yard to the existing village access road.
+    const netYardLane=new THREE.Mesh(new THREE.BoxGeometry(105,.16,6),asphalt)
+    netYardLane.position.set(2172,.025,1300)
+    netYardLane.receiveShadow=true
+    group.add(netYardLane)
+    for(const side of [-1,1]){
+      const edge=new THREE.Mesh(new THREE.BoxGeometry(105,.025,.12),roadLine)
+      edge.position.set(2172,.13,1300+side*2.8)
+      group.add(edge)
+    }
+
     // Sea-view lookout deck, railings and benches at the sandy edge.
     const lookout=new THREE.Mesh(new THREE.BoxGeometry(22,.38,18),timber)
     lookout.position.set(2480,.22,1850)
