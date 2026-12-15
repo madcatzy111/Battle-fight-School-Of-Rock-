@@ -31,8 +31,11 @@ test('80 × 80 extended world preserves the eight original city destinations', a
   assert.ok(db.zones.some(([key]) => key === 'water'))
   assert.ok(db.models.rail_bridge)
   assert.ok(db.models.station_stairs)
+  assert.ok(db.models.road_approach)
   assert.ok(db.tiles.bridgeZ.some(([key, x]) => key === 'rail_bridge' && x === -32))
   assert.ok(db.tiles.bridgeX.some(([key, x, z]) => key === 'bridge' && x === 0 && z === -32))
+  assert.ok(db.tiles.bridgeZApproach.some(([key]) => key === 'road_approach'))
+  assert.ok(db.tiles.bridgeXApproach.some(([key]) => key === 'road_approach'))
   assert.ok(Object.values(db.tiles).some(tile => tile.some(([key]) => key === 'station_stairs')))
   for (const [key, x, z] of db.zones) {
     assert.ok(db.tiles[key])

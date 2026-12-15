@@ -887,7 +887,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     const roadZ = roadCenterAt(world, p.z, 'z')
     const currentRoadZone = db.zones[zoneAt(world, p.x, p.z).index]
     const laneOffsets = [-3, 0, 3]
-    const onEastWestBridge = currentRoadZone?.[0] === 'bridgeX'
+    const onEastWestBridge = currentRoadZone?.[0].startsWith('bridgeX')
     traffic.forEach((car, index) => {
       const phase = (t * (4.1 + index * 0.45) + index * 32) % 96
       const travelOffset = phase < 48 ? phase - 24 : 72 - phase
@@ -901,7 +901,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       } else {
         // City streets and BridgeZ both carry traffic along their north/south axis.
         const z = roadZ + travelOffset
-        const x = currentRoadZone?.[0] === 'bridgeZ'
+        const x = currentRoadZone?.[0].startsWith('bridgeZ')
           ? currentRoadZone[1] - 32 + laneOffsets[index]
           : roadX + laneOffsets[index]
         const traversable = currentRoadZone && currentRoadZone[0] !== 'water'
@@ -1108,15 +1108,15 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       const colors=['#315e73','#806047','#984c52','#58537c','#4d7654','#327181','#a07c3c','#5d707a']
       const size=world.zoneSize
       for (const [key,cx,cz,id] of db.zones) {
-        c.fillStyle=key==='water'?'#174963':(key==='bridgeZ'||key==='bridgeX')?'#8b8d89':(colors[id]||'#365e70')
+        c.fillStyle=key==='water'?'#174963':(key.startsWith('bridgeZ')||key.startsWith('bridgeX'))?'#8b8d89':(colors[id]||'#365e70')
         c.fillRect(mx(cx-size*.5),mz(cz-size*.5),size*scale+.35,size*scale+.35)
       }
       // Road grid and junctions mirror Blender's 64m road layout.
       c.beginPath()
       for (const [key,cx,cz] of db.zones) {
         if(key==='water')continue
-        if(key==='bridgeZ'){c.moveTo(mx(cx-32),mz(cz-128));c.lineTo(mx(cx-32),mz(cz+128));continue}
-        if(key==='bridgeX'){c.moveTo(mx(cx-128),mz(cz-32));c.lineTo(mx(cx+128),mz(cz-32));continue}
+        if(key.startsWith('bridgeZ')){c.moveTo(mx(cx-32),mz(cz-128));c.lineTo(mx(cx-32),mz(cz+128));continue}
+        if(key.startsWith('bridgeX')){c.moveTo(mx(cx-128),mz(cz-32));c.lineTo(mx(cx+128),mz(cz-32));continue}
         for(let i=-2;i<2;i++){
           const rx=cx+i*64-32,rz=cz+i*64-32
           c.moveTo(mx(rx),mz(cz-128));c.lineTo(mx(rx),mz(cz+128))
@@ -1127,7 +1127,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       // Gold metro lines include the dedicated elevated rail bridges.
       c.beginPath()
       for(const [key,cx,cz,id] of db.zones) {
-        if(key==='bridgeZ'||(world.railCities.includes(id)&&key!=='water'&&key!=='bridgeX')){
+        if(key.startsWith('bridgeZ')||(world.railCities.includes(id)&&key!=='water'&&!key.startsWith('bridgeX'))){
           c.moveTo(mx(cx-32),mz(cz-128));c.lineTo(mx(cx-32),mz(cz+128))
         }
       }

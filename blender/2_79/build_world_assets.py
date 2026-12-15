@@ -572,6 +572,8 @@ def street():
         trim('sandstone',s*14.151,-1.6,0,.315,3.213,54)
     model('canal')
     part('swell','water',0,-.895,0,28.17,.451,64.017)
+    model('road_approach')
+    part('slab','asphalt',0,-.14,0,10.8,.34,27)
     model('bridge')
     part('slab','asphalt',0,-.14,0,10.8,.34,256)
     for side in [-1,1]:
@@ -1008,7 +1010,16 @@ def world():
         ['bridge', -32, 0, 0, 1, 'สะพานตรวจเขต', 0],
         ['rail_bridge', -32, 0, 0, 1, '', 0],
     ]
+    data['tiles']['bridgeZApproach'] = data['tiles']['bridgeZ'] + [
+        ['junction', -32, -160, 0, 1, '', 0],
+        ['road_approach', -32, -141.5, 0, 1, '', 0],
+        ['track', -32, -144, 0, 1, '', 0],
+    ]
     data['tiles']['bridgeX'] = [['bridge', 0, -32, pi / 2, 1, 'สะพานตรวจเขต', 0]]
+    data['tiles']['bridgeXApproach'] = data['tiles']['bridgeX'] + [
+        ['junction', -160, -32, pi / 2, 1, '', 0],
+        ['road_approach', -141.5, -32, pi / 2, 1, '', 0],
+    ]
     for ob in list(scene.objects):
         scene.objects.unlink(ob)
     for gz in range(WORLD_ROWS):
@@ -1018,13 +1029,14 @@ def world():
             z = WORLD_ORIGIN_Z + gz*WORLD_ZONE_SIZE + WORLD_ZONE_SIZE*.5
             if t < 0:
                 angle = bridge_axis(gx,gz)
-                name = ('bridgeX' if angle == pi / 2 else 'bridgeZ') if angle is not None else 'water'
+                name = 'water'
                 if angle is not None:
                     if angle == 0:
-                        instance('bridge',None,x-32,0,z)
-                        instance('rail_bridge',None,x-32,0,z)
+                        name = 'bridgeZApproach' if district(gx,gz-1) >= 0 else 'bridgeZ'
                     else:
-                        instance('bridge',None,x,0,z-32,angle)
+                        name = 'bridgeXApproach' if district(gx-1,gz) >= 0 else 'bridgeX'
+                    for key, dx, dz, rotation, scale, sign, solid in data['tiles'][name]:
+                        instance(key, None, x+dx, 0, z+dz, rotation, scale)
                 else:
                     for offset in (-110,-55,0,55,110):
                         instance('canal',None,x+offset,0,z,0,4.25)
@@ -1077,7 +1089,7 @@ def main():
     assert sum(1 for zone in data['zones'] if zone[0] in ('bridgeX','bridgeZ')) > 0
     assert sum(1 for zone in data['zones'] if zone[0] == 'bridgeZ') > 0
     assert sum(1 for zone in data['zones'] if zone[0] == 'water') > 0
-    assert 'rail_bridge' in prefabs and 'station_stairs' in prefabs
+    assert 'rail_bridge' in prefabs and 'station_stairs' in prefabs and 'road_approach' in prefabs
     assert all(len(k[2])%3==0 for k in data['meshes'].values())
     raw = json.dumps(data,separators=(',',':'),sort_keys=True,allow_nan=False).encode('utf8')
     with open(os.path.join(PUBLIC,'sor279.bin'),'wb') as f:
