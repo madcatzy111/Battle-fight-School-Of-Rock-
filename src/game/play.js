@@ -147,23 +147,31 @@ export function play({ db, view, player, scooter, taxi, train, waterScooter, boa
   const roadLane = (x,z) =>
     abs(x-roadCenterAt(world,x,'x'))<6.6 || abs(z-roadCenterAt(world,z,'z'))<6.6
   function safePedPosition(x,z,seed=0) {
-    const offsets = [
-      [15,15],[-15,15],[15,-15],[-15,-15],[21,6],[-21,6],[21,-6],[-21,-6],
-      [6,21],[-6,21],[6,-21],[-6,-21],[25,18],[-25,18],[25,-18],[-25,-18],
-      [0,25],[0,-25],[25,0],[-25,0],[0,0]
-    ]
-    const start=Math.abs(Math.floor(seed))%offsets.length
-    let fallback={x,z}
-    for(let i=0;i<offsets.length;i++){
-      const [dx,dz]=offsets[(start+i)%offsets.length]
-      const point={x:x+dx,z:z+dz}
-      if(!insideWorld(world,point.x,point.z,8)||water(point.x,point.z))continue
-      fallback=point
-      if(roadLane(point.x,point.z))continue
-      if(view.blockers.some(([a,b,w,h])=>abs(a-point.x)<w+1.1&&abs(b-point.z)<h+1.1))continue
-      return point
+    // Multi-ring sidewalk search: never choose a road centre if a safe
+    // pedestrian position exists nearby, and reject canal/ocean points first.
+    const start=Math.abs(Math.floor(seed))%24
+    let best=null
+    for(let ring=0;ring<5;ring++){
+      const radius=18+ring*10
+      for(let step=0;step<24;step++){
+        const angle=((step+start)%24)*Math.PI*2/24
+        const point={x:x+Math.cos(angle)*radius,z:z+Math.sin(angle)*radius}
+        if(!insideWorld(world,point.x,point.z,10)||water(point.x,point.z))continue
+        if(!best)best=point
+        if(roadLane(point.x,point.z))continue
+        if(view.blockers.some(([a,b,w,h])=>abs(a-point.x)<w+1.6&&abs(b-point.z)<h+1.6))continue
+        return point
+      }
     }
-    return fallback
+    if(best)return best
+    for(let radius=20;radius<=100;radius+=10){
+      for(let step=0;step<24;step++){
+        const angle=step*Math.PI*2/24
+        const point={x:x+Math.cos(angle)*radius,z:z+Math.sin(angle)*radius}
+        if(insideWorld(world,point.x,point.z,10)&&!water(point.x,point.z))return point
+      }
+    }
+    return {x,z}
   }
   let theta = -0.26,
     tilt = 0.65,
