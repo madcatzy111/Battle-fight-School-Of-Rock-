@@ -267,7 +267,8 @@ export function FishingHarbor() {
     const scaleDisplay=new THREE.Mesh(new THREE.BoxGeometry(.75,.48,.18),roofBlue)
     scaleDisplay.position.set(2280,1.62,1850.72)
     group.add(scaleDisplay)
-    harbor.position.x=-40\n    return group
+    harbor.position.x=-40
+    return group
   },[])
   return <primitive object={harbor}/>
 }
