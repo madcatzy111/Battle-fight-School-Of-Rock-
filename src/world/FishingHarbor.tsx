@@ -420,6 +420,96 @@ export function FishingHarbor() {
       group.add(awningPost)
     }
 
+    // Seafood logistics parking yard and short service spur connecting to the coastal road.
+    const parkingAsphalt=new THREE.MeshStandardMaterial({color:'#454b4b',roughness:.98})
+    const parkingLine=new THREE.MeshStandardMaterial({color:'#e8dfbd',roughness:.9})
+    const parkingPaint=new THREE.MeshStandardMaterial({color:'#d7d7cc',roughness:.85})
+    const yard=new THREE.Mesh(new THREE.BoxGeometry(52,.2,48),parkingAsphalt)
+    yard.position.set(2100,.015,1850)
+    yard.receiveShadow=true
+    group.add(yard)
+    // Concrete perimeter kerbs and a pedestrian apron.
+    for(const side of [-1,1]){
+      const kerbX=new THREE.Mesh(new THREE.BoxGeometry(.35,.32,48),concrete)
+      kerbX.position.set(2100+side*26,.16,1850)
+      group.add(kerbX)
+      const kerbZ=new THREE.Mesh(new THREE.BoxGeometry(52,.32,.35),concrete)
+      kerbZ.position.set(2100,.16,1850+side*24)
+      group.add(kerbZ)
+    }
+    const apron=new THREE.Mesh(new THREE.BoxGeometry(9,.16,48),sidewalk)
+    apron.position.set(2130,.08,1850)
+    group.add(apron)
+    // The spur meets the existing north-south road, leaving a clear turning apron.
+    const spur=new THREE.Mesh(new THREE.BoxGeometry(92,.18,8),asphalt)
+    spur.position.set(2170,.025,1850)
+    spur.receiveShadow=true
+    group.add(spur)
+    for(let x=2060;x<=2205;x+=8){
+      const dash=new THREE.Mesh(new THREE.BoxGeometry(4,.025,.12),roadLine)
+      dash.position.set(x,.13,1850)
+      group.add(dash)
+    }
+    // Mark eight compact parking bays, four on each side of the central aisle.
+    for(const rowX of [2087,2113]){
+      for(let bay=0;bay<4;bay++){
+        const z=1834+bay*10.5
+        const divider=new THREE.Mesh(new THREE.BoxGeometry(.12,.025,9.4),parkingLine)
+        divider.position.set(rowX,.13,z)
+        group.add(divider)
+      }
+      const endLine=new THREE.Mesh(new THREE.BoxGeometry(10.5,.025,.14),parkingLine)
+      endLine.position.set(rowX+5.25,.13,1829)
+      group.add(endLine)
+      const farLine=endLine.clone()
+      farLine.position.z=1871
+      group.add(farLine)
+    }
+    // Two small delivery pickups with cabins, beds, bumpers and wheels.
+    const pickupPaint=[new THREE.MeshStandardMaterial({color:'#d8d7c9',roughness:.62}),new THREE.MeshStandardMaterial({color:'#52727a',roughness:.58})]
+    const rubber=new THREE.MeshStandardMaterial({color:'#202526',roughness:.95})
+    const glass=new THREE.MeshStandardMaterial({color:'#263f49',roughness:.28,metalness:.12})
+    ;[{x:2081,z:1840,paint:0},{x:2119,z:1860,paint:1}].forEach(v=>{
+      const truck=new THREE.Group()
+      const chassis=new THREE.Mesh(new THREE.BoxGeometry(2.25,.55,4.5),pickupPaint[v.paint])
+      chassis.position.y=1.0
+      chassis.castShadow=true
+      truck.add(chassis)
+      const cabin=new THREE.Mesh(new THREE.BoxGeometry(2.15,1.25,2.0),pickupPaint[v.paint])
+      cabin.position.set(0,1.82,-.65)
+      cabin.castShadow=true
+      truck.add(cabin)
+      const windscreen=new THREE.Mesh(new THREE.BoxGeometry(1.8,.78,.06),glass)
+      windscreen.position.set(0,1.88,.38)
+      truck.add(windscreen)
+      const bed=new THREE.Mesh(new THREE.BoxGeometry(2.05,.32,1.8),darkTimber)
+      bed.position.set(0,1.43,1.35)
+      truck.add(bed)
+      for(const wx of [-1.12,1.12]){
+        for(const wz of [-1.35,1.35]){
+          const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.42,.42,.22,12),rubber)
+          wheel.rotation.z=Math.PI/2
+          wheel.position.set(wx,.55,wz)
+          truck.add(wheel)
+        }
+      }
+      const bumper=new THREE.Mesh(new THREE.BoxGeometry(2.35,.22,.18),darkTimber)
+      bumper.position.set(0,.78,2.3)
+      truck.add(bumper)
+      truck.position.set(v.x,.02,v.z)
+      truck.rotation.y=Math.PI/2
+      group.add(truck)
+    })
+    // Marked loading bay for ice crates and hand trolleys.
+    const loadingBay=new THREE.Mesh(new THREE.BoxGeometry(12,.12,7),parkingPaint)
+    loadingBay.position.set(2050,.12,1880)
+    group.add(loadingBay)
+    for(const dx of [-5,5]){
+      const bayEdge=new THREE.Mesh(new THREE.BoxGeometry(.14,.025,7),parkingLine)
+      bayEdge.position.set(2050+dx,.2,1880)
+      group.add(bayEdge)
+    }
+
     // Sea-view lookout deck, railings and benches at the sandy edge.
     const lookout=new THREE.Mesh(new THREE.BoxGeometry(22,.38,18),timber)
     lookout.position.set(2480,.22,1850)
