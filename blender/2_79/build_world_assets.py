@@ -1596,6 +1596,7 @@ def world():
                 instance(name,None,p.x,p.y,p.z)
                 pose(name,p)
     pose('',Vector((x,0,z)))
+    apply_editor_overrides()
     sun=bpy.data.lamps.new('Morning sun','SUN')
     sun.use_nodes=True
     sun.node_tree.nodes['Emission'].inputs[1].default_value=4.2
@@ -1615,6 +1616,51 @@ def world():
             library.objects.link(accessory)
     bpy.data.libraries.write(os.path.join(OUT,'SchoolOfRock279.blend'),
                              set([scene,library]+list(groups.values())),fake_user=True,compress=True)
+
+def apply_editor_overrides():
+    """Merge Blender Building Editor placements into the streamed world pack."""
+    path = os.path.join(OUT, 'building_overrides.json')
+    applied = []
+    if not os.path.isfile(path):
+        data['editorPlacements'] = applied
+        return
+    with open(path, 'r') as handle:
+        records = json.load(handle)
+    for record in records:
+        prefab = record.get('prefab')
+        if prefab not in prefabs:
+            print('Building Editor: unknown prefab {}'.format(prefab))
+            continue
+        position = record.get('position', [])
+        if len(position) != 3:
+            continue
+        x,y,z = [float(v) for v in position]
+        if not all(math.isfinite(v) for v in (x,y,z)):
+            continue
+        gx = int(math.floor((x-WORLD_ORIGIN_X)/WORLD_ZONE_SIZE))
+        gz = int(math.floor((z-WORLD_ORIGIN_Z)/WORLD_ZONE_SIZE))
+        if gx < 0 or gx >= WORLD_COLUMNS or gz < 0 or gz >= WORLD_ROWS:
+            print('Building Editor: object outside world {}'.format(record.get('name','')))
+            continue
+        index = gz*WORLD_COLUMNS+gx
+        zone = data['zones'][index][0]
+        if zone not in data['tiles']:
+            continue
+        cx = WORLD_ORIGIN_X+gx*WORLD_ZONE_SIZE+WORLD_ZONE_SIZE*.5
+        cz = WORLD_ORIGIN_Z+gz*WORLD_ZONE_SIZE+WORLD_ZONE_SIZE*.5
+        yaw = float(record.get('yaw',0.0))
+        scale = max(.1,min(8.0,float(record.get('scale',1.0))))
+        sign = str(record.get('sign',''))
+        entry = [prefab,x-cx,z-cz,yaw,scale,sign,0]
+        data['tiles'][zone].append(entry)
+        instance(prefab,None,x,y,z,yaw,scale)
+        applied.append({
+            'prefab':prefab,'position':[x,y,z],'yaw':yaw,
+            'scale':scale,'zone':[gx,gz],'name':record.get('name','')
+        })
+    data['editorPlacements'] = applied
+    print('Building Editor: merged {} placements'.format(len(applied)),flush=True)
+
 
 def main():
     import traceback
