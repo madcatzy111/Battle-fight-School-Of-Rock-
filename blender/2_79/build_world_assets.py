@@ -573,7 +573,7 @@ def street():
 def detail_materials():
     specs=('tilewhite:f4f0e7 wood:80502f woodlight:b98252 concrete:858b8c '
     'sevenred:e5262f sevenorange:f28b22 signblue:164d8e food:ce8a43 '
-    'bottle:36a58b weaponmetal:596b7a fabric:9a425d fabricblue:315d9a '
+    'bottle:36a58b paper:f0dfbd weaponmetal:596b7a fabric:9a425d fabricblue:315d9a '
     'fabricblack:252934 gymred:bd3434 petrol:247f9a warning:edc33d '
     'glasslit:8dc7d1 plantpot:9c5435').split()
     for spec in specs:
