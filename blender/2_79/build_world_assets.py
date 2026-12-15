@@ -896,6 +896,38 @@ def add_studio_lighting():
 
 
 
+def render_city_overview_preview():
+    """Render a real Blender 2.79 overview of the complete 20x20 city."""
+    scene = bpy.context.scene
+    camera_data = bpy.data.cameras.new("City_Overview_Preview_Camera")
+    camera = bpy.data.objects.new("City_Overview_Preview_Camera", camera_data)
+    scene.objects.link(camera)
+    camera.location = (5900, -7200, 8800)
+    direction = Vector((0, 0, 0)) - camera.location
+    camera.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
+    camera_data.type = "ORTHO"
+    camera_data.ortho_scale = 13700
+    camera_data.clip_start = 1.0
+    camera_data.clip_end = 20000.0
+    scene.camera = camera
+    scene.render.engine = "CYCLES"
+    scene.cycles.samples = 16
+    scene.render.resolution_x = 1600
+    scene.render.resolution_y = 900
+    scene.render.resolution_percentage = 100
+    scene.render.image_settings.file_format = "PNG"
+    scene.render.image_settings.color_mode = "RGBA"
+    scene.render.filepath = os.path.join(OUTPUT_DIR, "BattleFight_City20x20_Overview.png")
+    scene.render.use_file_extension = True
+    scene.view_settings.view_transform = "Filmic"
+    scene.view_settings.look = "Medium High Contrast"
+    scene.view_settings.exposure = 0.0
+    scene.view_settings.gamma = 1.0
+    print("Rendering complete 20x20 city overview: " + scene.render.filepath)
+    bpy.ops.render.render(write_still=True)
+    print("Rendered city overview: " + scene.render.filepath)
+
+
 def render_campus_preview():
     """Render a real Blender 2.79 camera preview of the vocational campus."""
     scene = bpy.context.scene
@@ -1066,6 +1098,7 @@ def main():
     bpy.ops.wm.save_as_mainfile(filepath=BLEND_OUTPUT)
     print("Saved Blender project: " + BLEND_OUTPUT)
     render_campus_preview()
+    render_city_overview_preview()
     print("GLB files exported: {0}/{1}".format(exported, len(export_list)))
     print("World dimensions: {0}m x {0}m ({1}x{1} zones at {2}m each)".format(
         int(WORLD_SIZE), ZONE_COUNT, int(ZONE_SIZE)))
