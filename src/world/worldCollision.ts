@@ -49,6 +49,17 @@ const FISHING_NET_REPAIR:BuildingBounds[]=[
   {x:2080,z:1300,halfWidth:8,halfDepth:6}
 ]
 
+const FISHING_MARINE_FUEL:BuildingBounds[]=[
+  {x:2280,z:2350,halfWidth:13,halfDepth:11}
+]
+const FISHING_CARGO_SHED:BuildingBounds[]=[
+  {x:2340,z:2360,halfWidth:10,halfDepth:5}
+]
+const FISHING_PARKED_TRUCKS:BuildingBounds[]=[
+  {x:2297,z:2091,halfWidth:1.8,halfDepth:2.4},
+  {x:2323,z:2109,halfWidth:1.8,halfDepth:2.4}
+]
+
 const FISHING_BOATYARD:BuildingBounds[]=[
   {x:2100,z:2460,halfWidth:12,halfDepth:9}
 ]
@@ -85,7 +96,7 @@ function isBlocked(x:number,z:number,radius:number):boolean {
     const dx=x-closestX,dz=z-closestZ
     return dx*dx+dz*dz<radius*radius
   }
-  if(CAMPUS_BUILDINGS.some(test)||RIVERSIDE_BUILDINGS.some(test)||FISHING_MARKET_BUILDINGS.some(test)||FISHING_COTTAGES.some(test)||FISHING_RESTAURANTS.some(test)||FISHING_COLD_STORAGE.some(test)||FISHING_DELIVERY_VEHICLES.some(test)||FISHING_GEAR_SHOP.some(test)||FISHING_NET_REPAIR.some(test)||FISHING_BOATYARD.some(test)||FISHING_COLD_STORE.some(test))return true
+  if(CAMPUS_BUILDINGS.some(test)||RIVERSIDE_BUILDINGS.some(test)||FISHING_MARKET_BUILDINGS.some(test)||FISHING_COTTAGES.some(test)||FISHING_RESTAURANTS.some(test)||FISHING_COLD_STORAGE.some(test)||FISHING_DELIVERY_VEHICLES.some(test)||FISHING_GEAR_SHOP.some(test)||FISHING_NET_REPAIR.some(test)||FISHING_BOATYARD.some(test)||FISHING_COLD_STORE.some(test)||FISHING_MARINE_FUEL.some(test)||FISHING_CARGO_SHED.some(test)||FISHING_PARKED_TRUCKS.some(test))return true
   const gx=Math.max(0,Math.min(ZONE_COLUMNS-1,Math.floor((x+WORLD_HALF_X)/ZONE_SIZE)))
   const gz=Math.max(0,Math.min(ZONE_ROWS-1,Math.floor((z+WORLD_HALF_Z)/ZONE_SIZE)))
   for(let zoneZ=Math.max(0,gz-1);zoneZ<=Math.min(ZONE_ROWS-1,gz+1);zoneZ++){
