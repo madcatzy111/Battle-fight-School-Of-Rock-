@@ -2,25 +2,19 @@ import { ZONE_COLUMNS, ZONE_ROWS, ZONE_SIZE, WORLD_HALF_X, WORLD_HALF_Z, zoneCen
 
 export type BuildingBounds = { x:number; z:number; halfWidth:number; halfDepth:number }
 
-/** Precompute deterministic building footprints once; movement checks only nearby zones. */
 const ZONE_BUILDINGS:BuildingBounds[][]=Array.from({length:ZONE_COLUMNS*ZONE_ROWS},(_,index)=>{
   const zoneX=index%ZONE_COLUMNS,zoneZ=Math.floor(index/ZONE_COLUMNS)
   const [cx,cz]=zoneCenter(zoneX,zoneZ)
-  if (getZoneInfo(cx,cz).kind === 'campus') return []
-  const seed=zoneX*31+zoneZ*17+9
-  const bounds:BuildingBounds[]=[]
-  for(let i=0;i<9;i++){
-    const a=((seed*(i+3)*13)%997)/997
-    const b=((seed*(i+7)*19)%991)/991
-    const bx=cx+(a-.5)*190,bz=cz+(b-.5)*190
-    if(Math.abs(bx-cx)<35||Math.abs(bz-cz)<35)continue
-    const width=9+((seed+i*11)%12),depth=9+((seed+i*5)%10)
-    bounds.push({x:bx,z:bz,halfWidth:width/2+.8,halfDepth:depth/2+.8})
-  }
-  return bounds
+  if(getZoneInfo(cx,cz).kind==='campus') return []
+  return [
+    {x:cx-72,z:cz-72,halfWidth:10,halfDepth:11},
+    {x:cx+72,z:cz-72,halfWidth:8,halfDepth:10},
+    {x:cx-72,z:cz+72,halfWidth:20,halfDepth:16},
+    {x:cx+72,z:cz+72,halfWidth:20,halfDepth:16}
+  ]
 })
 
-const CAMPUS_BUILDINGS: BuildingBounds[] = [
+const CAMPUS_BUILDINGS:BuildingBounds[]=[
   {x:-285,z:300,halfWidth:76,halfDepth:42},
   {x:-70,z:305,halfWidth:87,halfDepth:44},
   {x:245,z:285,halfWidth:94,halfDepth:58},
@@ -32,36 +26,29 @@ const CAMPUS_BUILDINGS: BuildingBounds[] = [
 ]
 
 function isBlocked(x:number,z:number,radius:number):boolean {
-  for (const b of CAMPUS_BUILDINGS) {
+  const test=(b:BuildingBounds)=>{
     const closestX=Math.max(b.x-b.halfWidth,Math.min(x,b.x+b.halfWidth))
     const closestZ=Math.max(b.z-b.halfDepth,Math.min(z,b.z+b.halfDepth))
     const dx=x-closestX,dz=z-closestZ
-    if(dx*dx+dz*dz<radius*radius)return true
+    return dx*dx+dz*dz<radius*radius
   }
+  if(CAMPUS_BUILDINGS.some(test))return true
   const gx=Math.max(0,Math.min(ZONE_COLUMNS-1,Math.floor((x+WORLD_HALF_X)/ZONE_SIZE)))
   const gz=Math.max(0,Math.min(ZONE_ROWS-1,Math.floor((z+WORLD_HALF_Z)/ZONE_SIZE)))
   for(let zoneZ=Math.max(0,gz-1);zoneZ<=Math.min(ZONE_ROWS-1,gz+1);zoneZ++){
     for(let zoneX=Math.max(0,gx-1);zoneX<=Math.min(ZONE_COLUMNS-1,gx+1);zoneX++){
-      for(const b of ZONE_BUILDINGS[zoneZ*ZONE_COLUMNS+zoneX]){
-        const closestX=Math.max(b.x-b.halfWidth,Math.min(x,b.x+b.halfWidth))
-        const closestZ=Math.max(b.z-b.halfDepth,Math.min(z,b.z+b.halfDepth))
-        const dx=x-closestX,dz=z-closestZ
-        if(dx*dx+dz*dz<radius*radius)return true
-      }
+      if(ZONE_BUILDINGS[zoneZ*ZONE_COLUMNS+zoneX].some(test))return true
     }
   }
   return false
 }
 
-/** Circle-vs-AABB test with axis-separated resolution for stable walking along walls. */
 export function resolveBuildingCollision(
   currentX:number,currentZ:number,nextX:number,nextZ:number,radius=.85
 ):[number,number] {
   if(!isBlocked(nextX,nextZ,radius))return [nextX,nextZ]
   const canMoveX=!isBlocked(nextX,currentZ,radius)
   const canMoveZ=!isBlocked(currentX,nextZ,radius)
-  // A blocked diagonal can still have both axis projections clear (corner cut).
-  // Choose the dominant axis instead of accepting the blocked diagonal target.
   if(canMoveX&&canMoveZ){
     const moveX=Math.abs(nextX-currentX),moveZ=Math.abs(nextZ-currentZ)
     return moveX>=moveZ?[nextX,currentZ]:[currentX,nextZ]
