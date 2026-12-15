@@ -510,6 +510,72 @@ export function FishingHarbor() {
       group.add(bayEdge)
     }
 
+    // Fishing tackle and bait shop at the northern neighborhood entrance.
+    const gearWall=new THREE.MeshStandardMaterial({color:'#d8c79d',roughness:.88})
+    const gearRoof=new THREE.MeshStandardMaterial({color:'#315d68',roughness:.78})
+    const gearDoor=new THREE.MeshStandardMaterial({color:'#49382b',roughness:.86})
+    const gearGlass=new THREE.MeshStandardMaterial({color:'#6e9999',roughness:.3,metalness:.12})
+    const gearCenter={x:2180,z:1160}
+    const gearPad=new THREE.Mesh(new THREE.BoxGeometry(18,.3,14),concrete)
+    gearPad.position.set(gearCenter.x,.15,gearCenter.z)
+    gearPad.receiveShadow=true
+    group.add(gearPad)
+    const gearBody=new THREE.Mesh(new THREE.BoxGeometry(15,5.4,11),gearWall)
+    gearBody.position.set(gearCenter.x,3.0,gearCenter.z)
+    gearBody.castShadow=true
+    gearBody.receiveShadow=true
+    group.add(gearBody)
+    const gearTop=new THREE.Mesh(new THREE.BoxGeometry(16.5,.35,12.5),gearRoof)
+    gearTop.position.set(gearCenter.x,5.85,gearCenter.z)
+    gearTop.castShadow=true
+    group.add(gearTop)
+    const shopFront=new THREE.Mesh(new THREE.BoxGeometry(5.2,2.5,.12),gearGlass)
+    shopFront.position.set(gearCenter.x-3,2.65,gearCenter.z+5.58)
+    group.add(shopFront)
+    const shopDoor=new THREE.Mesh(new THREE.BoxGeometry(1.25,2.7,.18),gearDoor)
+    shopDoor.position.set(gearCenter.x+4.8,1.55,gearCenter.z+5.6)
+    group.add(shopDoor)
+    const gearSign=new THREE.Mesh(new THREE.BoxGeometry(10.5,1.35,.35),gearDoor)
+    gearSign.position.set(gearCenter.x,5.0,gearCenter.z+5.8)
+    group.add(gearSign)
+    const signCap=new THREE.Mesh(new THREE.BoxGeometry(11,.16,.48),roofRed)
+    signCap.position.set(gearCenter.x,5.72,gearCenter.z+5.8)
+    group.add(signCap)
+    const gearAwning=new THREE.Mesh(new THREE.BoxGeometry(16,.18,2.2),roofRed)
+    gearAwning.position.set(gearCenter.x,4.15,gearCenter.z+6.5)
+    group.add(gearAwning)
+    for(let i=0;i<5;i++){
+      const float=new THREE.Mesh(new THREE.SphereGeometry(.28,10,8),i%2?roofBlue:roofRed)
+      float.position.set(gearCenter.x-5+i*2.5,3.2,gearCenter.z+7.8)
+      group.add(float)
+    }
+    for(const row of [-1,1]){
+      const rack=new THREE.Mesh(new THREE.BoxGeometry(5.2,.12,.5),darkTimber)
+      rack.position.set(gearCenter.x+row*8,1.2,gearCenter.z-1)
+      group.add(rack)
+      for(let rod=0;rod<7;rod++){
+        const pole=new THREE.Mesh(new THREE.CylinderGeometry(.025,.035,4.5,6),darkTimber)
+        pole.position.set(gearCenter.x+row*8-2.2+rod*.72,2.8,gearCenter.z-1)
+        pole.rotation.z=(rod%2?-.04:.04)
+        group.add(pole)
+      }
+    }
+    const baitChiller=new THREE.Mesh(new THREE.BoxGeometry(3.2,1.5,2.2),iceMat)
+    baitChiller.position.set(gearCenter.x-10,.85,gearCenter.z+5)
+    group.add(baitChiller)
+    const chillerLid=new THREE.Mesh(new THREE.BoxGeometry(3.25,.12,2.25),coldTrim)
+    chillerLid.position.set(gearCenter.x-10,1.62,gearCenter.z+5)
+    group.add(chillerLid)
+    const gearLane=new THREE.Mesh(new THREE.BoxGeometry(7,.16,78),asphalt)
+    gearLane.position.set(gearCenter.x+39,.025,1242)
+    gearLane.receiveShadow=true
+    group.add(gearLane)
+    for(const side of [-1,1]){
+      const laneEdge=new THREE.Mesh(new THREE.BoxGeometry(.14,.025,78),roadLine)
+      laneEdge.position.set(gearCenter.x+39+side*3.35,.13,1242)
+      group.add(laneEdge)
+    }
+
     // Sea-view lookout deck, railings and benches at the sandy edge.
     const lookout=new THREE.Mesh(new THREE.BoxGeometry(22,.38,18),timber)
     lookout.position.set(2480,.22,1850)
