@@ -5,7 +5,7 @@ export const RIVERSIDE_ASSET_PLAN: WorldAssetPlacement[] = [
  {id:'riverside-shop-row-a',model:MODEL_ASSETS.thaiShop,position:[-820,0,-1580],scale:1.1,purpose:'landmark'},
  {id:'riverside-shophouse-b',model:MODEL_ASSETS.thaiShophouse,position:[-690,0,-1510],rotation:Math.PI/2,purpose:'landmark'},
  {id:'riverside-workshop',model:MODEL_ASSETS.workshop,position:[-500,0,-1640],scale:1.2,purpose:'landmark'},
- {id:'riverside-school',model:MODEL_ASSETS.school,position:[-480,0,-1280],rotation:Math.PI/2,scale:1.35,purpose:'landmark'},
+ {id:'school-of-rock-campus',model:MODEL_ASSETS.school,position:[0,0,0],rotation:0,scale:1.0,purpose:'landmark'},
  {id:'riverside-market',model:MODEL_ASSETS.marketStall,position:[-900,0,-1210],purpose:'landmark'},
  {id:'riverside-bus-stop',model:MODEL_ASSETS.busStop,position:[-600,0,-1430],rotation:Math.PI/2,purpose:'street-prop'},
  {id:'riverside-bridge',model:MODEL_ASSETS.canalBridge,position:[105,0,-1300],purpose:'landmark'},
