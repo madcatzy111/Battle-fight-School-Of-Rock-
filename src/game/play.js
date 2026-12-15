@@ -34,8 +34,15 @@ const weaponModels = {
   M4A1: 'weapon_rifle', M16: 'weapon_rifle', Shotgun: 'weapon_shotgun',
   'Combat Shotgun': 'weapon_shotgun', Uzi: 'weapon_smg', 'Mini Uzi': 'weapon_smg',
   RPG: 'weapon_rifle', Minigun: 'weapon_smg', Sniper: 'weapon_sniper',
-  'ไม้เบสบอล': 'weapon_bat', 'สนับมือ': 'weapon_bat', 'ระเบิด': 'weapon_grenade',
+  'ไม้เบสบอล': 'weapon_bat', 'ไม้หน้าสาม': 'weapon_bat',
+  'สนับมือ': 'weapon_bat', 'ระเบิด': 'weapon_grenade',
   'ระเบิดขวด': 'weapon_grenade', 'ระเบิดแฟลช': 'weapon_grenade'
+}
+const itemModels = {
+  'ข้าวกะเพรา':'item_food', 'น้ำเย็น':'item_bottle',
+  'ยาฟื้นพลัง':'item_medkit', 'พักผ่อน':'item_medkit',
+  'ขวด':'item_bottle', 'เก้าอี้':'item_chair',
+  'ก้อนหิน':'item_stone', 'กล่องทอง':'item_golden_crate'
 }
 
 function buildGym(scene, site, index) {
@@ -440,10 +447,12 @@ export function play({ db, view, player, scooter, taxi, train, waterScooter, boa
     loot.forEach((name,j)=>{
       const point=safePedPosition(x-6+(j%2)*12,z+5+floor(j/2)*9,j+33)
       const weapon=weaponModels[name]
-      const mesh=addModel(weapon||'drop')
+      const itemModel=itemModels[name]
+      const mesh=addModel(weapon||itemModel||'drop')
       const d={name,x:point.x,z:point.z,mesh}
-      mesh.position.set(d.x,weapon?.18:.12,d.z)
+      mesh.position.set(d.x,weapon?.18:itemModel?.08:.12,d.z)
       if(weapon){mesh.scale.setScalar(.56);mesh.rotation.set(.25,0,-.28)}
+      else if(itemModel){mesh.scale.setScalar(name==='เก้าอี้'?.62:.54);mesh.rotation.y=(j%4)*Math.PI/2}
       drops.push(d)
     })
     if(near&&!quest&&!match){
