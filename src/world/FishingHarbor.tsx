@@ -1275,6 +1275,87 @@ export function FishingHarbor() {
       group.add(trolley)
     }
 
+    // Coastal public promenade and a shaded sea-view pavilion.
+    const promenadeCenter={x:2480,z:1250}
+    const promenadeWalk=new THREE.Mesh(new THREE.BoxGeometry(34,.18,118),concrete)
+    promenadeWalk.position.set(promenadeCenter.x,.09,promenadeCenter.z)
+    promenadeWalk.receiveShadow=true
+    group.add(promenadeWalk)
+    const promenadeEdgeMat=new THREE.MeshStandardMaterial({color:'#d4c8ae',roughness:.9})
+    for(const edgeSide of [-1,1]){
+      const promenadeCurb=new THREE.Mesh(new THREE.BoxGeometry(.42,.32,118),promenadeEdgeMat)
+      promenadeCurb.position.set(promenadeCenter.x+edgeSide*16.8,.18,promenadeCenter.z)
+      group.add(promenadeCurb)
+    }
+    // A raised timber viewing deck sits beside, not across, the pedestrian route.
+    const seaViewDeck=new THREE.Mesh(new THREE.BoxGeometry(22,.32,18),darkTimber)
+    seaViewDeck.position.set(promenadeCenter.x-3,.22,promenadeCenter.z+52)
+    seaViewDeck.receiveShadow=true
+    group.add(seaViewDeck)
+    for(let plank=0;plank<12;plank++){
+      const deckSeam=new THREE.Mesh(new THREE.BoxGeometry(.055,.025,17.4),timber)
+      deckSeam.position.set(promenadeCenter.x-13+plank*1.8,.395,promenadeCenter.z+52)
+      group.add(deckSeam)
+    }
+    // Four benches and paired low bollard lights make the promenade readable at night.
+    for(let benchIndex=0;benchIndex<4;benchIndex++){
+      const benchGroup=new THREE.Group()
+      const benchSeat=new THREE.Mesh(new THREE.BoxGeometry(2.8,.18,.62),timber)
+      benchSeat.position.y=.72
+      benchGroup.add(benchSeat)
+      const benchBack=new THREE.Mesh(new THREE.BoxGeometry(2.8,.72,.16),darkTimber)
+      benchBack.position.set(0,1.08,-.24)
+      benchGroup.add(benchBack)
+      for(const legSide of [-1,1]){
+        const benchLeg=new THREE.Mesh(new THREE.BoxGeometry(.16,.7,.5),darkTimber)
+        benchLeg.position.set(legSide*1.12,.35,0)
+        benchGroup.add(benchLeg)
+      }
+      benchGroup.position.set(promenadeCenter.x+9,.02,promenadeCenter.z-42+benchIndex*27)
+      group.add(benchGroup)
+    }
+    for(let lightIndex=0;lightIndex<6;lightIndex++){
+      const bollard=new THREE.Mesh(new THREE.CylinderGeometry(.16,.2,1.05,10),darkTimber)
+      bollard.position.set(promenadeCenter.x-13,.55,promenadeCenter.z-48+lightIndex*19)
+      group.add(bollard)
+      const bollardLens=new THREE.Mesh(new THREE.CylinderGeometry(.13,.13,.12,10),fuelScreenMat)
+      bollardLens.position.set(promenadeCenter.x-13,1.08,promenadeCenter.z-48+lightIndex*19)
+      group.add(bollardLens)
+    }
+    // Open-sided shade pavilion with a timber frame and a weathered tiled roof.
+    const pavilionCenter={x:promenadeCenter.x+4,z:promenadeCenter.z-12}
+    const pavilionDeck=new THREE.Mesh(new THREE.BoxGeometry(17,.3,13),darkTimber)
+    pavilionDeck.position.set(pavilionCenter.x,.2,pavilionCenter.z)
+    pavilionDeck.receiveShadow=true
+    group.add(pavilionDeck)
+    for(const postX of [-7.5,7.5]){
+      for(const postZ of [-5.5,5.5]){
+        const pavilionPost=new THREE.Mesh(new THREE.BoxGeometry(.42,4.2,.42),timber)
+        pavilionPost.position.set(pavilionCenter.x+postX,2.35,pavilionCenter.z+postZ)
+        pavilionPost.castShadow=true
+        group.add(pavilionPost)
+      }
+    }
+    const pavilionBeamX=new THREE.Mesh(new THREE.BoxGeometry(16,.38,.48),darkTimber)
+    pavilionBeamX.position.set(pavilionCenter.x,4.35,pavilionCenter.z-5.5)
+    group.add(pavilionBeamX)
+    const pavilionBeamZ=new THREE.Mesh(new THREE.BoxGeometry(.48,.38,12),darkTimber)
+    pavilionBeamZ.position.set(pavilionCenter.x-7.5,4.35,pavilionCenter.z)
+    group.add(pavilionBeamZ)
+    const pavilionRoof=new THREE.Mesh(new THREE.BoxGeometry(19,.42,15),roofBlue)
+    pavilionRoof.position.set(pavilionCenter.x,4.75,pavilionCenter.z)
+    pavilionRoof.castShadow=true
+    group.add(pavilionRoof)
+    for(let planterIndex=0;planterIndex<3;planterIndex++){
+      const promenadePlanter=new THREE.Mesh(new THREE.BoxGeometry(2.8,.62,2.8),concrete)
+      promenadePlanter.position.set(promenadeCenter.x+12,.32,promenadeCenter.z-30+planterIndex*29)
+      group.add(promenadePlanter)
+      const planterPlant=new THREE.Mesh(new THREE.SphereGeometry(1.05,10,7),leafMat)
+      planterPlant.scale.set(1.2,.8,1.2)
+      planterPlant.position.set(promenadeCenter.x+12,1.25,promenadeCenter.z-30+planterIndex*29)
+      group.add(planterPlant)
+    }
+
     // Main fish-market sign and a small weighing / auction counter.
     const signBoard=new THREE.Mesh(new THREE.BoxGeometry(25,3.2,.55),roofRed)
     signBoard.position.set(2340,6.4,1320)
