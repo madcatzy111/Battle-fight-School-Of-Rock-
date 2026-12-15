@@ -35,7 +35,7 @@ The builder generates procedural 256×256 starter maps for asphalt, grass, concr
 - `glass_basecolor.jpg`, `glass_normal.jpg`, `glass_roughness.jpg`
 - `metal_basecolor.jpg`, `metal_normal.jpg`, `metal_roughness.jpg`
 
-The builder copies available maps into the runtime folders for asphalt, tropical grass, sidewalk concrete and canal concrete. Missing source maps are not invented; the runtime uses its material fallback until real maps are supplied. Missing GLB binaries are skipped without drawing fake primitive buildings.
+The builder copies the generated or artist-supplied maps into the runtime folders for asphalt, tropical grass, sidewalk concrete and canal concrete. The procedural maps are starter materials rather than photographic scans; use licensed scanned maps for final photorealistic quality. Missing GLB binaries are skipped without drawing fake primitive buildings.
 
 ## Performance
 
