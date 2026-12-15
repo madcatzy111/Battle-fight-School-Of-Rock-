@@ -39,16 +39,18 @@ export function Canal({ length=1800, width=22, depth=5.5, position=[0,0,0] as [n
     const railCount=stations.length*4
     const rungCount=stations.length*10
     const rails=new THREE.InstancedMesh(new THREE.BoxGeometry(.11,4.7,.11),ladderMaterial,railCount)
-    const rungs=new THREE.InstancedMesh(new THREE.BoxGeometry(.09,.09,1.35),ladderMaterial,rungCount)
+    const rungs=new THREE.InstancedMesh(new THREE.BoxGeometry(1.35,.09,.09),ladderMaterial,rungCount)
     const matrix=new THREE.Matrix4()
     let railIndex=0,rungIndex=0
     for(const side of [-1,1]){
       const x=side*(width/2-.35)
       for(const z of stations){
+        // Two vertical rails sit across the canal-width axis at each ladder station.
         for(const railSide of [-1,1]){
-          matrix.makeTranslation(x,-depth/2,z+railSide*.62)
+          matrix.makeTranslation(x+railSide*.62,-depth/2,z)
           rails.setMatrixAt(railIndex++,matrix)
         }
+        // Rungs span between rails (X axis), with evenly spaced vertical steps.
         for(let rung=0;rung<5;rung++){
           matrix.makeTranslation(x,-.62-rung*(depth-.8)/4,z)
           rungs.setMatrixAt(rungIndex++,matrix)
