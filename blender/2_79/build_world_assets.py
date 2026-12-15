@@ -1437,7 +1437,7 @@ def tile(name, town, center=False, rural=False, variant=0, river=False):
                     place('boat',x+7,z-12,0,.89)
                     if variant%2==0:
                         place('water_scooter',x-7,z+14,0,.92,'สกูตเตอร์น้ำ • JETSKI',0)
-                        place('speedboat',x+7,z+38,0,.85,'เรือเร็ว • BOAT',0)
+                        place('speedboat',x+7,z+22,0,.85,'เรือเร็ว • BOAT',0)
             else:
                 place('boulevard' if avenue else 'road',x,z-32,pi/2)
                 place('field' if rural else 'square',x,z)
