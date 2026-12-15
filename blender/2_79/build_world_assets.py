@@ -21,8 +21,8 @@ OUT = os.path.join(ROOT, 'blender', '2_79', 'output')
 PUBLIC = os.path.join(ROOT, 'public', 'world')
 os.makedirs(OUT, exist_ok=True)
 os.makedirs(PUBLIC, exist_ok=True)
-scene = bpy.data.scenes.new("School of Rock")
-bpy.context.screen.scene = scene
+scene = bpy.context.scene
+scene.name = "School of Rock"
 scene.render.engine = 'CYCLES'
 scene.cycles.samples = 32
 scene.world = bpy.data.worlds.new('Gulf')
@@ -729,7 +729,7 @@ def world():
         for ob in groups[key].objects:
             library.objects.link(ob)
     bpy.data.libraries.write(os.path.join(OUT,'SchoolOfRock279.blend'),
-                             set([scene,library,bpy.context.screen,bpy.context.window_manager]+list(groups.values())),fake_user=True,compress=True)
+                             set([scene,library]+list(groups.values())),fake_user=True,compress=True)
 
 
 def main():
