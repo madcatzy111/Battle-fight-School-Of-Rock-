@@ -42,7 +42,7 @@ export function Canal({ length=1800, width=22, depth=5.5, position=[0,0,0] as [n
     const matrix = new THREE.Matrix4()
     let postIndex = 0
     for(const side of [-1,1]){
-      const railX = side*(width/2+3.1)
+      const railX = side*(width/2+4.25)
       for(let z=-length/2+postSpacing;z<length/2-postSpacing;z+=postSpacing){
         matrix.makeTranslation(railX,.98,z)
         posts.setMatrixAt(postIndex++,matrix)
@@ -59,6 +59,34 @@ export function Canal({ length=1800, width=22, depth=5.5, position=[0,0,0] as [n
     group.add(posts,topRails,midRails)
     return group
   },[length,width])
+
+  // Raised road crossings connect both canal banks at regular city-grid intervals.
+  const canalBridges = useMemo(() => {
+    const group = new THREE.Group()
+    const deckMaterial = new THREE.MeshStandardMaterial({color:'#777b78',roughness:.88})
+    const railMaterial = new THREE.MeshStandardMaterial({color:'#46565a',metalness:.68,roughness:.38})
+    const positions = [-2048,-1024,0,1024,2048]
+    for(const z of positions){
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(width+14,.42,10),deckMaterial)
+      deck.position.set(0,.34,z)
+      deck.receiveShadow=true
+      deck.castShadow=true
+      group.add(deck)
+      for(const side of [-1,1]){
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(width+14,.12,.12),railMaterial)
+        rail.position.set(0,1.02,z+side*4.55)
+        rail.castShadow=true
+        group.add(rail)
+        for(let x=-(width+12)/2;x<=(width+12)/2;x+=3){
+          const post = new THREE.Mesh(new THREE.BoxGeometry(.12,.78,.12),railMaterial)
+          post.position.set(x,.78,z+side*4.55)
+          post.castShadow=true
+          group.add(post)
+        }
+      }
+    }
+    return group
+  },[width])
 
   const canalLadders = useMemo(() => {
     const group = new THREE.Group()
@@ -114,6 +142,7 @@ export function Canal({ length=1800, width=22, depth=5.5, position=[0,0,0] as [n
     <mesh position={[0,-depth+.08,0]} receiveShadow>
       <boxGeometry args={[width-1,.16,length]}/><meshStandardMaterial color="#353d37" roughness={1}/>
     </mesh>
+    <primitive object={canalBridges}/>
     <primitive object={canalGuardrails}/>
     <primitive object={canalLadders}/>
   </group>
