@@ -26,7 +26,7 @@ Run `blender/2_79/build_world_assets.py` with Blender 2.79 and a compatible glTF
 
 ## PBR source maps
 
-Place licensed source files in `assets_src/textures/` using the naming scheme:
+The builder generates procedural 256×256 starter maps for asphalt, grass, concrete and brick if the corresponding files are missing. For final photorealistic quality, replace these with licensed scanned source files in `assets_src/textures/` using the naming scheme:
 
 - `asphalt_basecolor.jpg`, `asphalt_normal.jpg`, `asphalt_roughness.jpg`
 - `grass_basecolor.jpg`, `grass_normal.jpg`, `grass_roughness.jpg`
