@@ -703,6 +703,14 @@ def street():
             orb('lamp',s*20.4,1.1,z,.14,.14,.14)
     model('canal')
     part('swell','water',0,-.895,0,38.2,.451,64.017)
+    model('beach_strip')
+    part('slab','sandstone',0,-.14,0,28,.28,256)
+    part('slab','sandstone',0,-.285,0,26,.06,254)
+    trim('steel',12.6,.44,0,.18,.88,256)
+    trim('cream',12.25,.94,0,.18,.12,256)
+    for z in (-112,-80,-48,-16,16,48,80,112):
+        trim('lamp',-10.2,5.2,z,.22,.22,.22)
+        trim('steel',-12.5,.18,z,.1,.36,.1)
     model('road_approach')
     part('slab','asphalt',0,-.14,0,10.8,.34,27)
     model('bridge')
@@ -1251,15 +1259,17 @@ WORLD_ROWS = 80
 WORLD_ZONE_SIZE = 256
 WORLD_ORIGIN_X = -6400
 WORLD_ORIGIN_Z = -6400
-WORLD_REVISION = 3
+WORLD_REVISION = 4
 SITES = [(10,16),(30,16),(50,16),(70,16),
          (10,64),(30,64),(50,64),(70,64)]
-# Organic coastlines create eight physically separated islands with true ocean gaps.
+# Eight differently scaled island landmasses, arranged as a scattered GTA-style
+# archipelago instead of eight identical rectangles. Existing school/city hubs
+# keep their original logical IDs and coordinates.
 ISLANDS = [
-    (10,16,8.7,12.5,.15),(30,16,8.3,12.6,1.05),
-    (50,16,8.5,12.0,2.15),(70,16,8.6,12.7,3.05),
-    (10,64,8.2,11.9,4.05),(30,64,8.6,12.4,5.10),
-    (50,64,8.4,12.7,6.00),(70,64,8.5,12.1,6.90),
+    (10,16,8.8,13.4,.15),(30,16,9.6,12.2,1.05),
+    (50,16,8.1,10.6,2.15),(70,16,9.0,13.3,3.05),
+    (10,64,8.0,10.2,4.05),(30,64,9.8,9.4,5.10),
+    (50,64,9.1,11.7,6.00),(70,64,7.6,9.2,6.90),
 ]
 RIVER_COLUMNS = {0:16,5:24}
 RAIL_CITIES = tuple(range(8))
@@ -1480,6 +1490,15 @@ def world():
     theme_park_tile('themepark3')
 
     data['tiles']['water']=[['canal',offset,0,0,4.25,'',0] for offset in (-110,-55,0,55,110)]
+    shore_offsets = {
+        1: (-118,0,0), 2: (118,0,0), 4: (0,-118,pi/2), 8: (0,118,pi/2)
+    }
+    for mask in range(1,16):
+        shore = [list(part) for part in data['tiles']['water']]
+        for bit,(dx,dz,angle) in shore_offsets.items():
+            if mask & bit:
+                shore.append(['beach_strip',dx,dz,angle,1,'',0])
+        data['tiles']['shoreline{}'.format(mask)] = shore
     base_z=[['bridge',-32,0,0,1,'สะพานข้ามเกาะ',0],
             ['expressway_bridge',-32,0,0,1,'',0]]
     rail_z=base_z+[['rail_bridge',-46,0,0,1,'',0]]
@@ -1539,9 +1558,15 @@ def world():
                     for key,dx,dz,rotation,scale,sign,solid in data['tiles'][name]:
                         instance(key,None,x+dx,0,z+dz,rotation,scale)
                 else:
-                    for offset in (-110,-55,0,55,110):
-                        instance('canal',None,x+offset,0,z,0,4.25)
-                data['zones'].append([name,x,z,0])
+                    mask=0
+                    if district(gx-1,gz)>=0: mask|=1
+                    if district(gx+1,gz)>=0: mask|=2
+                    if district(gx,gz-1)>=0: mask|=4
+                    if district(gx,gz+1)>=0: mask|=8
+                    name='shoreline{}'.format(mask) if mask else 'water'
+                    for key,dx,dz,rotation,scale,sign,solid in data['tiles'][name]:
+                        instance(key,None,x+dx,0,z+dz,rotation,scale)
+                data['zones'].append([name,x,z,0,'ocean'])
                 continue
             if town==3 and gx==SITES[3][0]+3 and gz==SITES[3][1]:
                 name='themepark3'
@@ -1554,7 +1579,13 @@ def world():
                 variant=(gx*31+gz*17+town*13)%4
                 name='zone{}v{}'.format(town,variant)
             instance(name,None,x,0,z)
-            data['zones'].append([name,x,z,town])
+            # Aerial road bridges join the centre of each island to its cross-island network.
+            sx,sz=SITES[town]
+            if gx==sx:
+                instance('expressway',None,x-32,0,z,0)
+            if gz==sz:
+                instance('expressway',None,x,0,z-32,pi/2)
+            data['zones'].append([name,x,z,town,subdistrict(gx,gz,town)])
     x,z=data['sites'][0]
     for key,dx,dz,y in [('taxi',-9,-3,0),('scooter',-3,1,0),('train',-12,-9,7.82)]:
         instance(key,None,x+dx,y,z+dz)
