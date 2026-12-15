@@ -2,7 +2,8 @@
 export const MODEL_ASSETS = {
  thaiShop:'/assets/models/thai-shop-01.glb', thaiShophouse:'/assets/models/thai-shophouse-01.glb',
  apartment:'/assets/models/apartment-block-01.glb', workshop:'/assets/models/mechanic-workshop-01.glb',
- school:'/assets/models/vocational-school-01.glb', palmTree:'/assets/models/palm-tree-01.glb',
+ school:'/assets/models/vocational-school-01.glb', convenienceStore:'/assets/models/convenience-store-01.glb',
+ gasStation:'/assets/models/gas-station-01.glb', electricPole:'/assets/models/thai-electric-pole-01.glb', palmTree:'/assets/models/palm-tree-01.glb',
  tropicalTree:'/assets/models/tropical-tree-01.glb', bush:'/assets/models/tropical-bush-01.glb',
  streetLamp:'/assets/models/thai-street-lamp-01.glb', marketStall:'/assets/models/market-stall-01.glb',
  busStop:'/assets/models/thai-bus-stop-01.glb', scooter:'/assets/models/scooter-01.glb',
