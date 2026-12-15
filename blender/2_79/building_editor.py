@@ -30,7 +30,7 @@ class SOR_OT_place_prefab(bpy.types.Operator):
     bl_label = 'Place Prefab'
     bl_options = {'REGISTER', 'UNDO'}
 
-    prefab: EnumProperty(name='Prefab', items=group_items)
+    prefab = EnumProperty(name='Prefab', items=group_items)
 
     def execute(self, context):
         group = bpy.data.groups.get(self.prefab)
@@ -63,7 +63,6 @@ class SOR_OT_duplicate_prefab(bpy.types.Operator):
             self.report({'WARNING'}, 'Select a placed prefab first')
             return {'CANCELLED'}
         ob = source.copy()
-        ob.data = None
         context.scene.objects.link(ob)
         ob.location = source.location + Vector((6.0, 0.0, 0.0))
         ob['sor_prefab'] = source['sor_prefab']
@@ -105,7 +104,8 @@ class SOR_OT_delete_prefab(bpy.types.Operator):
     def execute(self, context):
         targets = [ob for ob in context.selected_objects if ob.get('sor_prefab')]
         for ob in targets:
-            bpy.data.objects.remove(ob, do_unlink=True)
+            context.scene.objects.unlink(ob)
+            bpy.data.objects.remove(ob)
         return {'FINISHED'}
 
 
@@ -114,7 +114,7 @@ class SOR_OT_export_placements(bpy.types.Operator):
     bl_label = 'Export City Placements'
     bl_options = {'REGISTER'}
 
-    filepath: StringProperty(name='Output', default=OVERRIDE_FILE, subtype='FILE_PATH')
+    filepath = StringProperty(name='Output', default=OVERRIDE_FILE, subtype='FILE_PATH')
 
     def execute(self, context):
         # The world builder maps Blender's Z-up scene transforms back to its
