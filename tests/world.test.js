@@ -173,6 +173,24 @@ test('authoring script uses only direct 2.79 data APIs', () => {
 })
 
 
+test('combat aim, focus slow motion, grapple, breakdance and automatic healing are wired', async () => {
+  const play=(await import('../src/game/play.js')).play.toString()
+  const view=(await import('../src/game/view.js')).pose.toString()
+  const controls=readFileSync(new URL('../src/game/controls.js',import.meta.url),'utf8')
+  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8')
+  assert.ok(play.includes('function toggleAim'))
+  assert.ok(play.includes('function toggleSlow'))
+  assert.ok(play.includes('function grapple'))
+  assert.ok(play.includes('function bboySpecial'))
+  assert.ok(play.includes('AUTO HEAL'))
+  assert.ok(play.includes('simDt=slowMode?dt*.34:dt'))
+  assert.ok(play.includes('aimMode ? 0.105 : 0.34'))
+  assert.ok(view.includes('flourish = style===6'))
+  assert.ok(view.includes('grapple = style===5'))
+  for(const key of ['KeyQ','KeyR','KeyG','KeyB'])assert.ok(controls.includes(key))
+  for(const id of ['reticle','focusFill','aim','slow','grapple'])assert.ok(html.includes('id="'+id+'"'))
+})
+
 test('combat training grows slowly to level 20 and increases max HP', async () => {
   const { awardCombatXp, combatXpNeeded, MAX_COMBAT_LEVEL } = await import('../src/game/rules.js')
   const p = initial({ name: 'Rocker', school: 0 })
