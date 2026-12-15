@@ -31,7 +31,7 @@ scene.world.node_tree.nodes['Background'].inputs[0].default_value = (.55, .76, .
 C = Matrix.Rotation(pi / 2, 4, 'X')
 IC = C.inverted()
 mesh_bank, paints, prefabs, groups, materials = {}, {}, {}, {}, {}
-data = dict(meshes={}, paints=paints, models=prefabs, tiles={}, zones=[], anchors={}, joints={}, interiors={})
+data = dict(meshes={},paints=paints,models=prefabs,tiles={},zones=[],anchors={},joints={},interiors={},jobSites={})
 rand = random.Random(279)
 
 
@@ -1483,6 +1483,19 @@ def world():
         x=WORLD_ORIGIN_X+gx*WORLD_ZONE_SIZE+WORLD_ZONE_SIZE*.5
         z=WORLD_ORIGIN_Z+gz*WORLD_ZONE_SIZE+WORLD_ZONE_SIZE*.5
         data['sites'].append([x,z])
+        data['jobSites'][str(i)] = {
+            'foodPickup':[x+18,z-13],
+            'pizzaPickup':[x-17,z-13],
+            'parcelPickup':[x+18,z+15],
+            'wood':[x-27,z+48],
+            'farm':[x+27,z+48],
+            'art':[x-27,z-48],
+            'transport':[x+27,z-48],
+            'garage':[x+58,z+48],
+            'deliveryPoints':[
+                [x-190,z-150],[x+192,z-144],[x-184,z+176],[x+190,z+182]
+            ],
+        }
         tile('main{}'.format(i),i,True,i==4,0,False)
         for variant in range(4):
             tile('zone{}v{}'.format(i,variant),i,False,i==4,variant,False)
