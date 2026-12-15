@@ -346,9 +346,10 @@ small,
 }
 #warning {
   top: 79px;
-  color: #ffcd45;
-  text-shadow: 0 1px 6px #331b10;
+  color: #ff4b55;
+  text-shadow: 0 0 7px #b31528, 0 1px 6px #331b10;
   font-size: 23px;
+  letter-spacing: 0.12em;
 }
 #quest {
   left: var(--pad);
@@ -709,3 +710,7 @@ nav button {
   border-radius: 3px;
   box-shadow: 0 7px 15px #12102455;
 }
+
+#hud[data-wanted='active'] #warning { animation: wantedPulse 1.15s ease-in-out infinite; }
+#hud[data-wanted='active'] #mapbtn::after { content:''; position:absolute; inset:20px; border:2px solid #ff454f; border-radius:50%; box-shadow:0 0 11px #ff303888; pointer-events:none; }
+@keyframes wantedPulse { 50% { opacity:.55; text-shadow:0 0 14px #ff243b; } }
