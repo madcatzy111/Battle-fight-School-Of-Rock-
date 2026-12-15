@@ -28,7 +28,7 @@ const timeString = (m) =>
   [floor(m / 60) % 24, floor(m) % 60].map((n) => String(n).padStart(2, '0')).join(':')
 const modes = ['โลกอิสระ', 'Battle Royale', '4 vs 4', 'แข่งรถ']
 const rivals = ['นักเลงข้างถนน', 'เด็กแว้น', 'แก๊งขาสั้น', 'แก๊งมาเฟีย', 'หัวหน้าแก๊ง', 'แก๊งไบค์เกอร์', 'นักเลงตลาด', 'แก๊งช่างกล']
-const tabs = ['ตัวละคร', 'แผนที่', 'โรงเรียน', 'งาน RP', 'ร้านค้า', 'อุปกรณ์', 'แก๊ง', 'แข่งขัน', 'ตลาด', 'Official Spawn', 'คลังอาวุธ']
+const tabs = ['ตัวละคร','แผนที่','โรงเรียน','งาน RP','ร้านค้า','อุปกรณ์','แก๊ง','แข่งขัน','ตลาด','Official Spawn','คลังอาวุธ','Premium']
 const weaponModels = {
   Colt: 'weapon_revolver', 'Glock 17': 'weapon_pistol', 'ลูกโม่': 'weapon_revolver',
   M4A1: 'weapon_rifle', M16: 'weapon_rifle', Shotgun: 'weapon_shotgun',
@@ -39,10 +39,22 @@ const weaponModels = {
   'ระเบิดขวด': 'weapon_grenade', 'ระเบิดแฟลช': 'weapon_grenade'
 }
 const itemModels = {
-  'ข้าวกะเพรา':'item_food', 'น้ำเย็น':'item_bottle',
-  'ยาฟื้นพลัง':'item_medkit', 'พักผ่อน':'item_medkit',
-  'ขวด':'item_bottle', 'เก้าอี้':'item_chair',
-  'ก้อนหิน':'item_stone', 'กล่องทอง':'item_golden_crate'
+  'ข้าวกะเพรา':'item_food','น้ำเย็น':'item_bottle',
+  'ยาฟื้นพลัง':'item_medkit','พักผ่อน':'item_medkit',
+  'ขวด':'item_bottle','เก้าอี้':'item_chair',
+  'ก้อนหิน':'item_stone','กล่องทอง':'item_golden_crate'
+}
+const itemIcons = {
+  'ข้าวกะเพรา':'./items/food.svg','น้ำเย็น':'./items/water.svg',
+  'ยาฟื้นพลัง':'./items/medkit.svg','พักผ่อน':'./items/medkit.svg',
+  'ขวด':'./items/water.svg','เก้าอี้':'./items/chair.svg',
+  'ก้อนหิน':'./items/stone.svg','ไม้หน้าสาม':'./items/bat.svg',
+  'ไม้เบสบอล':'./items/bat.svg','Colt':'./items/pistol.svg',
+  'Glock 17':'./items/pistol.svg','ลูกโม่':'./items/pistol.svg',
+  'M4A1':'./items/rifle.svg','M16':'./items/rifle.svg',
+  'Uzi':'./items/rifle.svg','Mini Uzi':'./items/rifle.svg',
+  'Shotgun':'./items/shotgun.svg','Combat Shotgun':'./items/shotgun.svg',
+  'Sniper':'./items/rifle.svg','กล่องทอง':'./items/crate-premium.svg'
 }
 
 function buildGym(scene, site, index) {
@@ -1674,10 +1686,18 @@ export function play({ db, view, player, scooter, taxi, train, waterScooter, boa
     })
     const info = (text) => el('p', text)
     const row = (text, caption, fn) => {
-      const r = el('div', '')
-      r.className = 'row'
-      el('span', text, r)
-      const b = el('button', caption, r)
+      const r = el('div','')
+      r.className='row'
+      const icon=itemIcons[text]
+      if(icon){
+        const image=el('img','',r)
+        image.src=icon
+        image.alt=text
+        image.className='item-icon'
+        image.loading='lazy'
+      }
+      el('span',text,r)
+      const b=el('button',caption,r)
       b.onclick = () => {
         const result = fn()
         equipWeapon()
@@ -1985,6 +2005,25 @@ export function play({ db, view, player, scooter, taxi, train, waterScooter, boa
         }
       }
       info('อาวุธจะแสดงเป็นโมเดล 3D เมื่อติดตั้ง • กด L หรือปุ่มยิงเพื่อใช้งาน')
+    }
+    if(index===11){
+      info('BATTLE FIGHT • PREMIUM COLLECTION')
+      info('ตัวอย่างชุดท่าต่อสู้และไอเทมพิเศษ • ปัจจุบันเป็นภาพตัวอย่าง ยังไม่เปิดชำระเงินจริง')
+      const premium=[
+        ['กล่องทองแห่งแชมป์','./items/crate-premium.svg','สุ่มไอเทมตกแต่งและของสะสม'],
+        ['ท่าต่อสู้ PREMIUM COMBO','./items/premium-combo.svg','ท่าคอมโบพิเศษและเอฟเฟกต์ภาพ'],
+        ['AURA BREAKDANCE','./items/premium-aura.svg','เอฟเฟกต์ออร่ารอบตัวละคร']
+      ]
+      premium.forEach(([name,image,description])=>{
+        const card=el('div','')
+        card.className='premium-card'
+        const art=el('img','',card);art.src=image;art.alt=name;art.loading='lazy'
+        const details=el('div','',card);details.className='premium-details'
+        el('strong',name,details)
+        el('small',description,details)
+        const badge=el('span','PREMIUM PREVIEW',card);badge.className='premium-badge'
+      })
+      info('ระบบซื้อ Premium และรับสิทธิ์ถาวรจะเปิดเมื่อเชื่อมต่อระบบบัญชีและ Payment Gateway ฝั่งเซิร์ฟเวอร์')
     }
     if (match || job || quest) row('กิจกรรมปัจจุบัน', 'ยกเลิก', cancel)
   }
