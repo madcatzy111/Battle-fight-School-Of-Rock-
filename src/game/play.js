@@ -1138,13 +1138,28 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       ring.rotation.y = t * 2
     }
   }
-  function destination() {
-    if (job && !job.duration) return job
-    if (match && mode === 3) {
-      const [x, z] = match.path[match.count]
-      return { x, z }
+  function setWaypoint(x,z,name='จุดหมาย') {
+    if(wanted||quest||job||match){
+      notice('จบกิจกรรมก่อนตั้งหมุดหมาย')
+      return false
     }
-    return null
+    const loc=zoneAt(world,x,z), zone=db.zones[loc.index]
+    if(!zone||zone[0]==='water'){
+      notice('ตำแหน่งนี้อยู่กลางน้ำ • เลือกพื้นที่บนเกาะ')
+      return false
+    }
+    waypoint={x,z,name}
+    panel.close()
+    notice('ตั้งหมุด '+name+' แล้ว • เดินทางไปเองได้เลย')
+    return true
+  }
+  function destination() {
+    if(job&&!job.duration)return job
+    if(match&&mode===3){
+      const [x,z]=match.path[match.count]
+      return {x,z}
+    }
+    return waypoint
   }
   function portrait(a) {
     const pos = a.root.position
@@ -1247,7 +1262,12 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     $('hp').style.width = clamp((p.hp / (p.maxHp || 220)) * 100) + '%'
     $('sp').style.width = p.sp + '%'
     $('xp').style.width = p.xp / p.level + '%'
-    $('place').textContent = db.towns[city()]
+    const cityNow=city()
+    if(cityNow!==cityBanner){
+      cityBanner=cityNow
+      cityBannerUntil=t+3.2
+    }
+    $('place').textContent=t<cityBannerUntil?db.towns[cityNow]:''
     $('status').textContent =
       `FIGHT LV ${p.combatLevel}/20 • ` +
       (net ? net.status + ' • ' + (peers.size + 1) + ' คน' : 'เล่นคนเดียว') +
@@ -1391,16 +1411,11 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
           const d = hypot(sx - x, sz - z)
           if (d < best) { best = d; nearest = i }
         })
-        travel(...places[nearest])
-        panel.close()
+        setWaypoint(...places[nearest],db.towns[nearest])
       })
-      info('แผนที่ 80 × 80 • แตะพื้นที่บนแผนที่เพื่อเดินทางไปเมืองที่ใกล้ที่สุด')
-      places.forEach(([x, z], i) =>
-        row(db.towns[i] + ' · เควส Lv.' + minLevel[i], 'เดินทาง', () => {
-          if (wanted || quest || job || match) return 'จบกิจกรรมก่อนเดินทาง'
-          travel(x, z)
-          panel.close()
-        }),
+      info('แผนที่ 80 × 80 • แตะเมืองเพื่อปักหมุด • ไม่มีการวาร์ป ผู้เล่นต้องเดินทางเอง')
+      places.forEach(([x,z],i) =>
+        row(db.towns[i]+' · เควส Lv.'+minLevel[i],'ปักหมุด',() => setWaypoint(x,z,db.towns[i])),
       )
     }
     if (index === 2) {
@@ -1576,7 +1591,12 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       }
       t += dt
       p.minutes += dt * 2
-      view.stream(p.x, p.z)
+      view.stream(p.x,p.z)
+      if(waypoint&&hypot(waypoint.x-p.x,waypoint.z-p.z)<14){
+        const reached=waypoint.name
+        waypoint=null
+        notice('ถึงจุดหมายแล้ว • '+reached)
+      }
       motion(dt)
       updateAI(dt)
       progress(dt)
