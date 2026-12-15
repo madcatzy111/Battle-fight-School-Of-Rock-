@@ -5,6 +5,11 @@ export const WORLD_WIDTH = ZONE_COLUMNS * ZONE_SIZE
 export const WORLD_DEPTH = ZONE_ROWS * ZONE_SIZE
 export const WORLD_HALF_X = WORLD_WIDTH / 2
 export const WORLD_HALF_Z = WORLD_DEPTH / 2
+// These are exported by Blender 2.79 build_world_assets.py.
+export const WORLD_ORIGIN_X = -6400
+export const WORLD_ORIGIN_Z = -6400
+export const WORLD_MAX_X = WORLD_ORIGIN_X + WORLD_WIDTH
+export const WORLD_MAX_Z = WORLD_ORIGIN_Z + WORLD_DEPTH
 export const WORLD_SIZE = Math.max(WORLD_WIDTH, WORLD_DEPTH)
 
 export type CityName =
@@ -46,8 +51,8 @@ const cityRegions: {
 ]
 
 export function getZoneInfo(x: number, z: number): ZoneInfo {
-  const gx = Math.max(0, Math.min(ZONE_COLUMNS - 1, Math.floor((x + WORLD_HALF_X) / ZONE_SIZE)))
-  const gz = Math.max(0, Math.min(ZONE_ROWS - 1, Math.floor((z + WORLD_HALF_Z) / ZONE_SIZE)))
+  const gx = Math.max(0, Math.min(ZONE_COLUMNS - 1, Math.floor((x - WORLD_ORIGIN_X) / ZONE_SIZE)))
+  const gz = Math.max(0, Math.min(ZONE_ROWS - 1, Math.floor((z - WORLD_ORIGIN_Z) / ZONE_SIZE)))
   const region = cityRegions.find(r => gx >= r.x0 && gx <= r.x1 && gz >= r.z0 && gz <= r.z1)
   const city = region?.city ?? 'Boyaland'
   const kind = region?.kind ?? 'coastal'
@@ -64,7 +69,7 @@ export const getZoneAt = getZoneInfo
 
 export function zoneCenter(gx: number, gz: number): [number, number] {
   return [
-    -WORLD_HALF_X + gx * ZONE_SIZE + ZONE_SIZE / 2,
-    -WORLD_HALF_Z + gz * ZONE_SIZE + ZONE_SIZE / 2
+    WORLD_ORIGIN_X + gx * ZONE_SIZE + ZONE_SIZE / 2,
+    WORLD_ORIGIN_Z + gz * ZONE_SIZE + ZONE_SIZE / 2
   ]
 }
