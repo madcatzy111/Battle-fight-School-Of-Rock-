@@ -38,7 +38,11 @@ export function Player({ cameraMode, onPositionChange }: { cameraMode:'isometric
       Math.abs(z-station)<4.5 &&
       (index%2===0 ? x-canalCenterX<=-1.8 && x-canalCenterX>=-15.2 : x-canalCenterX>=1.8 && x-canalCenterX<=15.2)
     )
-    const inCanal=(x:number,z:number)=>Math.abs(x-canalCenterX)<12 && Math.abs(z)<WORLD_DEPTH*.44 && !onCanalBridge(x,z) && !onCanalDock(x,z)
+    const onCanalAccessWalk=(x:number,z:number)=>dockStations.some((station,index)=>
+      Math.abs(z-station)<2.2 &&
+      (index%2===0 ? x-canalCenterX<=-13 && x-canalCenterX>=-31 : x-canalCenterX>=13 && x-canalCenterX<=31)
+    )
+    const inCanal=(x:number,z:number)=>Math.abs(x-canalCenterX)<12 && Math.abs(z)<WORLD_DEPTH*.44 && !onCanalBridge(x,z) && !onCanalDock(x,z) && !onCanalAccessWalk(x,z)
     const currentlySwimming=inCanal(p.x,p.z)
     const k=keys.current
     direction.current.set(Number(!!(k.KeyD||k.ArrowRight))-Number(!!(k.KeyA||k.ArrowLeft)),0,Number(!!(k.KeyS||k.ArrowDown))-Number(!!(k.KeyW||k.ArrowUp)))
@@ -61,7 +65,8 @@ export function Player({ cameraMode, onPositionChange }: { cameraMode:'isometric
     if(groundShadow.current) groundShadow.current.visible=!swimming
     const onBridge=onCanalBridge(p.x,p.z)
     const onDock=onCanalDock(p.x,p.z)
-    const targetY=swimming ? -0.95 : onBridge ? 0.55 : onDock ? 0.43 : 0
+    const onAccessWalk=onCanalAccessWalk(p.x,p.z)
+    const targetY=swimming ? -0.95 : onBridge ? 0.55 : onDock ? 0.43 : onAccessWalk ? 0.32 : 0
     p.y=THREE.MathUtils.damp(p.y,targetY,swimming?7:9,dt)
 
     if(swimming){
