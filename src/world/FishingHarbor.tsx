@@ -255,30 +255,30 @@ export function FishingHarbor() {
     const sidewalk=new THREE.MeshStandardMaterial({color:'#aaa99f',roughness:.95})
     const roadLine=new THREE.MeshStandardMaterial({color:'#e4d9a7',roughness:.8})
     const road=new THREE.Mesh(new THREE.BoxGeometry(9,.18,1080),asphalt)
-    road.position.set(2220,.03,1850)
+    road.position.set(2260,.03,1850)
     road.receiveShadow=true
     group.add(road)
     for(const side of [-1,1]){
       const path=new THREE.Mesh(new THREE.BoxGeometry(2.2,.28,1080),sidewalk)
-      path.position.set(2220+side*5.8,.1,1850)
+      path.position.set(2260+side*5.8,.1,1850)
       path.receiveShadow=true
       group.add(path)
       const kerb=new THREE.Mesh(new THREE.BoxGeometry(.22,.34,1080),concrete)
-      kerb.position.set(2220+side*4.55,.17,1850)
+      kerb.position.set(2260+side*4.55,.17,1850)
       group.add(kerb)
     }
     for(let z=1320;z<=2380;z+=80){
       const dash=new THREE.Mesh(new THREE.BoxGeometry(.16,.025,5.2),roadLine)
-      dash.position.set(2220,.13,z)
+      dash.position.set(2260,.13,z)
       group.add(dash)
       const pole=new THREE.Mesh(new THREE.CylinderGeometry(.11,.16,6.4,9),darkTimber)
-      pole.position.set(2220+7.8,.0+3.2,z)
+      pole.position.set(2260+7.8,.0+3.2,z)
       group.add(pole)
       const arm=new THREE.Mesh(new THREE.BoxGeometry(1.3,.12,.12),darkTimber)
-      arm.position.set(2220+7.25,6.1,z)
+      arm.position.set(2260+7.25,6.1,z)
       group.add(arm)
       const lamp=new THREE.Mesh(new THREE.BoxGeometry(.8,.2,.42),new THREE.MeshStandardMaterial({color:'#fff0c3',emissive:'#ffbd58',emissiveIntensity:1.4,roughness:.4}))
-      lamp.position.set(2220+6.65,5.95,z)
+      lamp.position.set(2260+6.65,5.95,z)
       group.add(lamp)
     }
     // Two seafood dining huts with open fronts, shaded decks and outdoor tables.
