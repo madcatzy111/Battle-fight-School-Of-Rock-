@@ -845,7 +845,7 @@ export function FishingHarbor() {
     coldWalls.receiveShadow=true
     group.add(coldWalls)
     const coldStoreRoofMesh=new THREE.Mesh(new THREE.BoxGeometry(23,.38,17),gearRoof)
-    coldRoof.position.set(coldStoreCenter.x,7.7,coldStoreCenter.z)
+    coldStoreRoofMesh.position.set(coldStoreCenter.x,7.7,coldStoreCenter.z)
     group.add(coldStoreRoofMesh)
     const coldDoor=new THREE.Mesh(new THREE.BoxGeometry(5,4.8,.2),gearDoor)
     coldDoor.position.set(coldStoreCenter.x,2.55,coldStoreCenter.z+8.1)
@@ -983,10 +983,10 @@ export function FishingHarbor() {
 
     // Staff and visitor parking yard beside the coastal access road.
     const parkingCenter={x:2350,z:2100}
-    const parkingAsphalt=new THREE.Mesh(new THREE.BoxGeometry(42,.18,48),asphalt)
-    parkingAsphalt.position.set(parkingCenter.x,.09,parkingCenter.z)
-    parkingAsphalt.receiveShadow=true
-    group.add(parkingAsphalt)
+    const parkingYardSurface=new THREE.Mesh(new THREE.BoxGeometry(42,.18,48),asphalt)
+    parkingYardSurface.position.set(parkingCenter.x,.09,parkingCenter.z)
+    parkingYardSurface.receiveShadow=true
+    group.add(parkingYardSurface)
     const parkingLineMat=new THREE.MeshStandardMaterial({color:'#e9e5d6',roughness:.8})
     for(let row=0;row<2;row++){
       for(let bay=0;bay<6;bay++){
