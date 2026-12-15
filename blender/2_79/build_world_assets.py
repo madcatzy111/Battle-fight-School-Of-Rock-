@@ -1287,14 +1287,43 @@ def district(x,z):
         dx=(x-cx)/rx
         dz=(z-cz)/rz
         a=math.atan2(dz,dx)
-        coast=1.0 + .075*math.sin(3*a+phase) + .042*math.sin(7*a-phase*.7) + .022*math.cos(11*a+phase)
+        coast=1.0 + .105*math.sin(3*a+phase) + .061*math.sin(7*a-phase*.7) + .034*math.cos(11*a+phase)
+        # Different bay and headland profiles give each island its own coastline.
+        coast += .038*math.sin(2*a+phase*.8) + .018*math.cos(5*a-phase)
         if city in (0,5):
-            coast -= .06*math.exp(-((a-1.1)**2)/.18)
+            coast -= .10*math.exp(-((a-1.1)**2)/.18)
         if city in (2,7):
-            coast += .045*math.sin(2*a+phase)
+            coast += .065*math.sin(2*a+phase)
+        if city in (1,6):
+            coast -= .045*math.exp(-((a+2.2)**2)/.12)
         if math.sqrt(dx*dx+dz*dz) <= coast:
             return city
     return -1
+
+
+SUBDISTRICTS = [
+    ['ริมน้ำเก่า','ตลาดกลาง','ย่านสำนักงาน','ชุมชนท่าเรือ'],
+    ['ย่านธุรกิจ','หมู่บ้านตะวันตก','เขตมหาวิทยาลัย','ย่านสถานี'],
+    ['เยาวราชเก่า','ตลาดกลางคืน','ย่านอาหาร','เขตวัฒนธรรม'],
+    ['หมู่บ้านจัดสรร','ศูนย์การค้า','โซนพักอาศัย','ย่านสถานี'],
+    ['หมู่บ้านชนบท','ตลาดเกษตร','เขตสวน','ชุมชนริมนา'],
+    ['ท่าเรือประมง','ตลาดปลา','ชุมชนชายฝั่ง','ย่านอาหารทะเล'],
+    ['เขตโรงเรียน','สนามกีฬา','หอพักนักเรียน','ย่านฝึกซ้อม'],
+    ['เขตโรงงาน','คลังสินค้า','ย่านซ่อมรถ','ท่าเทียบสินค้า']
+]
+
+
+def subdistrict(gx,gz,town):
+    sx,sz=SITES[town]
+    dx=gx-sx
+    dz=gz-sz
+    if abs(dx)>4:
+        index=0 if dx<0 else 2
+    elif abs(dz)>4:
+        index=1 if dz<0 else 3
+    else:
+        index=(abs(dx)+abs(dz))%4
+    return SUBDISTRICTS[town][index]
 
 
 def bridge_axis(x,z):
@@ -1341,7 +1370,8 @@ def tile(name, town, center=False, rural=False, variant=0, river=False):
             square=center and not(ix or iz)
             water=river and ix==0
             place('junction',x-32,z-32)
-            place('road',x-32,z)
+            avenue = (not rural and (ix == 0 or iz == 0))
+            place('boulevard' if avenue else 'road',x-32,z)
             if water:
                 # A separate raised cross-road carries traffic over the canal.
                 place('road_bridge_small',x,z-32,pi/2,1,'',0)
@@ -1349,18 +1379,38 @@ def tile(name, town, center=False, rural=False, variant=0, river=False):
                 place('canal',x,z)
                 for j in range(-5,6):
                     if j not in (2,-3):
-                        place('quay',x-14.43,z+4*j,0,1,'',.24)
+                        place('quay',x-21.0,z+4*j,0,1,'',.24)
+                        place('quay',x+21.0,z+4*j,0,1,'',.24)
+                species=['fish_tilapia','fish_catfish','fish_snakehead','fish_carp','fish_gourami']
+                for j in range(5):
+                    place(species[(j+town+variant)%len(species)],
+                          x-10+j*5,z-21+(j%2)*13,(j*.7)%pi,.82+.12*(j%3),'',0)
                 if town==5:
-                    place('boat',x+6,z-10,0,.89)
+                    place('boat',x+7,z-12,0,.89)
+                    place('water_scooter',x-7,z+14,0,.92)
+                    place('speedboat',x+7,z+38,0,.85)
             else:
-                place('road',x,z-32,pi/2)
+                place('boulevard' if avenue else 'road',x,z-32,pi/2)
                 place('field' if rural else 'square',x,z)
-            if not rural and ix==0 and town in RAIL_CITIES:
-                for dz in [-16,16]:
-                    place('track',x-32,z+dz,0,1,'',0)
+            if square and not rural:
+                place('roundabout',x,z,0,1,'วงเวียน '+TOWNS[town],0)
+            if not rural and town in RAIL_CITIES:
+                # A cross-island metro grid. Both track axes sit clear of road lanes.
+                if ix == 0:
+                    for dz in [-16,16]:
+                        place('track',x-46,z+dz,0,1,'',0)
+                if iz == 0:
+                    for dx in [-16,16]:
+                        place('track',x+dx,z-46,pi/2,1,'',0)
                 if square:
-                    place('platform',x-36,z,0,1,'สถานี '+TOWNS[town])
-                    place('station_stairs',x-36,z,0,1,'ทางขึ้นสถานีรถไฟฟ้า')
+                    place('platform',x-46,z,0,1,'สถานี '+TOWNS[town])
+                    place('station_stairs',x-46,z,0,1,'ทางขึ้นสถานีรถไฟฟ้า')
+                    place('station_concourse',x-46,z+31,0,1,'ทางเข้าสถานี',0)
+            if square and center and not rural:
+                # Elevated expressway flyover above the main boulevard.
+                place('expressway',x-32,z,0,1,'ทางด่วน '+TOWNS[town],0)
+                place('expressway',x,z-32,pi/2,1,'',0)
+                place('expressway_ramp',x+48,z+76,0,.58,'ทางขึ้นทางด่วน',0)
             if not rural and local_rand.random()<.78:
                 for dz in [-24,8]:
                     place('utility',x-26.41,z+dz,0,1,'',.22)
@@ -1430,26 +1480,31 @@ def world():
     theme_park_tile('themepark3')
 
     data['tiles']['water']=[['canal',offset,0,0,4.25,'',0] for offset in (-110,-55,0,55,110)]
-    base_z=[['bridge',-32,0,0,1,'สะพานข้ามเกาะ',0]]
-    rail_z=base_z+[['rail_bridge',-32,0,0,1,'',0]]
+    base_z=[['bridge',-32,0,0,1,'สะพานข้ามเกาะ',0],
+            ['expressway_bridge',-32,0,0,1,'',0]]
+    rail_z=base_z+[['rail_bridge',-46,0,0,1,'',0]]
     data['tiles']['bridgeZ']=rail_z
     data['tiles']['bridgeZRoad']=base_z
     data['tiles']['bridgeZNorthApproach']=rail_z+[
         ['junction',-32,-160,0,1,'',0],['road_approach',-32,-141.5,0,1,'',0],
-        ['track',-32,-144,0,1,'',0]]
+        ['track',-46,-144,0,1,'',0]]
     data['tiles']['bridgeZSouthApproach']=rail_z+[
         ['junction',-32,160,0,1,'',0],['road_approach',-32,141.5,0,1,'',0],
-        ['track',-32,144,0,1,'',0]]
+        ['track',-46,144,0,1,'',0]]
     data['tiles']['bridgeZRoadNorthApproach']=base_z+[
         ['junction',-32,-160,0,1,'',0],['road_approach',-32,-141.5,0,1,'',0]]
     data['tiles']['bridgeZRoadSouthApproach']=base_z+[
         ['junction',-32,160,0,1,'',0],['road_approach',-32,141.5,0,1,'',0]]
-    base_x=[['bridge',0,-32,pi/2,1,'สะพานข้ามเกาะ',0]]
+    base_x=[['bridge',0,-32,pi/2,1,'สะพานข้ามเกาะ',0],
+            ['rail_bridge',0,-46,pi/2,1,'',0],
+            ['expressway_bridge',0,-32,pi/2,1,'',0]]
     data['tiles']['bridgeX']=base_x
     data['tiles']['bridgeXWestApproach']=base_x+[
-        ['junction',-160,-32,pi/2,1,'',0],['road_approach',-141.5,-32,pi/2,1,'',0]]
+        ['junction',-160,-32,pi/2,1,'',0],['road_approach',-141.5,-32,pi/2,1,'',0],
+        ['track',-144,-46,pi/2,1,'',0]]
     data['tiles']['bridgeXEastApproach']=base_x+[
-        ['junction',160,-32,pi/2,1,'',0],['road_approach',141.5,-32,pi/2,1,'',0]]
+        ['junction',160,-32,pi/2,1,'',0],['road_approach',141.5,-32,pi/2,1,'',0],
+        ['track',144,-46,pi/2,1,'',0]]
 
     for ob in list(scene.objects):
         scene.objects.unlink(ob)
