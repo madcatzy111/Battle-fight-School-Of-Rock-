@@ -108,6 +108,8 @@ test('game coordinates and navigation use Blender world metadata rather than sta
   assert.ok(!play.includes('abs(x) > 2558'))
   assert.ok(!play.includes('Math.round(p.x / 64) * 64'))
   assert.ok(view.includes('world.columns'))
+  assert.ok(view.includes("key==='road_approach'"))
+  assert.ok(view.includes("key==='track'"))
 })
 
 test('authoring script uses only direct 2.79 data APIs', () => {
