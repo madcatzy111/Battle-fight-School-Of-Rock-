@@ -380,15 +380,13 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
         ['ทีมงานเซิร์ฟเวอร์','#d7ad45'],['ช่างประจำโรงรถ','#4a7194']
       ]
       team.forEach(([name,color],j)=>{
-        const point=safePedPosition(x+(j-1.5)*17,z+18+(j%2)*7,j+17)
-        const n=actor(name,color,point.x,point.z,'npc')
+        const n=actor(name,color,x+(j-1.5)*17,z+18+(j%2)*7,'npc')
         n.phase=j*2
         civilians.push(n)
       })
     }else if(zone[0]!=='water'&&!zone[0].startsWith('bridge')){
       for(let j=0;j<2;j++){
-        const point=safePedPosition(x+(j?18:-18),z+15,j+loc.index)
-        const n=actor(j?'ช่างฝึกงาน':'ชาวเมือง',j?'#4a7194':'#9e3e53',point.x,point.z,'npc')
+        const n=actor(j?'ช่างฝึกงาน':'ชาวเมือง',j?'#4a7194':'#9e3e53',x+(j?18:-18),z+15,'npc')
         n.phase=j*2
         civilians.push(n)
       }
@@ -403,8 +401,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     if(near&&!quest&&!match){
       clear(foes)
       const level=Math.max(1,Math.min(20,1+Math.floor(i/2)))
-      const point=safePedPosition(x-14,z-22,i+7)
-      foes.push(actor(rivals[(i+2)%rivals.length],'#a7263c',point.x,point.z,'enemy',105+level*18,level))
+      foes.push(actor(rivals[(i+2)%rivals.length],'#a7263c',x-14,z-22,'enemy',105+level*18,level))
     }
   }
   function travel(x, z) {

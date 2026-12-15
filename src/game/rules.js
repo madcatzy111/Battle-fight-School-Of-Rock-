@@ -136,7 +136,7 @@ export function validState(v) {
     v.school >= 0 &&
     v.school < 4 &&
     [v.x, v.z, v.angle, v.hp, v.speed, v.attack].every(Number.isFinite) &&
-    Math.max(Math.abs(v.x), Math.abs(v.z)) <= 2560 &&
+    Math.max(Math.abs(v.x), Math.abs(v.z)) <= 15000 &&
     v.hp >= 0 &&
     v.hp <= 500 &&
     typeof v.crew === 'string' &&
