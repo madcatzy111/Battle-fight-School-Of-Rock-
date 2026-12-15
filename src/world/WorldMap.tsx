@@ -6,6 +6,8 @@ import { RIVERSIDE_ASSET_PLAN } from './assets/riversideAssetPlan'
 import { PBRMaterial } from './assets/PBRMaterial'
 import { MODEL_ASSETS, PBR_TEXTURES } from './assets/assetManifest'
 
+type ZoneModel = { id:string; url:string; position:[number,number,number]; rotation?:number; scale?:number }
+
 function Zone({ gx, gz, detail }: {gx:number;gz:number;detail:'full'|'mid'}) {
  const [cx,cz]=zoneCenter(gx,gz), info=getZoneInfo(cx,cz), seed=gx*31+gz*17+9
  const buildings=useMemo(()=>{
@@ -26,7 +28,7 @@ function Zone({ gx, gz, detail }: {gx:number;gz:number;detail:'full'|'mid'}) {
     <PBRMaterial maps={PBR_TEXTURES.grass} color="#54764a" repeat={[12,12]} roughness={1}/>
   </mesh>
  ) : <group>
-  <mesh rotation={[-Math.PI/2,0,0]} position={[cx,-.08,cz]} receiveShadow><planeGeometry args={[ZONE_SIZE,ZONE_SIZE]}/><meshStandardMaterial color={groundColor} roughness={1}/></mesh>
+  <mesh rotation={[-Math.PI/2,0,0]} position={[cx,-.08,cz]} receiveShadow><planeGeometry args={[ZONE_SIZE,ZONE_SIZE]}/><PBRMaterial maps={PBR_TEXTURES.grass} color={groundColor} repeat={[12,12]} roughness={1}/></mesh>
   {/* Asphalt crossroad, lane markings and raised Thai footpaths */}
   <mesh position={[cx,.015,cz]} rotation={[-Math.PI/2,0,0]}><planeGeometry args={[15,ZONE_SIZE]}/><PBRMaterial maps={PBR_TEXTURES.asphalt} color="#777777" repeat={[5,48]} roughness={.96}/></mesh>
   <mesh position={[cx,.016,cz]} rotation={[-Math.PI/2,0,0]}><planeGeometry args={[ZONE_SIZE,15]}/><PBRMaterial maps={PBR_TEXTURES.asphalt} color="#777777" repeat={[48,5]} roughness={.96}/></mesh>
@@ -62,7 +64,7 @@ function Zone({ gx, gz, detail }: {gx:number;gz:number;detail:'full'|'mid'}) {
    {url:info.kind==='urban'?MODEL_ASSETS.workshop:MODEL_ASSETS.thaiShop, x:cx+72, z:cz+72}
   ]
   const keep = detail === 'full' ? cityAssets : [cityAssets[0], cityAssets[2]]
-  const models = keep.map((item,index)=>({
+  const models:ZoneModel[] = keep.map((item,index)=>({
    id:`zone-building-${gx}-${gz}-${index}`, url:item.url,
    position:[item.x,0,item.z] as [number,number,number], scale:1
   }))
