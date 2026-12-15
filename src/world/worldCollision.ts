@@ -15,14 +15,14 @@ const ZONE_BUILDINGS:BuildingBounds[][]=Array.from({length:ZONE_COLUMNS*ZONE_ROW
 })
 
 const CAMPUS_BUILDINGS:BuildingBounds[]=[
-  {x:-285,z:300,halfWidth:76,halfDepth:42},
-  {x:-70,z:305,halfWidth:87,halfDepth:44},
-  {x:245,z:285,halfWidth:94,halfDepth:58},
-  {x:-285,z:95,halfWidth:81,halfDepth:54},
-  {x:-55,z:95,halfWidth:77,halfDepth:45},
-  {x:260,z:45,halfWidth:87,halfDepth:47},
-  {x:260,z:-125,halfWidth:89,halfDepth:50},
-  {x:185,z:-420,halfWidth:11,halfDepth:9}
+  {x:-285,z:-300,halfWidth:76,halfDepth:42},
+  {x:-70,z:-305,halfWidth:87,halfDepth:44},
+  {x:245,z:-285,halfWidth:94,halfDepth:58},
+  {x:-285,z:-95,halfWidth:81,halfDepth:54},
+  {x:-55,z:-95,halfWidth:77,halfDepth:45},
+  {x:260,z:-45,halfWidth:87,halfDepth:47},
+  {x:260,z:125,halfWidth:89,halfDepth:50},
+  {x:185,z:420,halfWidth:11,halfDepth:9}
 ]
 
 function isBlocked(x:number,z:number,radius:number):boolean {
