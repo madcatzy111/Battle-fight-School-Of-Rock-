@@ -99,7 +99,7 @@ function surfaces(time, night) {
           `
       #include <metalnessmap_fragment>
       roughnessFactor=coat.x; metalnessFactor=coat.y;
-      totalEmissiveRadiance+=diffuseColor.rgb*coat.z*(.46+uNight*1.6);
+      totalEmissiveRadiance+=diffuseColor.rgb*coat.z*(.58+uNight*2.45);
       vec2 q=wp.xz;
       float fleck=grain(floor(mod(q,32.)*93.));
       if(coat.w>.5&&coat.w<1.5){
@@ -140,7 +140,7 @@ export function createView(canvas, db) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
   const world = readWorldGrid(db)
   const scene = new T.Scene(),
-    camera = new T.PerspectiveCamera(49, 1, 0.08, 155)
+    camera = new T.PerspectiveCamera(49, 1, 0.08, 320)
   const time = { value: 0 },
     night = { value: 0 },
     mat = surfaces(time, night),
@@ -158,7 +158,7 @@ export function createView(canvas, db) {
   sun.shadow.bias = -0.00035
   sun.shadow.normalBias = 0.023
   scene.background = new T.Color(0xffe7c9)
-  scene.fog = new T.Fog(0xffe7c9, 19, small ? 52 : 65)
+  scene.fog = new T.Fog(0xffe7c9, small ? 92 : 116, small ? 238 : 292)
   const daylight = new T.Color(0xffe6c7),
     moon = new T.Color(0x203153)
   function resize() {
@@ -258,12 +258,13 @@ export function createView(canvas, db) {
         if(Math.abs(cx-x)>world.zoneSize*1.5||Math.abs(cz-z)>world.zoneSize*1.5)continue
         for(const [key,dx,dz,r,s,sign,solid] of db.tiles[zone]){
           const a=cx+dx,b=cz+dz,dist=Math.hypot(a-x,b-z)
-          const infrastructure=['bridge','rail_bridge','road_approach','track','junction'].includes(key)
-          if(dist>(infrastructure?160:118))continue
+          const infrastructure=['bridge','rail_bridge','road_approach','road_bridge_small','track','junction'].includes(key)
+          if(dist>(infrastructure?220:172))continue
           const anchor=db.anchors[key]
-          const road=['road','junction','square','riverwalk','field','canal','bridge','rail_bridge','road_approach','track'].includes(key)
+          const road=['road','junction','square','riverwalk','field','canal','bridge','rail_bridge','road_approach','road_bridge_small','track'].includes(key)
           if(anchor||solid){const w=anchor?anchor[1]*.5:solid,h=anchor?anchor[0]*.5:solid;blockers.push([a,b,w*s,h*s])}
           if(key==='canal')nearby.push({type:'water',x:a,z:b})
+          if(key==='road_bridge_small')nearby.push({type:'crossing',x:a,z:b})
           if(sign||key==='cart'){
             const offset=anchor?anchor[2]:key==='lamp'?.082:key==='platform'?1.72:0
             const angle=key==='lamp'?PI/2:key==='platform'?PI/2:r
