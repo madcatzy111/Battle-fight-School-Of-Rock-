@@ -675,6 +675,113 @@ export function FishingHarbor() {
       }
     }
 
+    // Deep-water main fishing pier for larger coastal trawlers.
+    const mainDockZ=2470
+    const mainLanding=new THREE.Mesh(new THREE.BoxGeometry(30,.62,24),concrete)
+    mainLanding.position.set(2370,.22,mainDockZ)
+    mainLanding.receiveShadow=true
+    mainLanding.castShadow=true
+    group.add(mainLanding)
+    const mainPier=new THREE.Mesh(new THREE.BoxGeometry(145,.52,14),timber)
+    mainPier.position.set(2455,.38,mainDockZ)
+    mainPier.receiveShadow=true
+    mainPier.castShadow=true
+    group.add(mainPier)
+    for(let x=2388;x<=2522;x+=3){
+      const seam=new THREE.Mesh(new THREE.BoxGeometry(.055,.035,13.8),darkTimber)
+      seam.position.set(x,.66,mainDockZ)
+      group.add(seam)
+    }
+    for(let x=2390;x<=2520;x+=10){
+      for(const side of [-1,1]){
+        const pile=new THREE.Mesh(new THREE.CylinderGeometry(.28,.34,5.2,10),darkTimber)
+        pile.position.set(x,-1.85,mainDockZ+side*5.2)
+        pile.castShadow=true
+        group.add(pile)
+      }
+    }
+    // Heavy bollards and mooring cleats along the outer edge.
+    for(const x of [2390,2420,2450,2480,2510]){
+      for(const side of [-1,1]){
+        const bollard=new THREE.Mesh(new THREE.CylinderGeometry(.22,.28,1.05,10),darkTimber)
+        bollard.position.set(x,1.0,mainDockZ+side*6.2)
+        group.add(bollard)
+      }
+    }
+    // Large wooden fishing trawler with raised bow, working deck and wheelhouse.
+    const trawler=new THREE.Group()
+    const trawlerHull=new THREE.Mesh(new THREE.BoxGeometry(12,2.5,34),hulls[1])
+    trawlerHull.position.y=-.45
+    trawlerHull.castShadow=true
+    trawlerHull.receiveShadow=true
+    trawler.add(trawlerHull)
+    const bowCap=new THREE.Mesh(new THREE.ConeGeometry(6,8,4),hulls[1])
+    bowCap.rotation.x=Math.PI/2
+    bowCap.rotation.z=Math.PI/4
+    bowCap.position.set(0,-.45,20)
+    trawler.add(bowCap)
+    const trawlerDeck=new THREE.Mesh(new THREE.BoxGeometry(10.8,.3,29),timber)
+    trawlerDeck.position.set(0,.9,-1)
+    trawler.add(trawlerDeck)
+    const cabin=new THREE.Mesh(new THREE.BoxGeometry(7,4.4,8),wallMat)
+    cabin.position.set(0,3.15,-8)
+    cabin.castShadow=true
+    trawler.add(cabin)
+    const cabinRoof=new THREE.Mesh(new THREE.BoxGeometry(8,.35,9),roofRed)
+    cabinRoof.position.set(0,5.55,-8)
+    trawler.add(cabinRoof)
+    const wheelWindows=new THREE.Mesh(new THREE.BoxGeometry(7.1,1.35,.12),windowMat)
+    wheelWindows.position.set(0,3.9,-3.9)
+    trawler.add(wheelWindows)
+    for(const z of [-13,-5,3,11]){
+      const crateBox=new THREE.Mesh(new THREE.BoxGeometry(2.4,1.2,2),crate)
+      crateBox.position.set(-3,1.65,z)
+      trawler.add(crateBox)
+    }
+    // A-frame net winch and boom on the working deck.
+    for(const side of [-1,1]){
+      const support=new THREE.Mesh(new THREE.CylinderGeometry(.16,.2,7,8),darkTimber)
+      support.position.set(side*3.7,4.0,10)
+      support.rotation.z=side*.42
+      trawler.add(support)
+    }
+    const boom=new THREE.Mesh(new THREE.CylinderGeometry(.16,.16,9,8),darkTimber)
+    boom.position.set(0,7.0,10)
+    boom.rotation.z=Math.PI/2
+    trawler.add(boom)
+    const netRoll=new THREE.Mesh(new THREE.CylinderGeometry(.55,.55,6.5,12),darkTimber)
+    netRoll.rotation.z=Math.PI/2
+    netRoll.position.set(0,2.3,7)
+    trawler.add(netRoll)
+    trawler.position.set(2510,-.15,mainDockZ-17)
+    trawler.rotation.y=Math.PI/2
+    group.add(trawler)
+    // Cargo staging zone, fish tubs and a compact dockside gantry.
+    const cargoApron=new THREE.Mesh(new THREE.BoxGeometry(26,.22,20),concrete)
+    cargoApron.position.set(2350,.12,mainDockZ)
+    cargoApron.receiveShadow=true
+    group.add(cargoApron)
+    for(let i=0;i<6;i++){
+      const fishTub=new THREE.Mesh(new THREE.CylinderGeometry(.9,.78,1.05,12),crate)
+      fishTub.position.set(2342+(i%3)*7,.75,mainDockZ-6+Math.floor(i/3)*11)
+      group.add(fishTub)
+    }
+    const gantryPostMat=darkTimber
+    for(const x of [2338,2362]){
+      const post=new THREE.Mesh(new THREE.BoxGeometry(.35,7,.35),gantryPostMat)
+      post.position.set(x,3.5,mainDockZ+8)
+      group.add(post)
+    }
+    const gantryBeam=new THREE.Mesh(new THREE.BoxGeometry(24,.42,.42),gantryPostMat)
+    gantryBeam.position.set(2350,7,mainDockZ+8)
+    group.add(gantryBeam)
+    const hoist=new THREE.Mesh(new THREE.CylinderGeometry(.12,.12,3,8),darkTimber)
+    hoist.position.set(2350,5.3,mainDockZ+8)
+    group.add(hoist)
+    const hook=new THREE.Mesh(new THREE.TorusGeometry(.28,.07,8,12),darkTimber)
+    hook.position.set(2350,3.65,mainDockZ+8)
+    group.add(hook)
+
     // Main fish-market sign and a small weighing / auction counter.
     const signBoard=new THREE.Mesh(new THREE.BoxGeometry(25,3.2,.55),roofRed)
     signBoard.position.set(2340,6.4,1320)
