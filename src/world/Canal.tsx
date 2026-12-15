@@ -88,6 +88,36 @@ export function Canal({ length=1800, width=22, depth=5.5, position=[0,0,0] as [n
     return group
   },[width])
 
+  // Short timber access walks connect each landing pier to the riverside footpath.
+  const canalAccessWalks = useMemo(() => {
+    const group = new THREE.Group()
+    const timber = new THREE.MeshStandardMaterial({color:'#806044',roughness:.88})
+    const supports = new THREE.MeshStandardMaterial({color:'#59432f',roughness:.94})
+    const stations = [-1536,-512,512,1536]
+    for(let i=0;i<stations.length;i++){
+      const side=i%2===0?-1:1
+      const walk=new THREE.Mesh(new THREE.BoxGeometry(17,.32,3.8),timber)
+      walk.position.set(side*22,.16,stations[i])
+      walk.receiveShadow=true
+      walk.castShadow=true
+      group.add(walk)
+      for(let x=side*15;x!==side*31;x+=side*4){
+        const support=new THREE.Mesh(new THREE.BoxGeometry(.24,.65,.24),supports)
+        support.position.set(x,-.12,stations[i]-1.45)
+        group.add(support)
+        const other=support.clone()
+        other.position.z=stations[i]+1.45
+        group.add(other)
+      }
+      for(let plank=-1;plank<=1;plank++){
+        const seam=new THREE.Mesh(new THREE.BoxGeometry(16.8,.035,.045),supports)
+        seam.position.set(side*22,.335,stations[i]+plank*1.15)
+        group.add(seam)
+      }
+    }
+    return group
+  },[])
+
   // Timber landing piers alternate along both banks, away from road bridge spans.
   const canalDocks = useMemo(() => {
     const group = new THREE.Group()
@@ -187,6 +217,7 @@ export function Canal({ length=1800, width=22, depth=5.5, position=[0,0,0] as [n
       <boxGeometry args={[width-1,.16,length]}/><meshStandardMaterial color="#353d37" roughness={1}/>
     </mesh>
     <primitive object={canalBridges}/>
+    <primitive object={canalAccessWalks}/>
     <primitive object={canalDocks}/>
     <primitive object={canalGuardrails}/>
     <primitive object={canalLadders}/>
