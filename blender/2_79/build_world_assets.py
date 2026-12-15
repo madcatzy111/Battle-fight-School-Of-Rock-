@@ -828,7 +828,8 @@ def place_district_specials(place,town,x,z):
         place(building,x+dx,z+dz,0,1,building.replace('_',' ').upper(),.98)
         # Interior prefabs are exported separately and linked to their doorway.
         # Do not stack a second room mesh over the exterior in the outdoor scene.
-        data['interiors'][building] = interior
+        if interior:
+            data['interiors'][building] = interior
     place('official_spawn',x-2,z+27,0,1,'OFFICIAL SPAWN',.95)
     place('mission_board',x+8,z+27,0,1,'MISSIONS',.2)
     place('gang_war_marker',x-10,z-28,0,1,'GANG WAR',.1)
