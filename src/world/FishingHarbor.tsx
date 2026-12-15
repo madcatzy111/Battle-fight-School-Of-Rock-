@@ -17,6 +17,7 @@ export function FishingHarbor() {
     ]
     const fish = new THREE.MeshStandardMaterial({color:'#b8c4c0',metalness:.25,roughness:.38})
     const crate = new THREE.MeshStandardMaterial({color:'#9b754b',roughness:.9})
+    const leafMat = new THREE.MeshStandardMaterial({color:'#47764a',roughness:.92})
     const stations = [1450,1850,2250]
     stations.forEach((z,index)=>{
       // Concrete shoreline landing and long timber jetty.
