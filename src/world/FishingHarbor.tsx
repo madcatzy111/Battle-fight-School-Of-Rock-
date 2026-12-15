@@ -250,6 +250,110 @@ export function FishingHarbor() {
       group.add(jar)
     })
 
+    // Coastal access road, raised sidewalks and warm street lighting.
+    const asphalt=new THREE.MeshStandardMaterial({color:'#343b3d',roughness:.96})
+    const sidewalk=new THREE.MeshStandardMaterial({color:'#aaa99f',roughness:.95})
+    const roadLine=new THREE.MeshStandardMaterial({color:'#e4d9a7',roughness:.8})
+    const road=new THREE.Mesh(new THREE.BoxGeometry(9,.18,1080),asphalt)
+    road.position.set(2220,.03,1850)
+    road.receiveShadow=true
+    group.add(road)
+    for(const side of [-1,1]){
+      const path=new THREE.Mesh(new THREE.BoxGeometry(2.2,.28,1080),sidewalk)
+      path.position.set(2220+side*5.8,.1,1850)
+      path.receiveShadow=true
+      group.add(path)
+      const kerb=new THREE.Mesh(new THREE.BoxGeometry(.22,.34,1080),concrete)
+      kerb.position.set(2220+side*4.55,.17,1850)
+      group.add(kerb)
+    }
+    for(let z=1320;z<=2380;z+=80){
+      const dash=new THREE.Mesh(new THREE.BoxGeometry(.16,.025,5.2),roadLine)
+      dash.position.set(2220,.13,z)
+      group.add(dash)
+      const pole=new THREE.Mesh(new THREE.CylinderGeometry(.11,.16,6.4,9),darkTimber)
+      pole.position.set(2220+7.8,.0+3.2,z)
+      group.add(pole)
+      const arm=new THREE.Mesh(new THREE.BoxGeometry(1.3,.12,.12),darkTimber)
+      arm.position.set(2220+7.25,6.1,z)
+      group.add(arm)
+      const lamp=new THREE.Mesh(new THREE.BoxGeometry(.8,.2,.42),new THREE.MeshStandardMaterial({color:'#fff0c3',emissive:'#ffbd58',emissiveIntensity:1.4,roughness:.4}))
+      lamp.position.set(2220+6.65,5.95,z)
+      group.add(lamp)
+    }
+    // Two seafood dining huts with open fronts, shaded decks and outdoor tables.
+    const restaurantWall=new THREE.MeshStandardMaterial({color:'#d5c29b',roughness:.9})
+    const restaurantRoof=new THREE.MeshStandardMaterial({color:'#8c4933',roughness:.88})
+    const tableMat=new THREE.MeshStandardMaterial({color:'#6d4c34',roughness:.9})
+    ;[{x:2220,z:1650},{x:2220,z:2050}].forEach((p,index)=>{
+      const deck=new THREE.Mesh(new THREE.BoxGeometry(18,.35,22),timber)
+      deck.position.set(p.x,.28,p.z)
+      deck.receiveShadow=true
+      group.add(deck)
+      const back=new THREE.Mesh(new THREE.BoxGeometry(16,3.8,.45),restaurantWall)
+      back.position.set(p.x,2.25,p.z-8)
+      group.add(back)
+      const left=new THREE.Mesh(new THREE.BoxGeometry(.45,3.8,15),restaurantWall)
+      left.position.set(p.x-7.8,2.25,p.z)
+      group.add(left)
+      const right=left.clone()
+      right.position.x=p.x+7.8
+      group.add(right)
+      const roof=new THREE.Mesh(new THREE.BoxGeometry(20,.35,24),restaurantRoof)
+      roof.position.set(p.x,4.45,p.z)
+      roof.castShadow=true
+      group.add(roof)
+      for(const dx of [-8,8]){
+        for(const dz of [-10,10]){
+          const post=new THREE.Mesh(new THREE.CylinderGeometry(.16,.19,4.3,8),darkTimber)
+          post.position.set(p.x+dx,2.25,p.z+dz)
+          group.add(post)
+        }
+      }
+      for(const tableZ of [-3,5]){
+        const top=new THREE.Mesh(new THREE.CylinderGeometry(1.25,1.25,.18,12),tableMat)
+        top.position.set(p.x,1.35,p.z+tableZ)
+        group.add(top)
+        const leg=new THREE.Mesh(new THREE.CylinderGeometry(.12,.16,1.2,8),darkTimber)
+        leg.position.set(p.x,.72,p.z+tableZ)
+        group.add(leg)
+        for(const dx of [-1.9,1.9]){
+          const stool=new THREE.Mesh(new THREE.CylinderGeometry(.42,.42,.48,10),timber)
+          stool.position.set(p.x+dx,.55,p.z+tableZ)
+          group.add(stool)
+        }
+      }
+      const menuBoard=new THREE.Mesh(new THREE.BoxGeometry(3.8,1.8,.18),darkTimber)
+      menuBoard.position.set(p.x,2.25,p.z+10.8)
+      group.add(menuBoard)
+    })
+    // Sea-view lookout deck, railings and benches at the sandy edge.
+    const lookout=new THREE.Mesh(new THREE.BoxGeometry(22,.38,18),timber)
+    lookout.position.set(2480,.22,1850)
+    lookout.receiveShadow=true
+    lookout.castShadow=true
+    group.add(lookout)
+    for(const side of [-1,1]){
+      const rail=new THREE.Mesh(new THREE.BoxGeometry(22,.16,.16),darkTimber)
+      rail.position.set(2480,1.45,1850+side*8.6)
+      group.add(rail)
+      for(let x=-10;x<=10;x+=2){
+        const post=new THREE.Mesh(new THREE.BoxGeometry(.14,1.5,.14),darkTimber)
+        post.position.set(2480+x,.9,1850+side*8.6)
+        group.add(post)
+      }
+    }
+    for(const z of [1845,1855]){
+      const bench=new THREE.Mesh(new THREE.BoxGeometry(4,.22,.75),timber)
+      bench.position.set(2473,1.0,z)
+      group.add(bench)
+      for(const dx of [-1.5,1.5]){
+        const leg=new THREE.Mesh(new THREE.BoxGeometry(.16,.85,.16),darkTimber)
+        leg.position.set(2473+dx,.55,z)
+        group.add(leg)
+      }
+    }
+
     // Main fish-market sign and a small weighing / auction counter.
     const signBoard=new THREE.Mesh(new THREE.BoxGeometry(25,3.2,.55),roofRed)
     signBoard.position.set(2340,6.4,1320)
