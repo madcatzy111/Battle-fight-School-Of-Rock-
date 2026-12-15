@@ -30,3 +30,7 @@ Recommended CC0 sources:
 - Stream assets by nearby zone; unload distant zone assets.
 - Keep unique landmark buildings and use facade/prop variants for ordinary blocks.
 - Swim collision/underwater controller and multiplayer synchronization are separate gameplay modules.
+
+
+## Live preview
+A Cloudflare Pages preview deployment is configured from the `preview` branch. Gameplay features and external asset integration remain under active development.
