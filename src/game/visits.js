@@ -3,6 +3,8 @@ import { clamp } from './rules.js'
 import { route, stationName } from './islands.js'
 import { pose } from './view.js'
 
+const STAIR_LANDING_OFFSET = 18.5
+
 export function spaces({ view, db, p, train, notice, getPlayer, menu, saveGame }) {
   const interior = new Group(),
     cabin = new Group(),
@@ -29,7 +31,7 @@ export function spaces({ view, db, p, train, notice, getPlayer, menu, saveGame }
   scene.add(interior, cabin)
   cabin.add(view.mesh('carriage'))
   cabin.visible = false
-  const st = db.rail.flatMap((line, i) => line.map(([x, z], j) => ({ x: x - 4, z: z + 23.8, i, j })))
+  const st = db.rail.flatMap((line, i) => line.map(([x, z], j) => ({ x: x - 4, z: z + STAIR_LANDING_OFFSET, i, j })))
   let door = null,
     journey = null,
     yaw = 0,
@@ -186,7 +188,7 @@ export function spaces({ view, db, p, train, notice, getPlayer, menu, saveGame }
     walk = 1
     height = 7.87
     p.x = station.x
-    p.z = station.z - 23.8
+    p.z = station.z - STAIR_LANDING_OFFSET
     notice('ลงสถานีแล้ว • เดินกลับบันไดหรือกด E')
   }
   function insideCommand() {
@@ -322,7 +324,7 @@ export function spaces({ view, db, p, train, notice, getPlayer, menu, saveGame }
           if (trip.segment === trip.plan.points.length) {
             trip.wait = trip.target === trip.plan.station || trip.express ? 12 : 5
             const { town: i, station: j } = trip.plan
-            station = { i, j, prev: station.i, x: p.x - 4, z: p.z + 23.8 }
+            station = { i, j, prev: station.i, x: p.x - 4, z: p.z + STAIR_LANDING_OFFSET }
             p.lastTown = i
             notice(stationName(db, i, j) + ' • E ลงรถหรือรอไปต่อ')
           }
@@ -338,8 +340,8 @@ export function spaces({ view, db, p, train, notice, getPlayer, menu, saveGame }
     } else {
       oz = clamp(oz + dz * dt * 4.8, -10.5, 25.6)
       ox = clamp(ox + dx * dt * 2, -0.9, 0.9)
-      height = clamp((23.85 - oz) / 12, 0, 1) * 7.87
-      p.z = station.z - 23.8 + oz
+      height = clamp((STAIR_LANDING_OFFSET5 - oz) / 12, 0, 1) * 7.87
+      p.z = station.z - STAIR_LANDING_OFFSET + oz
       p.x = station.x + ox
       if (oz > 25.3) {
         exit()
@@ -348,7 +350,7 @@ export function spaces({ view, db, p, train, notice, getPlayer, menu, saveGame }
       cam.position.set(p.x, 1.65 + height, p.z)
       cam.rotation.set(vertical, yaw, 0, 'YXZ')
       train.visible = true
-      train.position.set(station.x + 4, 7.83, station.z - 23.8)
+      train.position.set(station.x + 4, 7.83, station.z - STAIR_LANDING_OFFSET)
     }
   }
   return {
