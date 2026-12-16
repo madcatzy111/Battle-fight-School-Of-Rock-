@@ -8,7 +8,9 @@ test('admin portal is included as a separate GitHub Pages entry', () => {
   const vite = read('vite.config.ts')
   const html = read('admin.html')
   assert.match(vite, /admin:\s*resolve\(process\.cwd\(\), 'admin\.html'\)/)
+  assert.match(vite, /shop:\s*resolve\(process\.cwd\(\), 'shop\.html'\)/)
   assert.match(html, /\.\/src\/admin\/main\.js/)
+  assert.match(read('shop.html'), /\.\/src\/shop\/main\.js/)
   assert.match(html, /\.\/src\/admin\/admin\.css/)
 })
 
@@ -40,4 +42,6 @@ test('admin actions are audited and queued for the game client', () => {
   assert.match(api, /stats_refresh/)
   assert.match(api, /player_presence/)
   assert.match(api, /player_leave/)
+  assert.match(api, /create_purchase/)
+  assert.match(api, /payment_not_configured/)
 })
