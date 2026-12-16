@@ -480,8 +480,7 @@ export function createView(canvas, db) {
   }
   function render(x, z, hour, t, rain = false, weatherType = null) {
     time.value = t
-    weather.set(weatherType || (rain ? 'rain' : 'clear'), rain ? 1 : 1)
-    weather.update(t, x, z)
+    weather.set(weatherType || (rain ? 'rain' : 'clear'), 1)
     const light = T.MathUtils.smoothstep(sin(((hour - 6) * PI) / 12), -0.12, 0.32)
     night.value = 1 - light
     scene.background.copy(moon).lerp(daylight, light)
@@ -558,6 +557,7 @@ export function createView(canvas, db) {
       scene.fog.near = 22
       scene.fog.far = small ? 63 : 77
     }
+    weather.update(t, x, z)
     renderer.render(scene, camera)
   }
   return {
