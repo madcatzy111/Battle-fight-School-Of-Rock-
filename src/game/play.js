@@ -1082,9 +1082,18 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       return
     }
     if (a.kind === 'police' && t - lastReport > 4) alertPolice()
-    a.hp -= hitPower(p, a.level || 1, kick)
-    a.stun = t + 0.19
-    a.root.rotation.z = 0.16
+    const finisher = combo % 5 === 0
+    const chainMultiplier = Math.min(1.65, 1 + (combo - 1) * 0.09)
+    const damage = Math.round(hitPower(p, a.level || 1, kick) * chainMultiplier * (finisher ? 1.25 : 1))
+    a.hp -= damage
+    a.stun = t + (finisher ? 0.62 : ranged ? 0.26 : kick ? 0.38 : 0.28)
+    const knockback = finisher ? 1.15 : ranged ? 0.18 : kick ? 0.78 : p.gear ? 0.5 : 0.3
+    const push = Math.max(0.001, hypot(a.x - p.x, a.z - p.z))
+    a.x += ((a.x - p.x) / push) * knockback
+    a.z += ((a.z - p.z) / push) * knockback
+    a.root.position.set(a.x, 0, a.z)
+    a.root.rotation.z = finisher ? 0.28 : 0.16
+    if (finisher) notice('COMBO FINISHER • ' + damage + ' DMG')
     if (a.hp > 0) return
     erase(a)
     if (a.kind === 'police') {
@@ -1141,8 +1150,12 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
         pose(a, t, 0)
         continue
       }
+      if (a.stun > t) {
+        pose(a, t, 0)
+        continue
+      }
       const d = chase(a, dt, 1.9 + (a.level || 1) * 0.036, 1.48)
-      if (d < 1.92 && t - a.hit > 1.87 && !(a.stun > t)) {
+      if (d < 1.92 && t - a.hit > 1.87) {
         a.hit = t
         hurt((2 + Math.min(6, (a.level || 1) * 0.52)) * (a.damageMultiplier || 1))
       }
