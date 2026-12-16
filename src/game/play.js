@@ -1629,49 +1629,91 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
   }
 
   function startJob(i) {
+    const career = CAREER_BY_ID[i]
+    if (!career) return notice('ไม่พบงานนี้')
     if (
       jailed() ||
       rooms.active ||
       repair ||
       isSea(region(db, p.x, p.z)[0]) ||
       city() > p.open ||
-      (i === 6 && p.open === 0)
+      (['delivery', 'taxi', 'black_delivery', 'escort'].includes(career.mode) && career.vehicle !== 'any' && p.open === 0)
     )
-      return notice('ต้องอยู่บนถนนที่เปิดแล้ว • งานข้ามเมืองต้องเปิดเกาะที่สอง')
+      return notice('ต้องอยู่ในเขตที่เปิดแล้ว • งานขนส่งระยะไกลต้องปลดล็อกเมืองถัดไป')
     if (match || quest || wanted || job) return notice('ทำกิจกรรมเดิมให้จบก่อน')
     const x = p.x,
       z = p.z,
       far = places[city() === 0 ? 1 : 0],
       angle = Math.round((x - 12) / 64) * 64 + 32
-    const list = [
-      [angle - 20, z - 42],
-      [angle - 20, z + 73],
-      [angle - 20, z - 118],
-      [x, z],
-      [x, z],
-      [x, z],
-      far,
-      [x, z],
-      [x, z],
-      [x, z],
-      [x, z],
+    const offsets = [
+      [-20, -42], [-20, 73], [-20, -118], [0, 0], [0, 0], [0, 0], [0, 0],
+      [0, 0], [0, 0], [0, 0], [0, 0], [-16, 24], [0, 0], [22, -18], [24, 28], [36, 17], [0, 0],
     ]
-    const goal = list[i]
-    if (i < 3) {
-      const sign = goal[1] < 0 ? -1 : 1
-      if (abs(goal[1]) > 10200) goal[1] = z - sign * 42
-      if (abs(goal[0]) > 10200) goal[0] -= Math.sign(goal[0]) * 64
-    }
+    let pickup = [x + offsets[i][0], z + offsets[i][1]]
+    if (i < 3) pickup = [angle - 20, z + offsets[i][1]]
+    const dropoff = ['delivery', 'taxi', 'black_delivery', 'escort'].includes(career.mode)
+      ? career.mode === 'taxi'
+        ? [x + 146, z + 112]
+        : career.mode === 'delivery'
+          ? i === 6 ? far : [x + (i === 1 ? -158 : 172), z + (i === 1 ? -96 : 126)]
+          : far
+      : far
+    if (i === 14) pickup = [x + 8, z + 12]
+    if (i === 15) pickup = [x + 38, z + 15]
+    if (i === 12) pickup = [x + 2, z - 30]
+    if (pickup.some((n) => Math.abs(n) > 10200)) pickup = [x - 20, z + 20]
+    const checkpoints = career.mode === 'street_race'
+      ? [[x + 58, z + 24], [x + 122, z - 56], [x - 35, z - 132]]
+      : null
     job = {
-      name: jobs[i],
-      id: i,
-      x: clamp(goal[0], -10220, 10220),
-      z: clamp(goal[1], -10220, 10220),
-      duration: [0, 0, 0, 9, 15, 12, 0, 20, 11, 12, 13][i],
+      ...career,
+      name: career.name,
+      x: clamp(pickup[0], -10220, 10220),
+      z: clamp(pickup[1], -10220, 10220),
+      dropoff: { x: clamp(dropoff[0], -10220, 10220), z: clamp(dropoff[1], -10220, 10220) },
+      duration: career.duration,
       done: 0,
+      completedCycles: 0,
+      stage: career.mode === 'heist' ? 'infiltrate' : career.mode === 'street_race' ? 'race' : career.requiresVehicle ? 'pickup' : 'work',
+      checkpoint: 0,
+      checkpoints,
+      warned: false,
+      passenger: null,
     }
+    if (career.mode === 'heist') clear(foes)
     panel.close()
-    notice(jobs[i] + (job.duration ? ' • อยู่บริเวณนี้จนเสร็จ' : ' • ตามจุดสีทองบนแผนที่'))
+    const risk = career.category === 'illegal' ? ' • งานเสี่ยง/ผิดกฎหมาย' : ''
+    notice(career.name + risk + (career.requiresVehicle ? ' • นำรถไปรับงานตามหมุด' : ' • ทำงานตามขั้นตอนที่จุดเป้าหมาย'))
+  }
+
+  function completeCareerJob() {
+    if (!job) return
+    const active = job
+    const career = CAREER_BY_ID[active.id]
+    if (!career) return
+    if (active.passenger) erase(active.passenger)
+    if (career.mode === 'woodcutting' || career.mode === 'farming' || career.mode === 'mining' ||
+        career.mode === 'fruit' || career.mode === 'planting' || career.mode === 'fishing')
+      p.resources += Math.max(1, active.completedCycles)
+    if (career.mode === 'craft') p.items.push('ภาพวาด')
+    const reward = careerPayout(career, Math.max(1, active.completedCycles), 1)
+    const wantedChance = career.wantedChance || 0
+    job = null
+    collect(reward.xp, reward.cash)
+    if (wantedChance && Math.random() < wantedChance) alertPolice('ภารกิจเสี่ยง • มีผู้แจ้งเบาะแส')
+    gameControl({
+      action: 'player_event',
+      event_type: 'job_complete',
+      actor_name: p.name,
+      details: { job_id: career.id, job_name: career.name, category: career.category, xp: reward.xp, cash: reward.cash },
+    }).catch(() => {})
+  }
+
+  function jobVehicleReady(career) {
+    if (!ride) return false
+    if (career.vehicle === 'taxi') return ride === 2 && current() === 'taxi'
+    if (career.vehicle === 'car') return ride === 2 && !isBike(current()) && !isMarine(current())
+    return true
   }
   const allies = []
   function begin(i) {
@@ -1727,16 +1769,95 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
   function progress(dt) {
     ring.visible = false
     liveCanvas.hidden = job?.id !== 5
-    if (job?.id === 5) artwork(job.done / 12)
+    if (job?.id === 5 && job.mode === 'craft') artwork(job.done / 12)
     if (job) {
-      if (distance(job) < 4) {
-        job.done += dt
-        if (job.done >= job.duration) {
-          const i = job.id
-          job = null
-          if (i === 3 || i === 4 || i >= 8) p.resources++
-          if (i === 5) p.items.push('ภาพวาด')
-          collect(i === 6 ? 170 : 36, i === 6 ? 850 : 85 + i * 9)
+      const d = distance(job)
+      if (job.mode === 'heist') {
+        if (job.stage === 'infiltrate' && d < 4 && !ride) {
+          const guardsToSpawn = ENEMY_ARCHETYPES.filter((enemy) => enemy.id === 'warehouse-guard' || enemy.id === 'gang-enforcer')
+          guardsToSpawn.forEach((enemy, index) => {
+            const guard = actor(enemy.name, enemy.color, job.x + (index ? 2.2 : -2.2), job.z - 5 - index, 'enemy', enemy.hp)
+            guard.level = enemy.level
+            foes.push(guard)
+          })
+          job.stage = 'combat'
+          notice('เริ่มปล้นโกดัง • กำจัดยามและคุ้มกันทีม')
+        } else if (job.stage === 'combat' && foes.length === 0) {
+          job.stage = 'escape'
+          job.x = job.dropoff.x
+          job.z = job.dropoff.z
+          notice('หยิบของสำเร็จ • หนีไปยังจุดส่งมอบ')
+        } else if (job.stage === 'escape' && d < 5 && ride) {
+          completeCareerJob()
+        }
+      } else if (job.mode === 'street_race') {
+        if (ride && jobVehicleReady(job) && job.checkpoints?.[job.checkpoint]) {
+          const [cx, cz] = job.checkpoints[job.checkpoint]
+          if (hypot(p.x - cx, p.z - cz) < 5) {
+            job.checkpoint++
+            if (job.checkpoint >= job.checkpoints.length) completeCareerJob()
+            else {
+              const [nx, nz] = job.checkpoints[job.checkpoint]
+              job.x = nx
+              job.z = nz
+              notice('ผ่านด่านแข่ง ' + job.checkpoint + '/' + job.checkpoints.length)
+            }
+          }
+        }
+      } else if (['delivery', 'taxi', 'black_delivery', 'escort'].includes(job.mode)) {
+        if (d < 5) {
+          if (!jobVehicleReady(job)) {
+            if (!job.warned) {
+              job.warned = true
+              notice(job.mode === 'taxi' ? 'ต้องขับรถแท็กซี่มารับผู้โดยสาร' : 'นำรถมารับสินค้า/ผู้โดยสารก่อน')
+            }
+          } else if (job.stage === 'pickup') {
+            job.stage = 'dropoff'
+            job.x = job.dropoff.x
+            job.z = job.dropoff.z
+            job.warned = false
+            if (job.mode === 'taxi') {
+              job.passenger = actor('ผู้โดยสาร', '#d39a72', taxi.position.x, taxi.position.z, 'guide', 100)
+              job.passenger.root.visible = false
+              notice('ผู้โดยสารขึ้นรถแล้ว • ขับไปส่งยังปลายทาง')
+            } else {
+              notice(job.mode === 'black_delivery' ? 'รับพัสดุลับแล้ว • ส่งโดยหลีกเลี่ยงตำรวจ' : 'รับสินค้าแล้ว • ไปส่งให้ถึงปลายทาง')
+            }
+          } else {
+            completeCareerJob()
+          }
+        }
+      } else if (job.mode === 'escort') {
+        // Kept as a transport contract; the route uses the same pickup/drop-off handshake.
+      } else if (job.mode === 'heist') {
+        // The heist stage machine above handles infiltration, combat and escape.
+      } else if (['woodcutting', 'farming', 'craft', 'mechanic', 'mining', 'fruit', 'planting', 'fishing'].includes(job.mode)) {
+        if (d < 4 && !ride) {
+          job.done += dt
+          if (job.done >= job.duration) {
+            job.done = 0
+            job.completedCycles++
+            if (['woodcutting', 'farming', 'mining', 'fruit', 'planting', 'fishing'].includes(job.mode))
+              p.resources++
+            if (job.completedCycles >= job.cycles) {
+              completeCareerJob()
+            } else {
+              const actions = {
+                woodcutting: 'ตัดไม้สำเร็จ • เก็บท่อนไม้แล้วกลับไปตัดต้นถัดไป',
+                farming: 'เก็บผลผลิต • ไปยังแปลงถัดไป',
+                mining: 'ขุดแร่ได้ • ย้ายไปจุดขุดถัดไป',
+                fruit: 'เก็บผลไม้ได้ • เลือกต้นถัดไป',
+                planting: 'ปลูกแปลงนี้แล้ว • ไปแปลงถัดไป',
+                fishing: 'ได้ปลาแล้ว • หย่อนเบ็ดรอบต่อไป',
+                mechanic: 'ซ่อมงานย่อยเสร็จ • รับคันถัดไป',
+                craft: 'สร้างชิ้นงานแล้ว • ทำขั้นตอนต่อไป',
+              }
+              notice(actions[job.mode] + ' (' + job.completedCycles + '/' + job.cycles + ')')
+              const shift = job.completedCycles % 2 ? 5 : -5
+              job.x = clamp(job.x + shift, -10220, 10220)
+              job.z = clamp(job.z + (job.completedCycles % 2 ? -4 : 6), -10220, 10220)
+            }
+          }
         }
       }
     }
