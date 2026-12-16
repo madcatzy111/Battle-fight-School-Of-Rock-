@@ -120,7 +120,7 @@ function Zone({ gx, gz, detail }: {gx:number;gz:number;detail:'full'|'mid'}) {
    })
   }
   const lampCount=detail==='full'?2:1
-  for(let i=0;i<lampCount;i++) props.push({
+  for(let i=0;i<lampCount;i++) result.push({
    id:`zone-lamp-${gx}-${gz}-${i}`,url:MODEL_ASSETS.streetLamp,
    position:[cx+(i===0?-15:15),0,cz+(i===0?-18:18)] as [number,number,number],scale:1
   })
