@@ -35,6 +35,8 @@ const labels = {
   sport_park: 'สนาม',
   road: 'ถนน',
   express: 'ถนนใหญ่',
+  highway_deck: 'ทางด่วนยกระดับ',
+  highway_ramp: 'ทางขึ้นทางด่วน',
   junction: 'แยก',
   sala: 'ศาลาริมน้ำ',
   clock: 'หอนาฬิกา',
@@ -117,7 +119,7 @@ export function cityEditor(view, p, notice, admin) {
   async function load() {
     if (!kit) {
       const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js')
-      kit = await new GLTFLoader().loadAsync('./models/CityKit.glb?v=80')
+      kit = await new GLTFLoader().loadAsync('./models/CityKit.glb?v=2000')
       for (const ob of kit.scene.children) cache.set(ob.name, ob)
     }
   }
