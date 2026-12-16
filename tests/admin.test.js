@@ -35,6 +35,16 @@ test('player currency and level cannot be changed through the public character s
   assert.match(read('supabase/migrations/20261216201448_protect_character_updated_at.sql'), /new\.updated_at := old\.updated_at/)
 })
 
+test('admin inventory grants are restored on login and reconciled after item consumption', () => {
+  const api = read('supabase/functions/game-control/index.ts')
+  const account = read('src/game/account.js')
+  const game = read('src/game/play.js')
+  assert.match(api, /source', 'admin_grant'/)
+  assert.match(api, /player_inventory'\)\.delete/)
+  assert.match(account, /inventoryItems/)
+  assert.match(game, /payload\.quantity/)
+})
+
 test('game progress saves go through the guarded Edge Function, not direct character updates', () => {
   const account = read('src/game/account.js')
   assert.match(account, /action: 'save_character'/)
