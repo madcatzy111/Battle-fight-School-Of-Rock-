@@ -16,26 +16,29 @@ function finite(value, fallback = 0) {
 function safeName(value) {
   return String(value || 'Rocker').replace(/[<>\u0000-\u001f]/g, '').trim().slice(0, 18) || 'Rocker'
 }
+const RANGED_WEAPONS = new Set(['Colt','Glock 17','ลูกโม่','M4A1','M16','Shotgun','Combat Shotgun','Uzi','Mini Uzi','RPG','Minigun','Sniper'])
 function safeAppearance(input, previous) {
+  const model = typeof input.model === 'string' ? input.model.slice(0, 24) : ''
+  const held = typeof input.held === 'string' && previous.ownedItems.includes(input.held) ? input.held : previous.held
   return {
-    name: safeName(input.name || previous.name),
-    school: Number.isInteger(input.school) && input.school >= 0 && input.school < 4 ? input.school : previous.school,
-    crew: typeof input.crew === 'string' ? input.crew.slice(0, 14) : previous.crew,
-    mode: [0, 1, 2, 3].includes(input.mode) ? input.mode : previous.mode,
-    team: input.team === 1 ? 1 : 0,
+    name: previous.name,
+    school: previous.school,
+    crew: previous.crew,
+    mode: previous.mode,
+    team: previous.team,
     cap: !!input.cap,
     bag: !!input.bag,
-    ride: input.ride === 1 || input.ride === 2 ? input.ride : 0,
-    model: typeof input.model === 'string' ? input.model.slice(0, 24) : '',
-    held: typeof input.held === 'string' ? input.held.slice(0, 24) : '',
-    outfit: Number.isInteger(input.outfit) && input.outfit >= 0 && input.outfit <= 3 ? input.outfit : 0,
-    hair: Number.isInteger(input.hair) && input.hair >= 0 && input.hair <= 4 ? input.hair : 0,
+    ride: (input.ride === 1 || input.ride === 2) && previous.ownedVehicles.includes(model) ? input.ride : 0,
+    model,
+    held,
+    outfit: Number.isInteger(input.outfit) && input.outfit >= 0 && input.outfit <= 3 ? input.outfit : previous.outfit,
+    hair: Number.isInteger(input.hair) && input.hair >= 0 && input.hair <= 4 ? input.hair : previous.hair,
     headset: !!input.headset,
     look: Array.isArray(input.look) && input.look.length === 8
       ? input.look.map((v, i) => Number.isInteger(v) && v >= 0 && v < [5,3,3,4,2,2,2,2][i] ? v : 0)
       : previous.look,
-    indoor: !!input.indoor,
-    ranged: !!input.ranged,
+    indoor: false,
+    ranged: RANGED_WEAPONS.has(held),
   }
 }
 async function gameControl(env, token, body) {
@@ -64,6 +67,8 @@ async function verifyUser(env, token) {
 function initialPlayer(user, character, id) {
   const position = character?.position || {}
   const outfit = character?.outfit || {}
+  const combatLevel = Math.max(1, Math.min(20, finite(outfit.combatLevel, 1)))
+  const maxHp = 220 + (combatLevel - 1) * 12
   return {
     id,
     userId: user.id,
@@ -71,16 +76,24 @@ function initialPlayer(user, character, id) {
     name: safeName(character?.character_name || user.user_metadata?.display_name || user.email?.split('@')[0]),
     x: finite(position.x),
     z: finite(position.z),
-    hp: Math.max(1, Math.min(500, finite(outfit.hp, 220))),
-    maxHp: Math.max(1, Math.min(500, finite(outfit.maxHp, 220))),
-    angle: 0, school: 0, crew: '', mode: 0, team: 0, cap: false, bag: false,
-    ride: 0, model: '', held: '', outfit: 0, hair: 0, headset: false,
+    hp: maxHp,
+    maxHp,
+    angle: 0,
+    school: Number.isInteger(outfit.school) && outfit.school >= 0 && outfit.school < 4 ? outfit.school : 0,
+    crew: typeof outfit.crew === 'string' ? outfit.crew.slice(0, 14) : '',
+    mode: [0,1,2,3].includes(outfit.mode) ? outfit.mode : 0,
+    team: outfit.team === 1 ? 1 : 0,
+    cap: false, bag: false, ride: 0, model: '', held: '',
+    outfit: Number.isInteger(outfit.uniform) ? outfit.uniform : 0,
+    hair: Number.isInteger(outfit.hair) ? outfit.hair : 0, headset: false,
     look: [0,0,0,0,0,0,0,0], indoor: false, ranged: false,
+    ownedItems: Array.isArray(outfit.items) ? outfit.items.map(String).slice(0, 200) : [],
+    ownedVehicles: Array.isArray(outfit.owned) ? outfit.owned.map(String).slice(0, 40) : ['scooter'],
     lastAt: Date.now(), lastAttackAt: 0, attackStamp: 0, chain: 0, chatId: 0, text: '',
   }
 }
 function publicState(p) {
-  const { userId, sessionId, lastAt, lastAttackAt, attackStamp, chain, ...state } = p
+  const { userId, sessionId, lastAt, lastAttackAt, attackStamp, chain, ownedItems, ownedVehicles, ...state } = p
   return state
 }
 function distance(a, b) {
@@ -191,7 +204,6 @@ export class GameRoom extends DurableObject {
       attachment.lastHeartbeatAt = now
     }
     const elapsed = Math.max(0.04, Math.min(0.25, (now - p.lastAt) / 1000))
-    const maxSpeed = p.ride ? 24 : 8.5
     const wantedX = finite(input.x, p.x)
     const wantedZ = finite(input.z, p.z)
     if (Math.abs(wantedX) <= WORLD_LIMIT && Math.abs(wantedZ) <= WORLD_LIMIT) {
@@ -199,8 +211,9 @@ export class GameRoom extends DurableObject {
       p.x = safePosition.x
       p.z = safePosition.z
     }
-    p.angle = finite(input.angle, p.angle)
     Object.assign(p, safeAppearance(input, p))
+    const maxSpeed = p.ride ? 24 : 8.5
+    p.angle = finite(input.angle, p.angle)
     if (Number.isSafeInteger(input.chatId) && input.chatId !== p.chatId && typeof input.text === 'string') {
       p.chatId = input.chatId
       p.text = input.text.replace(/[<>\u0000-\u001f]/g, '').slice(0, 120)
