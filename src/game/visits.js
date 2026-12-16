@@ -122,7 +122,7 @@ export function spaces({ view, db, p, train, notice, getPlayer, menu, saveGame }
     door = o
     door.floor = 1
     ox = 0
-    oz = 3.4
+    oz = 2.9
     vertical = 0
     yaw = 0
     walk = 0
