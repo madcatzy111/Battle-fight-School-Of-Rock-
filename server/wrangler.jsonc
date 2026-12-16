@@ -15,7 +15,7 @@
   "vars": {
     "SUPABASE_URL": "https://gvizccnudfrhasflgsst.supabase.co",
     "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_UR0xZSNr3GTf2Grn_s1lSA_v2XBH-Aq",
-    "ALLOWED_ORIGINS": "https://madcatzy111.github.io"
+    "ALLOWED_ORIGINS": "https://madcatzy111.github.io,http://localhost:5173,http://127.0.0.1:5173"
   },
   "observability": { "enabled": true }
 }
