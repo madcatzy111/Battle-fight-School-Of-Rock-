@@ -474,8 +474,11 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       const lv = Math.max(1, i + 1 + (group % 3))
       const xPos = x + (j % 2) * 3 - 2
       const zPos = z + (j % 2 ? 1 : -1) * (14 + j * 5)
-      if (!safePedPosition({ x: xPos, z: zPos })) continue
-      spawnMonster(archetype, xPos, zPos, lv)
+      const enemy = spawnMonster(archetype, xPos, zPos, lv)
+      if (!safePedPosition(enemy)) {
+        foes.splice(foes.indexOf(enemy), 1)
+        erase(enemy)
+      }
     }
     for (const [i, name] of loot.entries()) {
       const mesh = addModel(prop(name)),
@@ -853,8 +856,11 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     for (let k = 0; k < count; k++) {
       const x = p.x + (k - (count - 1) * 0.5) * 2.1
       const z = p.z - 5 - k
-      if (!safePedPosition({ x, z })) continue
-      spawnMonster(archetype, x, z, level, boss)
+      const enemy = spawnMonster(archetype, x, z, level, boss)
+      if (!safePedPosition(enemy)) {
+        foes.splice(foes.indexOf(enemy), 1)
+        erase(enemy)
+      }
     }
     const chapter = 'บทที่ ' + j + ' • ' + (boss ? archetype.bossName : archetype.name)
     notice((boss ? 'BOSS INTRO • ' : 'STORY WAVE ' + j + '/4 • ') + chapter + ' • Lv.' + level)
