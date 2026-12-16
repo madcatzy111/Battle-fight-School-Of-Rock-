@@ -6,8 +6,8 @@ import { createWeather } from './weather.js'
 const { sin, cos, PI } = Math,
   V = T.Vector3
 export const uniforms = ['#1b76d6', '#ce3a2a', '#008474', '#834bb0']
-export async function loadPack() {
-  const url = new URL('world/sor279.bin?v=84', document.baseURI)
+export async function loadPack(worldUrl = 'world/sor279.bin?v=84') {
+  const url = new URL(worldUrl, document.baseURI)
   // Parse the large 80x80 world away from the UI thread. This keeps Android
   // Chrome responsive while the compressed world is downloaded and decoded.
   if (typeof Worker === 'function') {
@@ -657,6 +657,20 @@ export function createView(canvas, db) {
     nearby,
     renderer,
     weather,
+    dispose() {
+      window.removeEventListener('resize', resize)
+      window.removeEventListener('orientationchange', resize)
+      window.visualViewport?.removeEventListener('resize', resize)
+      for (const geometry of cache.values()) geometry.dispose()
+      for (const material of labels.values()) {
+        material.map?.dispose()
+        material.dispose()
+      }
+      mat.dispose()
+      weather.dispose?.()
+      renderer.dispose()
+      renderer.forceContextLoss()
+    },
     sign,
     rails,
     signs,
