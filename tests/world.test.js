@@ -353,7 +353,9 @@ test('interior rooms have a glass exit barrier and an E-only safe threshold', ()
 test('rural world tiles include homes and community shops instead of empty fields only', () => {
   const code = readFileSync(new URL('../blender/2_79/build_world_assets.py', import.meta.url), 'utf8')
   assert.ok(code.includes("rural_market=[('rural_wood_house','บ้านไม้')"))
-  assert.ok(code.includes('not rural or ix in (-1,0,1)'))
+  assert.ok(code.includes('elif not water and not open_square:'))
+  assert.ok(code.includes('Fill the remaining rural lots with two additional small homes or shops.'))
+  assert.ok(code.includes('for j in range(2):'))
   assert.ok(code.includes('if not center and not rural and j==2:'))
 })
 test('contextual E interaction is positioned beside the right-side controls', () => {
