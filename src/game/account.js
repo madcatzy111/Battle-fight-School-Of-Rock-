@@ -172,6 +172,7 @@ export function login($, onChange) {
   }
 
   recover.onclick = async () => {
+    if (!client) return message('กำลังเชื่อมต่อระบบบัญชี กรุณารอสักครู่')
     const email = $('accountEmail').value.trim()
     if (!email) return message('กรอกอีเมลก่อนขอรีเซ็ตรหัสผ่าน', true)
     setBusy(true)
@@ -194,7 +195,7 @@ export function login($, onChange) {
     const email = $('accountEmail').value.trim().toLowerCase()
     const password = $('secret').value
     const isRegister = event.submitter?.id === 'register'
-    if (!email || password.length < 8) {
+    if ((!email && !passwordRecovery) || password.length < 8) {
       message('กรอกอีเมลที่ถูกต้องและรหัสผ่านอย่างน้อย 8 ตัวอักษร', true)
       return
     }
