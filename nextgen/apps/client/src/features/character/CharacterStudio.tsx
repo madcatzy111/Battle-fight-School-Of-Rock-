@@ -6,7 +6,7 @@ import {
   type CharacterAppearance,
 } from './characterService';
 
-type Props = { character: CharacterSummary; onBack: () => void; onSaved: () => void; onEnter: () => void };
+type Props = { character: CharacterSummary; onBack: () => void; onSaved: () => void; onEnter: (appearance: CharacterAppearance) => void };
 const SKIN = [
   { value: '#f2c9a5', label: 'ผิวขาว' }, { value: '#d9a078', label: 'ผิวสองสี' },
   { value: '#b97850', label: 'ผิวน้ำผึ้ง' }, { value: '#8c563d', label: 'ผิวเข้ม' },
@@ -153,6 +153,17 @@ export default function CharacterStudio({ character, onBack, onSaved, onEnter }:
     finally { setSaving(false); }
   };
 
+  const saveAndEnter = async () => {
+    setSaving(true); setNotice('');
+    try {
+      await saveCharacterAppearance(character.id, appearance);
+      onSaved();
+      onEnter(appearance);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'บันทึกรูปลักษณ์ไม่สำเร็จ');
+    } finally { setSaving(false); }
+  };
+
   return (
     <section className="studio-shell">
       <div className="studio-heading">
@@ -195,7 +206,7 @@ export default function CharacterStudio({ character, onBack, onSaved, onEnter }:
             {COLORS.map(x=><option key={x.value} value={x.value}>{x.label}</option>)}
           </select>
           <button className="secondary-button full-width" onClick={()=>void save()} disabled={saving}>{saving?'กำลังบันทึก…':'บันทึกรูปลักษณ์'}</button>
-          <button className="primary-button full-width" onClick={onEnter} disabled={saving}>เข้าสู่เมือง / เชื่อมต่อ MMO</button>
+          <button className="primary-button full-width" onClick={()=>void saveAndEnter()} disabled={saving}>{saving?'กำลังบันทึกและเชื่อมต่อ…':'บันทึกและเข้าสู่เมือง'}</button>
           {notice && <p className="notice success" role="status">{notice}</p>}
           <p className="small-note">ตัวอย่างนี้เป็นโมเดล Preview ชั่วคราว การผูกเข้ากับโมเดลตัวละครจริงและ Animation Rig จะทำในขั้นตอน 3D World Runtime</p>
         </div>
