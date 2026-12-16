@@ -42,6 +42,7 @@ test('admin actions are audited and queued for the game client', () => {
   assert.match(api, /stats_refresh/)
   assert.match(api, /player_presence/)
   assert.match(api, /player_leave/)
+  assert.match(api, /save_character/)
   assert.match(api, /create_purchase/)
   assert.match(api, /payment_not_configured/)
 })
