@@ -340,7 +340,7 @@ export function spaces({ view, db, p, train, notice, getPlayer, menu, saveGame }
     } else {
       oz = clamp(oz + dz * dt * 4.8, -10.5, 25.6)
       ox = clamp(ox + dx * dt * 2, -0.9, 0.9)
-      height = clamp((STAIR_LANDING_OFFSET5 - oz) / 12, 0, 1) * 7.87
+      height = clamp((STAIR_LANDING_OFFSET + 0.05 - oz) / 12, 0, 1) * 7.87
       p.z = station.z - STAIR_LANDING_OFFSET + oz
       p.x = station.x + ox
       if (oz > 25.3) {
