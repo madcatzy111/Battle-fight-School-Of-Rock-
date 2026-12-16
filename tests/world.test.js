@@ -452,9 +452,13 @@ test('elevated highways have dedicated ramps, approaches and matching drive heig
   assert.ok(view.includes("'highway_deck'"))
   assert.ok(view.includes("'highway_ramp'"))
 })
-test('generated world includes dedicated realistic firearm model keys', () => {
+test('generated world includes dedicated firearm models with detailed visual components', () => {
   for (const key of ['weapon_pistol','weapon_revolver','weapon_rifle','weapon_shotgun','weapon_smg','weapon_sniper','weapon_rpg','weapon_minigun']) {
     assert.ok(db.models[key], `missing generated firearm model: ${key}`)
+  }
+  const generator = readFileSync(new URL('../blender/2_79/build_world_assets.py', import.meta.url), 'utf8')
+  for (const detail of ['Slide serrations','Cylinder face','Folding stock','Stock butt plate','Pump grip grooves','Long-range optic','Ammunition feed housing']) {
+    assert.ok(generator.includes(detail), `missing firearm detail: ${detail}`)
   }
 })
 
