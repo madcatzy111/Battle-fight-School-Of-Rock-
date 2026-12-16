@@ -152,10 +152,16 @@ export class GameRoom extends DurableObject {
           headers: { apikey: this.env.SUPABASE_PUBLISHABLE_KEY, authorization: 'Bearer ' + packet.token },
         })
         const savedRows = savedResponse.ok ? await savedResponse.json().catch(() => []) : []
-        const player = initialPlayer(user, savedRows?.[0], crypto.randomUUID())
+        const saved = savedRows?.[0]
+        const player = initialPlayer(user, saved, crypto.randomUUID())
+        if (!saved?.position && packet.spawn && Number.isFinite(Number(packet.spawn.x)) && Number.isFinite(Number(packet.spawn.z)) && Math.abs(Number(packet.spawn.x)) <= WORLD_LIMIT && Math.abs(Number(packet.spawn.z)) <= WORLD_LIMIT) {
+          player.x = Number(packet.spawn.x)
+          player.z = Number(packet.spawn.z)
+        }
         player.sessionId = presence.session_id || ''
         attachment.authenticated = true
         attachment.token = packet.token
+        attachment.lastHeartbeatAt = Date.now()
         attachment.player = player
         ws.serializeAttachment(attachment)
         ws.send(JSON.stringify({ type: 'auth_ok', id: player.id, state: publicState(player), players: this.snapshots(ws) }))
@@ -167,10 +173,23 @@ export class GameRoom extends DurableObject {
       return
     }
 
+    if (packet.type === 'refresh' && typeof packet.token === 'string' && packet.token.length <= 4096) {
+      try {
+        const user = await verifyUser(this.env, packet.token)
+        if (user.id !== attachment.player?.userId) return ws.close(4003, 'Account changed')
+        attachment.token = packet.token
+        ws.serializeAttachment(attachment)
+      } catch { ws.close(4003, 'Session expired') }
+      return
+    }
     if (packet.type !== 'input' || !packet.state || typeof packet.state !== 'object') return
     const p = attachment.player
     const input = packet.state
     const now = Date.now()
+    if (p.sessionId && now - (attachment.lastHeartbeatAt || 0) > 30000) {
+      await gameControl(this.env, attachment.token, { action: 'heartbeat', session_id: p.sessionId }).catch(() => {})
+      attachment.lastHeartbeatAt = now
+    }
     const elapsed = Math.max(0.04, Math.min(0.25, (now - p.lastAt) / 1000))
     const maxSpeed = p.ride ? 24 : 8.5
     const wantedX = finite(input.x, p.x)
