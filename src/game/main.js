@@ -169,7 +169,8 @@ function init() {
       }
 
       $('go').textContent = 'กำลังเข้าสู่เมือง…'
-      await view.stream(player.root.position.x, player.root.position.z, true)
+      // The spawn-area stream is already running from bootWorld(). Do not block
+      // player entry by rebuilding the same 80x80 world neighborhood a second time.
       const { play } = await import('./play.js')
       view.camera.clearViewOffset()
       game = play({
@@ -297,13 +298,21 @@ function init() {
         requestAnimationFrame(frame)
       }
 
-      // Start rendering immediately; the spawn district is streamed incrementally below.
+      // Start rendering immediately and stream the spawn district in the background.
+      // Entry is enabled as soon as the world data, renderer and spawn character exist;
+      // the player must not wait for every nearby rail, sign and tile to finish streaming.
       requestAnimationFrame(frame)
-      setWorldStatus('กำลังสร้างเมืองรอบจุดเกิด…')
-      await view.stream(player.root.position.x, player.root.position.z, true)
+      setWorldStatus('กำลังเติมเมืองรอบจุดเกิดในพื้นหลัง…')
       worldReady = true
       updateStartButton()
-      setWorldStatus('เมืองพร้อมแล้ว — เข้าสู่ระบบเพื่อเริ่มเล่น')
+      void view.stream(player.root.position.x, player.root.position.z, true)
+        .then(() => {
+          if (!started) setWorldStatus('เมืองเริ่มต้นพร้อมแล้ว — เข้าเล่นได้ทันที')
+        })
+        .catch((error) => {
+          console.warn('[BATTLE FIGHT] background spawn stream failed:', error)
+          setWorldStatus('กำลังโหลดพื้นที่เมืองต่อในพื้นหลัง', error?.message || error)
+        })
     } catch (error) {
       console.error('[BATTLE FIGHT] world boot failed:', error)
       worldReady = false
