@@ -201,7 +201,7 @@ test('CityKit is a self-contained textured GLB with editable groups', () => {
   assert.equal(buf.toString('ascii', 0, 4), 'glTF')
   assert.equal(buf.readUInt32LE(8), buf.length)
   const glb = JSON.parse(buf.toString('utf8', 20, 20 + buf.readUInt32LE(12)))
-  assert.equal(glb.scenes[0].nodes.length, 57)
+  assert.equal(glb.scenes[0].nodes.length, 58)
   assert.ok(glb.images[0].bufferView >= 0)
   assert.ok(glb.materials.some((m) => m.pbrMetallicRoughness.baseColorTexture))
   for (const i of glb.scenes[0].nodes) assert.ok(db.models[glb.nodes[i].name])
