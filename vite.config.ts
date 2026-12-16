@@ -11,6 +11,7 @@ export default defineConfig({
       input: {
         game: resolve(process.cwd(), 'index.html'),
         admin: resolve(process.cwd(), 'admin.html'),
+        shop: resolve(process.cwd(), 'shop.html'),
       },
     },
   },
