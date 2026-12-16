@@ -3,8 +3,9 @@ import type { Session, User } from '@supabase/supabase-js';
 import { isSupabaseConfigured } from './lib/supabase';
 import { requestPasswordReset, restoreSession, signIn, signOut, signUp, subscribeToAuth } from './features/auth/authService';
 import { createCharacter, listCharacters, type CharacterSummary } from './features/character/characterService';
+import CharacterStudio from './features/character/CharacterStudio';
 
-type Screen = 'login' | 'register' | 'characters';
+type Screen = 'login' | 'register' | 'characters' | 'studio';
 type Notice = { text: string; kind: 'info' | 'error' | 'success' };
 function friendlyError(error: unknown): string {
   if (error instanceof Error) return error.message;
@@ -136,7 +137,8 @@ export default function App() {
 
   const selectCharacter = (characterId: string) => {
     setSelectedCharacter(characterId);
-    setNotice({ text: 'เลือกตัวละครแล้ว ขั้นตอนถัดไปจะเชื่อมต่อ World Runtime โดยไม่โหลดโลกในหน้า Login', kind: 'success' });
+    setScreen('studio');
+    setNotice(null);
   };
 
   return (
@@ -160,6 +162,9 @@ export default function App() {
             <p className="muted">ยังไม่ได้กำหนดค่า Supabase ใน Environment Variables ของ Client ใหม่</p>
             <code>VITE_SUPABASE_URL</code><code>VITE_SUPABASE_PUBLISHABLE_KEY</code>
             <p className="small-note">ใช้ Publishable Key เท่านั้น ห้ามใส่ Service Role Key ในหน้าเว็บ</p>
+          </> : user && screen === 'studio' && characters.some(character => character.id === selectedCharacter) ? <>
+            <CharacterStudio character={characters.find(character => character.id === selectedCharacter)!} onBack={() => setScreen('characters')} onSaved={() => { void loadCharacters(user); }} />
+            <button className="text-button" onClick={() => void logout()} disabled={busy}>ออกจากระบบ</button>
           </> : user && screen === 'characters' ? <>
             <span className="kicker">PLAYER ACCOUNT</span><h2>เลือกตัวละคร</h2><p className="muted">{user.email}</p>
             {characterLoading ? <div className="inline-loading"><span className="spinner" /> กำลังโหลดรายชื่อตัวละคร…</div> : characters.length ? (
