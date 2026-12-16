@@ -2136,7 +2136,7 @@ def export_citykit():
     png=bytes([137,80,78,71,13,10,26,10])+chunk(b'IHDR',pack('>IIBBBBB',128,128,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(bytes(pattern)))+chunk(b'IEND',b'')
     doc.update(images=[dict(bufferView=store_bytes(png),mimeType='image/png')],textures=[dict(source=0)])
     mesh_ids,mat_ids,shapes={},{},{}
-    for key in ['mart','dojo','arcade','depot','loft','ad','cart','tree','atm','viaduct','track','hub','stair','college','phone','post','skywalk','signal','aircraft','toll','mascot','thai_bus','bus_stop','park_gate','carousel','riverside_market','chinatown_temple','police_hq','bank','industrial_warehouse','fishing_harbor_hall','western_campus','sport_park','road','express','junction']+LANDMARKS:
+    for key in ['mart','dojo','arcade','depot','loft','ad','cart','tree','atm','viaduct','track','hub','stair','college','phone','post','skywalk','signal','aircraft','toll','mascot','thai_bus','bus_stop','park_gate','carousel','riverside_market','chinatown_temple','police_hq','bank','industrial_warehouse','fishing_harbor_hall','western_campus','sport_park','road','express','junction','highway_deck','highway_ramp']+LANDMARKS:
         children=[]
         doc['scenes'][0]['nodes'].append(len(doc['nodes']))
         doc['nodes'].append(dict(name=key,children=children,translation=[len(doc['scenes'][0]['nodes'])*36,0,0]))
