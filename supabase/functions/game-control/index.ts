@@ -146,6 +146,38 @@ Deno.serve(async (req: Request) => {
       return json({ ok: true })
     }
 
+    if (action === 'update_character_appearance') {
+      const characterId = String(body.character_id || '')
+      if (!/^[0-9a-f-]{36}$/i.test(characterId)) return fail('รหัสตัวละครไม่ถูกต้อง')
+      const character = await must(admin.from('characters').select('id,outfit,gender')
+        .eq('id', characterId).eq('user_id', user.id).maybeSingle())
+      if (!character) return fail('ไม่พบตัวละครในบัญชีนี้', 404)
+      const input = body.appearance && typeof body.appearance === 'object' ? body.appearance : {}
+      const allowedGenders = ['male', 'female']
+      const allowedHair = ['short', 'spiky', 'crew', 'long', 'ponytail', 'bald']
+      const allowedTops = ['mechanic_uniform', 'school_uniform', 'streetwear', 'jacket']
+      const allowedBottoms = ['work_pants', 'jeans', 'shorts']
+      const allowedSkin = ['#f2c9a5', '#d9a078', '#b97850', '#8c563d', '#f5dfc5']
+      const allowedColors = ['#263b66', '#a52c35', '#222831', '#e0b12c', '#f0f0f0', '#2b6b4b', '#7b4d9e']
+      const pick = (value: unknown, allowed: string[], fallback: string) =>
+        typeof value === 'string' && allowed.includes(value) ? value : fallback
+      const current = character.outfit && typeof character.outfit === 'object' ? character.outfit : {}
+      const appearance = {
+        gender: pick(input.gender, allowedGenders, 'male'),
+        hair: pick(input.hair, allowedHair, 'short'),
+        top: pick(input.top, allowedTops, 'mechanic_uniform'),
+        bottom: pick(input.bottom, allowedBottoms, 'work_pants'),
+        skinColor: pick(input.skinColor, allowedSkin, '#d9a078'),
+        hairColor: pick(input.hairColor, allowedColors, '#222831'),
+        outfitColor: pick(input.outfitColor, allowedColors, '#263b66'),
+      }
+      const outfit = { ...current, appearance }
+      await must(admin.from('characters').update({
+        gender: appearance.gender, outfit, updated_at: new Date().toISOString(),
+      }).eq('id', characterId).eq('user_id', user.id))
+      return json({ ok: true, appearance })
+    }
+
     if (action === 'save_character') {
       const snapshot = body.snapshot && typeof body.snapshot === 'object' ? body.snapshot : null
       if (!snapshot) return fail('ข้อมูลตัวละครไม่ถูกต้อง')
