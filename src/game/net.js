@@ -10,7 +10,7 @@ export function lobby(onData, notice, getPosition = () => ({ x: 0, z: 0 })) {
   let closed = false
   let authenticated = false
 
-  const endpoint = import.meta.env.VITE_MMO_SERVER_URL
+  const endpoint = import.meta.env.VITE_MMO_SERVER_URL || 'https://battle-fight-mmo.madcatzy111.workers.dev'
   const api = {
     get status() { return status },
     get id() { return id },
