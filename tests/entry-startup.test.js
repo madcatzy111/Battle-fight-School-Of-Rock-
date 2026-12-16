@@ -18,3 +18,14 @@ test('Supabase startup has bounded waits and a recoverable account state', async
   assert.match(source, /if \(!client\) \{/)
   assert.match(source, /clientPromise = null/)
 })
+
+test('account controls initialize before the large world pack is awaited', async () => {
+  const source = await readFile(new URL('../src/game/main.js', import.meta.url), 'utf8')
+  const init = source.indexOf('async function init()')
+  const login = source.indexOf('login($, (nextAccount)', init)
+  const world = source.indexOf('const db = await loadPack()', init)
+  assert.ok(login > init, 'login handlers must be registered during startup')
+  assert.ok(world > login, 'world loading must not block account controls')
+  assert.match(source, /applyAccount = selectAccount/)
+  assert.match(source, /pendingAccount !== undefined/)
+})
