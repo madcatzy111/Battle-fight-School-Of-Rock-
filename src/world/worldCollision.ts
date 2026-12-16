@@ -1,17 +1,15 @@
 import { ZONE_COLUMNS, ZONE_ROWS, ZONE_SIZE, WORLD_HALF_X, WORLD_HALF_Z, zoneCenter, getZoneInfo } from './worldConfig'
+import { buildingsForZone } from './cityLayout'
 
 export type BuildingBounds = { x:number; z:number; halfWidth:number; halfDepth:number }
 
 const ZONE_BUILDINGS:BuildingBounds[][]=Array.from({length:ZONE_COLUMNS*ZONE_ROWS},(_,index)=>{
   const zoneX=index%ZONE_COLUMNS,zoneZ=Math.floor(index/ZONE_COLUMNS)
   const [cx,cz]=zoneCenter(zoneX,zoneZ)
-  if(getZoneInfo(cx,cz).kind==='campus') return []
-  return [
-    {x:cx-72,z:cz-72,halfWidth:10,halfDepth:11},
-    {x:cx+72,z:cz-72,halfWidth:8,halfDepth:10},
-    {x:cx-72,z:cz+72,halfWidth:20,halfDepth:16},
-    {x:cx+72,z:cz+72,halfWidth:20,halfDepth:16}
-  ]
+  const kind=getZoneInfo(cx,cz).kind
+  return buildingsForZone(zoneX,zoneZ,kind).map(building=>({
+    x:building.x,z:building.z,halfWidth:building.width/2,halfDepth:building.depth/2
+  }))
 })
 
 // Blender's glTF exporter maps Blender +Y to Three.js -Z; campus Z footprints are mirrored accordingly.
