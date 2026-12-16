@@ -1783,6 +1783,11 @@ def tile(name,town,center=False,rural=False,variation=0,river=False):
                 add('phone',-24,9,pi/2,.91,'',.5)
                 add('signal',-25.6,-24,0,.94,'',.18)
                 add('hub',-20,-11,0,1,'BATTLE FIGHT  •  SCHOOL OF ROCK')
+                # Starter plaza service booths: ATM, armory, clothing and food.
+                add('atm',14,-21,0,.62,'ATM')
+                add('weapon_store',21,-8,pi/2,.6,'คลังอาวุธ')
+                add('clothing_store',21,6,pi/2,.6,'ร้านเสื้อผ้า')
+                add('thai_restaurant',21,20,pi/2,.6,'ร้านอาหาร')
                 add('ad',-25,14,pi/2,1,'ยินดีต้อนรับ • '+TOWNS[town],.26)
                 add('cart',-24.63,-4,pi/2,1,'',.91)
                 add('atm',-16.82,1,-pi/2,1,'ATM',.49)
