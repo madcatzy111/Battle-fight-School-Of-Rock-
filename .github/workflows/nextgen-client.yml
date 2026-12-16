@@ -1,0 +1,32 @@
+name: Next Generation Client
+
+on:
+  push:
+    branches: [next-generation]
+    paths:
+      - 'nextgen/apps/client/**'
+      - '.github/workflows/nextgen-client.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'nextgen/apps/client/**'
+      - '.github/workflows/nextgen-client.yml'
+  workflow_dispatch:
+
+jobs:
+  validate-client:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: nextgen/apps/client
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install --no-package-lock
+      - name: Type check
+        run: npm run typecheck
+      - name: Build client
+        run: npm run build
