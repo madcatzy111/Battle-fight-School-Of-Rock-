@@ -56,7 +56,6 @@ async function init() {
     taxi.position.set(x - 9.4, 0, z + 4.7)
     train.position.set(x - 12, 7.83, z - 10)
     train.visible = true
-    view.stream(x, z, true)
     $('credit').textContent = '◆  ' + db.towns[0]
   }
   db.schools.forEach((school, i) => {
@@ -120,18 +119,20 @@ async function init() {
     prev = ms
     if (!started) {
       const { x, z } = player.root.position
-      const portrait = innerWidth < innerHeight
+      const viewportWidth = Math.max(1, document.documentElement.clientWidth || innerWidth)
+      const viewportHeight = Math.max(1, document.documentElement.clientHeight || innerHeight)
+      const portrait = viewportWidth < viewportHeight
       const d = portrait ? 7.8 : 3.95,
         theta = 1.21 + 0.09 * Math.sin(t * 0.21)
       view.camera.position.set(x + d * Math.sin(theta), portrait ? 2.3 : 1.79, z + d * Math.cos(theta))
       view.camera.lookAt(x, portrait ? 0.36 : 1.09, z)
       view.camera.setViewOffset(
-        innerWidth,
-        innerHeight,
-        portrait ? 0 : -innerWidth * 0.155,
-        portrait ? innerHeight * 0.093 : 0,
-        innerWidth,
-        innerHeight,
+        viewportWidth,
+        viewportHeight,
+        portrait ? 0 : -viewportWidth * 0.155,
+        portrait ? viewportHeight * 0.093 : 0,
+        viewportWidth,
+        viewportHeight,
       )
       pose(player, t, 0)
       view.render(x, z, 8.5, t)
@@ -176,6 +177,8 @@ async function init() {
         entering = false
         return
       }
+      $('go').textContent = 'กำลังเตรียมเมือง…'
+      view.stream(player.root.position.x, player.root.position.z, true)
       const { play } = await import('./play.js')
       view.camera.clearViewOffset()
       game = play({
