@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#0b1422" />
+    <title>BATTLE FIGHT • Admin Control Center</title>
+    <link rel="stylesheet" href="/src/admin/admin.css" />
+  </head>
+  <body>
+    <main id="loginView" class="login-shell">
+      <form id="loginForm" class="login-card">
+        <div class="eyebrow">BATTLE FIGHT / SCHOOL OF ROCK</div>
+        <h1>ADMIN <span>CONTROL</span></h1>
+        <p>ศูนย์ควบคุมผู้ดูแลเกม • เข้าถึงได้เฉพาะบัญชีที่ได้รับสิทธิ์</p>
+        <label for="loginEmail">อีเมลผู้ดูแล</label>
+        <input id="loginEmail" type="email" autocomplete="username" required maxlength="254" />
+        <label for="loginPassword">รหัสผ่าน</label>
+        <input id="loginPassword" type="password" autocomplete="current-password" required maxlength="100" />
+        <button class="primary" type="submit">เข้าสู่ระบบผู้ดูแล</button>
+        <p id="loginMessage" class="message" aria-live="polite"></p>
+        <a href="./">← กลับสู่เว็บไซต์เกม</a>
+      </form>
+    </main>
+
+    <main id="adminApp" hidden>
+      <header class="topbar">
+        <div>
+          <div class="eyebrow">BATTLE FIGHT / OPERATIONS</div>
+          <h1>ADMIN <span>CONTROL CENTER</span></h1>
+        </div>
+        <div class="top-actions">
+          <span id="staffIdentity" class="staff"></span>
+          <button id="refreshBtn">รีเฟรช</button>
+          <button id="logoutBtn" class="quiet">ออกจากระบบ</button>
+        </div>
+      </header>
+
+      <nav class="tabs" aria-label="เมนูหลังบ้าน">
+        <button data-tab="overview" class="active">ภาพรวม</button>
+        <button data-tab="players">ผู้เล่น</button>
+        <button data-tab="store">ร้านค้า / ไอเทม</button>
+        <button data-tab="orders">คำสั่งซื้อ</button>
+        <button data-tab="moderation">แบน / ประกาศ / บันทึก</button>
+      </nav>
+
+      <section id="overview" class="page active">
+        <div class="metrics">
+          <article><small>บัญชีผู้เล่น</small><strong id="metricUsers">0</strong></article>
+          <article><small>กำลังออนไลน์</small><strong id="metricOnline">0</strong></article>
+          <article><small>ถูกระงับ</small><strong id="metricBans">0</strong></article>
+          <article><small>คำสั่งซื้อรอตรวจสอบ</small><strong id="metricOrders">0</strong></article>
+        </div>
+        <article class="panel">
+          <div class="panel-head"><h2>สถานะเซิร์ฟเวอร์</h2><span class="muted">อัปเดตจาก heartbeat</span></div>
+          <div id="serverList" class="server-list"></div>
+          <p class="notice">หมายเหตุ: ระบบออนไลน์ปัจจุบันยังใช้ PeerJS แบบ P2P ไม่มี Dedicated Game Server แบบ authoritative จึงแสดงสถานะเฉพาะเซิร์ฟเวอร์ที่เชื่อม heartbeat เข้ามาจริงเท่านั้น</p>
+        </article>
+        <article class="panel">
+          <div class="panel-head"><h2>เหตุการณ์ล่าสุด</h2></div>
+          <div id="recentEvents" class="event-list"></div>
+        </article>
+      </section>
+
+      <section id="players" class="page">
+        <article class="panel">
+          <div class="panel-head"><h2>ฐานข้อมูลผู้เล่นและตัวละคร</h2><input id="playerSearch" placeholder="ค้นหาชื่อ / อีเมล / ตัวละคร" /></div>
+          <div class="table-wrap">
+            <table><thead><tr><th>ผู้เล่น / ตัวละคร</th><th>สถานะ</th><th>เลเวล</th><th>เงินในเกม</th><th>เพชร</th><th>บทบาท</th><th></th></tr></thead><tbody id="playerRows"></tbody></table>
+          </div>
+        </article>
+        <article id="playerDetail" class="panel" hidden>
+          <div class="panel-head"><div><h2 id="selectedName">ข้อมูลผู้เล่น</h2><p id="selectedMeta" class="muted"></p></div><span id="selectedStatus" class="status"></span></div>
+          <div id="characterCards" class="character-grid"></div>
+          <div class="admin-actions">
+            <section>
+              <h3>ดูแลผู้เล่น</h3>
+              <label>เหตุผล / ข้อความ<input id="actionReason" placeholder="ระบุเหตุผลหรือคำเตือน" /></label>
+              <label>ระยะเวลาแบน (ชั่วโมง, 0 = ถาวร)<input id="banHours" type="number" min="0" max="8760" value="24" /></label>
+              <div class="button-grid">
+                <button data-action="ban" class="danger">แบน</button>
+                <button data-action="unban">ปลดแบน</button>
+                <button data-action="kick">เตะออกจากเกม</button>
+                <button data-action="warn">ตักเตือน</button>
+              </div>
+            </section>
+            <section>
+              <h3>Teleport / ปรับตัวละคร</h3>
+              <div class="two">
+                <label>พิกัด X<input id="teleportX" type="number" value="0" /></label>
+                <label>พิกัด Z<input id="teleportZ" type="number" value="0" /></label>
+              </div>
+              <button data-action="teleport">Teleport ไปยังพิกัด</button>
+              <div class="two">
+                <label>เงิน / เพชร<input id="balanceAmount" type="number" value="100" /></label>
+                <label>เหตุผล<input id="balanceReason" placeholder="แก้ไขยอด / ชดเชย" /></label>
+              </div>
+              <div class="button-grid">
+                <button data-action="grant_cash">เพิ่มเงิน</button>
+                <button data-action="adjust_cash">ปรับเงิน (+/-)</button>
+                <button data-action="set_cash">กำหนดเงินใหม่</button>
+                <button data-action="grant_gems">เพิ่มเพชร</button>
+                <button data-action="adjust_gems">ปรับเพชร (+/-)</button>
+                <button data-action="set_gems">กำหนดเพชรใหม่</button>
+              </div>
+              <label>เลเวลใหม่<input id="newLevel" type="number" min="1" max="1000" value="1" /></label>
+              <button data-action="set_level">บันทึกเลเวล</button>
+            </section>
+            <section>
+              <h3>เสกของเข้าคลัง</h3>
+              <label>รหัสไอเทม / อาวุธ / รถ<input id="grantSku" placeholder="เช่น weapon_pistol หรือ school_bus" /></label>
+              <label>จำนวน<input id="grantQuantity" type="number" min="1" max="100000" value="1" /></label>
+              <div class="button-grid">
+                <button data-action="grant_item">เสกไอเทม</button>
+                <button data-action="grant_weapon">เสกอาวุธ</button>
+                <button data-action="grant_vehicle">เสกรถ</button>
+              </div>
+            </section>
+          </div>
+          <p class="notice">ทุกคำสั่งจะถูกตรวจสิทธิ์ที่ Backend และบันทึกประวัติแอดมิน คำสั่งที่ต้องเปลี่ยนสถานะในเกมจะถูกส่งเข้าคิวให้ตัวเกมรับไปประมวลผล</p>
+        </article>
+      </section>
+
+      <section id="store" class="page">
+        <article class="panel">
+          <h2>เพิ่มสินค้าในร้านค้าออนไลน์</h2>
+          <form id="productForm" class="form-grid">
+            <label>SKU<input id="productSku" required maxlength="80" placeholder="starter_gems_100" /></label>
+            <label>ชื่อสินค้า<input id="productTitle" required maxlength="100" /></label>
+            <label>ประเภท<select id="productType"><option value="gems">เพชร</option><option value="item">ไอเทม</option><option value="weapon">อาวุธ</option><option value="vehicle">รถ</option><option value="bundle">แพ็กเกจ</option></select></label>
+            <label>ราคา (บาท)<input id="productPrice" type="number" min="0" step="0.01" required /></label>
+            <label class="wide">รายละเอียด<input id="productDescription" maxlength="1000" /></label>
+            <button class="primary" type="submit">สร้างสินค้า</button>
+          </form>
+          <p class="notice">ร้านค้าจะแสดงสินค้าและคำสั่งซื้อได้แล้ว แต่การรับเงินจริงและเติมเพชรอัตโนมัติยังต้องเชื่อม Payment Gateway และตรวจสอบ Webhook ก่อน จึงจะไม่ถือว่าคำสั่งซื้อ Pending เป็นยอดชำระสำเร็จ</p>
+        </article>
+        <article class="panel"><h2>รายการสินค้า</h2><div class="table-wrap"><table><thead><tr><th>สินค้า</th><th>SKU</th><th>ประเภท</th><th>ราคา</th><th>สถานะ</th><th></th></tr></thead><tbody id="productRows"></tbody></table></div></article>
+      </section>
+
+      <section id="orders" class="page">
+        <article class="panel"><h2>คำสั่งซื้อและประวัติเติมเงิน</h2><div class="table-wrap"><table><thead><tr><th>เลขคำสั่งซื้อ</th><th>ผู้ซื้อ</th><th>ยอด</th><th>สถานะ</th><th>วันที่</th><th></th></tr></thead><tbody id="orderRows"></tbody></table></div><p class="notice">สถานะ Paid จะต้องมาจาก Webhook ที่ตรวจสอบลายเซ็นจากผู้ให้บริการชำระเงินจริงเท่านั้น</p></article>
+      </section>
+
+      <section id="moderation" class="page">
+        <article class="panel">
+          <h2>ประชาสัมพันธ์ในเกม</h2>
+          <form id="announcementForm" class="form-grid">
+            <label class="wide">ข้อความประกาศ<input id="announcementText" maxlength="240" required placeholder="ประกาศจากทีมงาน..." /></label>
+            <label>ช่องทาง<select id="announcementChannel"><option value="global">ทั้งเซิร์ฟเวอร์</option><option value="system">ระบบ</option><option value="department">หน่วยงาน</option></select></label>
+            <button class="primary" type="submit">ส่งประกาศเข้ากล่องแชท</button>
+          </form>
+          <div id="announcementRows" class="event-list"></div>
+        </article>
+        <article class="panel"><h2>ประวัติแบน</h2><div id="banRows" class="event-list"></div></article>
+        <article class="panel"><h2>บันทึกกิจกรรมในเกม</h2><div id="eventRows" class="event-list"></div></article>
+      </section>
+      <output id="toast" class="toast" aria-live="polite"></output>
+    </main>
+    <script type="module" src="/src/admin/main.js"></script>
+  </body>
+</html>
