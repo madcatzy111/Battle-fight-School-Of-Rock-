@@ -85,3 +85,11 @@ canvas {
   .camera-pad { gap: 6px; padding: 6px 8px; }
   .turn-btn { width: 42px; height: 42px; }
 }
+
+.auth-screen{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:20px;background:linear-gradient(140deg,#08111c,#182e44 55%,#090e16);color:#fff;font-family:system-ui,sans-serif;overflow:auto}
+.auth-card{width:min(100%,430px);display:grid;gap:15px;padding:clamp(22px,5vw,40px);border:1px solid #ffffff33;border-radius:24px;background:#0c1827ee;box-shadow:0 20px 70px #0008}
+.auth-card h1{margin:0;font-size:clamp(24px,5vw,33px);line-height:1.12}.auth-card p{margin:0;color:#b7c7d9}
+.auth-card label{display:grid;gap:7px;font-size:14px}.auth-card input{width:100%;padding:13px;border-radius:12px;border:1px solid #66809b;background:#101f30;color:#fff;font:inherit}
+.auth-card button{cursor:pointer;border-radius:12px;padding:12px;color:#fff;background:#213c56;border:1px solid #6985a1;font:inherit}
+.auth-tabs{display:flex;gap:8px}.auth-tabs button{flex:1}.auth-tabs button[aria-pressed=true],.auth-submit{background:#0879a7!important;border-color:#43b8e3!important}
+.auth-logout{position:fixed;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));z-index:25;padding:9px 14px;border-radius:12px;background:#111c2bd9;color:white;border:1px solid #fff6}
