@@ -1,0 +1,43 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+
+const read = (path) => readFileSync(new URL('../' + path, import.meta.url), 'utf8')
+
+test('admin portal is included as a separate GitHub Pages entry', () => {
+  const vite = read('vite.config.ts')
+  const html = read('admin.html')
+  assert.match(vite, /admin:\s*resolve\(process\.cwd\(\), 'admin\.html'\)/)
+  assert.match(html, /\.\/src\/admin\/main\.js/)
+  assert.match(html, /\.\/src\/admin\/admin\.css/)
+})
+
+test('admin backend verifies Supabase identity and database role before privileged actions', () => {
+  const api = read('supabase/functions/game-control/index.ts')
+  assert.match(api, /admin\.auth\.getUser\(token\)/)
+  assert.match(api, /from\('user_roles'\)/)
+  assert.match(api, /if \(!isStaff\)/)
+  assert.match(api, /role === 'Owner'/)
+  assert.match(api, /role === 'Admin'/)
+  assert.match(api, /verify_jwt/)
+  assert.doesNotMatch(read('src/admin/main.js'), /SUPABASE_SERVICE_ROLE_KEY|sb_secret_/)
+})
+
+test('player currency and level cannot be changed through the public character save path', () => {
+  const migration = read('supabase/migrations/20261217000100_admin_portal_game_economy_control.sql')
+  assert.match(migration, /enable row level security/i)
+  assert.match(migration, /protect_character_economy/)
+  assert.match(migration, /new\.premium_currency := 0/)
+  assert.match(migration, /new\.currency := old\.currency/)
+  assert.match(migration, /new\.level := old\.level/)
+})
+
+test('admin actions are audited and queued for the game client', () => {
+  const api = read('supabase/functions/game-control/index.ts')
+  assert.match(api, /admin_commands/)
+  assert.match(api, /admin_audit_log/)
+  assert.match(api, /inventory_refresh/)
+  assert.match(api, /stats_refresh/)
+  assert.match(api, /player_presence/)
+  assert.match(api, /player_leave/)
+})
