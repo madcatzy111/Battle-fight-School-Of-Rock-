@@ -21,6 +21,52 @@ test('20 × 20 districts of 4 × 4 linked zones, eight destinations and four cam
     assert.ok(x - 160 >= -10240 && x + 96 <= 10240 && z - 160 >= -10240 && z + 96 <= 10240)
   }
 })
+test('all inventory weapons resolve to distinct Blender 3D game props', () => {
+  const expected = {
+    Colt: 'weapon_pistol',
+    'Glock 17': 'weapon_pistol',
+    ลูกโม่: 'weapon_revolver',
+    M4A1: 'weapon_rifle',
+    M16: 'weapon_rifle',
+    Shotgun: 'weapon_shotgun',
+    'Combat Shotgun': 'weapon_shotgun',
+    Uzi: 'weapon_smg',
+    'Mini Uzi': 'weapon_smg',
+    RPG: 'weapon_rpg',
+    Minigun: 'weapon_minigun',
+    Sniper: 'weapon_sniper',
+    ไม้เบสบอล: 'weapon_bat',
+    ระเบิด: 'weapon_grenade',
+    ระเบิดขวด: 'weapon_molotov',
+    ระเบิดแฟลช: 'weapon_grenade',
+    สนับมือ: 'weapon_knuckles',
+    ผลึกแสง: 'weapon_crystal',
+    ไม้ฝึก: 'weapon_bat',
+    'มีดพลังงาน': 'weapon_knife',
+    ดาบอรุณ: 'weapon_energy_blade',
+    'โนวา X': 'weapon_energy_blade',
+    'ดาวหาง R': 'weapon_energy_blade',
+  }
+  for (const [item, model] of Object.entries(expected)) {
+    assert.equal(prop(item), model, item)
+    assert.ok(db.models[model], model)
+  }
+  assert.equal(prop('ไม้หน้าสาม'), 'weapon_bat')
+  assert.equal(prop('ขวด'), 'weapon_molotov')
+})
+
+test('Riverside has a grade-separated highway interchange and denser urban infill', () => {
+  const interchange = db.tiles.highway0
+  assert.ok(interchange)
+  assert.equal(interchange.filter(([key]) => key === 'highway_ramp_up').length, 2)
+  assert.equal(interchange.filter(([key]) => key === 'highway_deck').length, 1)
+  assert.ok(db.models.highway_ramp_up && db.models.highway_deck)
+  assert.ok(!interchange.some(([key]) => key === 'express'))
+  assert.equal(db.tiles.zone0v0.filter(([key]) => key === 'urban_infill_shop').length, 4)
+  assert.ok(db.models.urban_infill_shop)
+  assert.equal(db.world.revision, 6)
+})
+
 test('every instance resolves to finite full-resolution indexed mesh data and PBR material', () => {
   for (const tile of Object.values(db.tiles)) for (const [k] of tile) assert.ok(db.models[k])
   for (const parts of Object.values(db.models)) {
@@ -107,6 +153,7 @@ import {
   cars,
   refill,
   route,
+  prop,
 } from '../src/game/islands.js'
 import { loot, shop } from '../src/game/rules.js'
 test('every college is in starting district, accessible to its own first-year students', () => {
@@ -236,7 +283,7 @@ test('all streaming cells belong to one district and resolve via both navigation
   assert.equal(new Set(db.districts.flatMap((d) => d.cells)).size, 6400)
   for (const d of db.districts) assert.equal(d.cells.length, 16)
   assert.deepEqual([world.originX, world.originZ, world.maxX, world.maxZ], [-10240, -10240, 10240, 10240])
-  assert.equal(db.world.revision, 5)
+  assert.equal(db.world.revision, 6)
   assert.equal(db.world.islands.length, 8)
   for (const [index, cell] of db.zones.entries()) {
     const [, x, z] = cell
