@@ -18,7 +18,14 @@ The 80×80 world pack is loaded from the existing production static asset URL. T
 
 ## Staging deployment gates
 
-1. Create a separate Worker and a separate Durable Object namespace for staging.
+A separate Worker configuration is provided at `server/wrangler.nextgen.jsonc`. It uses the script name `battle-fight-mmo-nextgen` and a separate SQLite Durable Object migration; do not change the production `server/wrangler.jsonc`.
+
+To deploy after a dedicated test Supabase project is ready:
+
+1. From the repository root, deploy with `npx wrangler deploy --config server/wrangler.nextgen.jsonc`.
+2. Set the staging-only secrets with `npx wrangler secret put SUPABASE_URL --config server/wrangler.nextgen.jsonc` and `npx wrangler secret put SUPABASE_PUBLISHABLE_KEY --config server/wrangler.nextgen.jsonc`.
+3. Update `ALLOWED_ORIGINS` in the staging config to the exact preview origin, then redeploy.
+4. Create a separate Worker and a separate Durable Object namespace for staging.
 2. Configure the staging Worker with the test Supabase project and the exact preview origin in `ALLOWED_ORIGINS`.
 3. Verify the `game-control` Edge Function actions and database schema in the test Supabase project.
 4. Add the three Actions secrets above and run the preview workflow.
