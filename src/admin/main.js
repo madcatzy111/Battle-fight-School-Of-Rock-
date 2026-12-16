@@ -191,6 +191,8 @@ async function performAction(action) {
     payload.reason = $('balanceReason').value || 'ปรับยอดโดยผู้ดูแล'
   } else if (action === 'set_level') {
     payload.level = Number($('newLevel').value)
+  } else if (action === 'set_role') {
+    payload.role = $('newRole').value
   } else if (action.startsWith('grant_') && ['grant_item','grant_weapon','grant_vehicle'].includes(action)) {
     payload.sku = $('grantSku').value
     payload.quantity = Number($('grantQuantity').value)
