@@ -4,11 +4,13 @@ export const side = 80,
 export const capacity = (p) => (p.items.includes('กระเป๋า') ? 8 : 4)
 export const isMarine = (k) => k === 'boat' || k === 'jetski'
 export const isSea = (key) => key === 'water' || key.startsWith('bridge')
-export const isBike = (key) => ['thai_motorbike', 'scooter', 'moped', 'racer', 'runner'].includes(key)
+export const isBike = (key) => ['thai_motorbike', 'police_bike', 'scooter', 'moped', 'racer', 'runner'].includes(key)
 export const cars = {
   thai_bus: ['รถเมล์', 6900, 20, 'ดีเซล'],
   thai_pickup: ['สองแถว', 3500, 23, 'ดีเซล'],
   thai_motorbike: ['วินมอเตอร์ไซค์', 730, 17, '91'],
+  police_bike: ['มอเตอร์ไซค์ตำรวจ', 2450, 35, '95'],
+  school_bus: ['รถรับส่งนักเรียน', 8400, 22, 'ดีเซล'],
   sports_car: ['ออโรรา', 9620, 45, '95'],
   pickup_truck: ['ไทเกอร์', 3820, 30, 'ดีเซล'],
   boat: ['เรือคลอง', 1200, 19, '95'],
@@ -28,11 +30,37 @@ export const exclusive = ['runner', 'patrol']
 export const tokens = ['ผลึกแสง', 'ไม้ฝึก', 'มีดพลังงาน', 'ดาบอรุณ', 'โนวา X', 'ดาวหาง R']
 export const catalog = [...shop, ...tokens]
 export const isRanged = (name) => shop.slice(0, 12).includes(name) || tokens.slice(-2).includes(name)
+
+// Visual 3D models are authored in Blender 2.79 and stored in sor279.bin.
+const WEAPON_MODELS = {
+  Colt: 'weapon_pistol',
+  'Glock 17': 'weapon_pistol',
+  ลูกโม่: 'weapon_revolver',
+  M4A1: 'weapon_rifle',
+  M16: 'weapon_rifle',
+  Shotgun: 'weapon_shotgun',
+  'Combat Shotgun': 'weapon_shotgun',
+  Uzi: 'weapon_smg',
+  'Mini Uzi': 'weapon_smg',
+  RPG: 'weapon_rpg',
+  Minigun: 'weapon_minigun',
+  Sniper: 'weapon_sniper',
+  ไม้เบสบอล: 'weapon_bat',
+  ระเบิด: 'weapon_grenade',
+  ระเบิดขวด: 'weapon_molotov',
+  ระเบิดแฟลช: 'weapon_grenade',
+  สนับมือ: 'weapon_knuckles',
+  'ผลึกแสง': 'weapon_crystal',
+  ไม้ฝึก: 'weapon_bat',
+  'มีดพลังงาน': 'weapon_knife',
+  ดาบอรุณ: 'weapon_energy_blade',
+  'โนวา X': 'weapon_energy_blade',
+  'ดาวหาง R': 'weapon_energy_blade',
+}
 export function prop(name) {
   if (!name) return ''
-  if (isRanged(name)) return ['nova', 'relic', 'comet'][catalog.indexOf(name) % 3]
-  if (['ผลึกแสง', 'ดาบอรุณ', 'มีดพลังงาน'].includes(name)) return 'crystal'
-  return { ขวด: 'bottle', เก้าอี้: 'stool', ก้อนหิน: 'stone' }[name] || 'bat'
+  if (WEAPON_MODELS[name]) return WEAPON_MODELS[name]
+  return { ขวด: 'weapon_molotov', 'ไม้หน้าสาม': 'weapon_bat', เก้าอี้: 'stool', ก้อนหิน: 'stone' }[name] || 'weapon_bat'
 }
 export function equipment(p) {
   return [...new Set(p.items.filter((n) => catalog.includes(n) || loot.includes(n)))]
