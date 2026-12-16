@@ -48,9 +48,16 @@ async function accountFromSession(client, session) {
   }
   const vehicleSkus = ['school_bus', 'police_bike']
   const saved = character?.outfit && typeof character.outfit === 'object' ? character.outfit : null
-  const inventoryItems = (inventory || []).flatMap((entry) =>
-    vehicleSkus.includes(entry.sku) ? [] : Array.from({ length: Math.min(100, entry.quantity || 1) }, () => aliases[entry.sku] || entry.sku),
-  )
+  const savedItems = Array.isArray(saved?.items) ? [...saved.items] : []
+  const savedCounts = new Map()
+  for (const item of savedItems) savedCounts.set(String(item), (savedCounts.get(String(item)) || 0) + 1)
+  const inventoryItems = []
+  for (const entry of inventory || []) {
+    if (vehicleSkus.includes(entry.sku)) continue
+    const itemName = aliases[entry.sku] || entry.sku
+    const missing = Math.max(0, Math.min(100, entry.quantity || 1) - (savedCounts.get(itemName) || 0))
+    for (let i = 0; i < missing; i++) inventoryItems.push(itemName)
+  }
   const inventoryVehicles = (inventory || []).filter((entry) => vehicleSkus.includes(entry.sku)).map((entry) => entry.sku)
   activeAccount = {
     id: user.id,
@@ -61,7 +68,7 @@ async function accountFromSession(client, session) {
     cloudSave: saved
       ? {
           ...saved,
-          items: [...new Set([...(Array.isArray(saved.items) ? saved.items : []), ...inventoryItems])],
+          items: [...savedItems, ...inventoryItems],
           owned: [...new Set([...(Array.isArray(saved.owned) ? saved.owned : ['scooter']), ...inventoryVehicles])],
           level: character.level,
           xp: character.experience,
