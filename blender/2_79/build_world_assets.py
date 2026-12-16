@@ -1250,6 +1250,13 @@ def city_service_props():
         trim('silver',0,0,z,.15,.08,.15)
     orb('gold',0,.05,.83,.13,.13,.13)
 
+    model('wood_log')
+    part('rod','bark',0,0,0,.19,.19,.92)
+    trim('cream',0,0,-.43,.195,.195,.075)
+    trim('bark',0,0,.43,.195,.195,.075)
+    for i in range(4):
+        trim('ochre',0,-.14+i*.09,.12,.196,.015,.33)
+
 
 TOWNS = ['Riverside City','Western City','Chinatown City','Riverside Airport','Green Bay','Arther View','Milonaland','Fishing Jerry']
 SITES = [(39,38),(21,16),(57,16),(66,38),(12,38),(22,63),(56,63),(39,5)]
