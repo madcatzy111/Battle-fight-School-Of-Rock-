@@ -814,12 +814,16 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     p.money = Math.max(0, p.money - 80)
     const locked = reason.includes('จับ')
     waypoint = attraction = null
-    if (locked) {
-      p.jail = Date.now() + 60000
-      p.red = 0
-    }
     const [x, z] = places[p.lastTown]
     travel(x + 52, z + (locked ? -16 : 2))
+    if (locked) {
+      // Apply the jail lock after relocation so no transition/population update can
+      // overwrite the captured state; persist it immediately rather than waiting
+      // for the periodic autosave.
+      p.jail = Date.now() + 60000
+      p.red = 0
+      saveGame()
+    }
     notice(reason + (locked ? ' • พักที่สถานี 60 วิ' : ' • ส่งโรงพยาบาล') + ' −฿80')
   }
   function hurt(n) {
@@ -1093,6 +1097,9 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       wave()
     }
     patrol(dt)
+    // Arrest may be triggered by patrol in this same frame. Stop all combat AI
+    // immediately once the jail timer has been set.
+    if (jailed()) return
     for (const a of foes) {
       if (safe() || (!quest && !match && distance(a) > 6)) {
         pose(a, t, 0)
