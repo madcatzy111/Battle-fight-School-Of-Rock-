@@ -670,7 +670,6 @@ export function createView(canvas, db) {
       mat.dispose()
       weather.dispose?.()
       renderer.dispose()
-      renderer.forceContextLoss()
     },
     sign,
     rails,
