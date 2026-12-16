@@ -2146,6 +2146,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       : job
         ? job.name +
           ' • ' +
+          (job.stage === 'pickup' ? 'รับสินค้า ' : job.stage === 'dropoff' ? 'ส่งปลายทาง ' : job.stage === 'escape' ? 'หลบหนี ' : job.stage === 'combat' ? 'ต่อสู้ ' : '') +
           (job.duration ? Math.ceil(job.duration - job.done) + ' วิ' : Math.ceil(distance(job)) + ' ม.')
         : match
           ? modes[mode] +
@@ -2268,8 +2269,15 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
         })
       if (admin) info('โหมดผู้ดูแล • บันทึกแยกจากตัวละครออนไลน์')
       if (account && !admin && account.role !== 'Player') info('เข้าเล่นแบบออฟไลน์เพื่อใช้เมนูผู้ดูแล')
-      row('เลือกจุดเกิด • ' + db.towns[p.lastTown], 'ลาน ' + ((p.spawn || 0) + 1), () => {
-        p.spawn = ((p.spawn || 0) + 1) % 3
+      const spawnTown = Math.min(city(), p.open)
+      info('OFFICIAL SPAWN • เลือกจุดเกิดหลักของเมือง ' + db.towns[spawnTown])
+      db.spawns[spawnTown].forEach(([sx, sz], spawnIndex) => {
+        row('Official Spawn ' + (spawnIndex + 1) + (p.spawn === spawnIndex ? ' ✓' : ''), 'เกิดที่นี่', () => {
+          p.lastTown = spawnTown
+          p.spawn = spawnIndex
+          travel(sx, sz)
+          notice('เลือกจุดเกิดแล้ว • ' + db.towns[spawnTown] + ' / Spawn ' + (spawnIndex + 1))
+        })
       })
       outfit()
       row('เสียงเมืองและเอฟเฟกต์', p.mute ? 'เปิด' : 'ปิด', () => {
@@ -2364,23 +2372,34 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     }
     if (index === 3) {
       if (job) {
-        info(job.name)
-        if (job.id === 5) {
-          const art = el('progress', '')
-          art.max = 12
-          art.value = job.done
+        const stages = {
+          pickup: 'ไปรับสินค้า/ผู้โดยสาร',
+          dropoff: 'กำลังนำส่งปลายทาง',
+          infiltrate: 'เข้าถึงโกดังเป้าหมาย',
+          combat: 'กำจัดยาม',
+          escape: 'หลบหนีไปยังจุดส่งมอบ',
+          race: 'ผ่านจุดเช็กพอยต์',
+          work: 'กำลังทำงาน',
         }
+        info(job.name + ' • ' + (stages[job.stage] || 'ทำงาน') + ' • รอบ ' + (job.completedCycles || 0) + '/' + job.cycles)
+        const progressBar = el('progress', '')
+        progressBar.max = job.duration || 1
+        progressBar.value = job.done || 0
       }
-      info('ปักหมุดแล้วเดินไปกด E สมัครงาน')
+      info('เลือกงานแล้วปักหมุด • เดินไปยังจุดรับงานแล้วกด E')
       const [x, z] = places[p.lastTown]
-      jobs.forEach((name, i) =>
-        pinRow({
-          name,
-          jobId: i,
-          x: x + (i % 2 ? -19 : 0),
-          z: z + [-2, 15, -10, 31, -43, 11, 33, -49, 44, -23, 26][i],
-        }),
-      )
+      const jobOffsets = [-2, 15, -10, 31, -43, 11, 33, -49, 44, -23, 26, 19, -56, 42, 52, 27, 36]
+      for (const category of ['legal', 'illegal']) {
+        info(careerCategoryLabel(category))
+        CAREER_JOBS.filter((career) => career.category === category).forEach((career) => {
+          pinRow({
+            name: (category === 'illegal' ? '⚠ ' : '✓ ') + career.name,
+            jobId: career.id,
+            x: x + (career.id % 2 ? -19 : 0),
+            z: z + jobOffsets[career.id],
+          })
+        })
+      }
       row('ร้านค้าและ NPC ใกล้ตัว', 'ปล้น', () => {
         panel.close()
         crime()
@@ -2865,15 +2884,18 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       player.aura(until > t)
       if (until > t) p.sp = clamp(p.sp + dt * 12)
       if (pulse.visible) {
-        pulse.scale.multiplyScalar(1 + dt * 5)
-        if (t - lastHit > 0.14) {
+        if (specialUntil > t) pulse.scale.multiplyScalar(1 + dt * 1.55)
+        else pulse.scale.multiplyScalar(1 + dt * 5)
+        if (t - lastHit > (specialUntil > t ? 0.62 : 0.14)) {
           pulse.visible = false
           pulse.scale.setScalar(1)
+          specialUntil = 0
         }
       }
       if (mist.visible) {
-        mist.position.y += dt
-        mist.visible = t - lastHit < 0.37
+        mist.position.y += dt * (specialUntil > t ? 0.35 : 1)
+        mist.visible = t - lastHit < (specialUntil > t ? 0.62 : 0.37)
+        if (!mist.visible) mist.scale.setScalar(1)
       }
       if (rooms.active) {
         rooms.tick(dt, t, input())
