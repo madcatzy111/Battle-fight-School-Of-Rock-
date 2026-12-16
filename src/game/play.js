@@ -33,7 +33,7 @@ import { uniforms, pose } from './view.js'
 import { bind } from './controls.js'
 import { lobby } from './net.js'
 import { sound } from './sound.js'
-import { advanceCombo, comboDamage, specialMove, ENEMY_ARCHETYPES } from './combat.js'
+import { advanceCombo, comboDamage, criticalDamage, isCriticalCombo, specialMove, ENEMY_ARCHETYPES } from './combat.js'
 import { CAREER_JOBS, CAREER_BY_ID, careerCategoryLabel, careerPayout } from './careers.js'
 import {
   attend,
@@ -1264,12 +1264,27 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       return
     }
     if (a.kind === 'police' && t - lastReport > 4) alertPolice()
-    const damage = comboDamage(hitPower(p, a.level || 1, kick), next.move)
+    const baseDamage = comboDamage(hitPower(p, a.level || 1, kick), next.move)
+    const critical = isCriticalCombo(next.chain, next.move.id)
+    const damage = criticalDamage(baseDamage, critical)
     a.hp -= damage
-    a.stun = t + next.move.stun
-    a.root.rotation.z = Math.min(0.42, 0.16 + next.chain * 0.025)
-    $('impact').textContent = '-' + damage
-    if (next.chain >= 5) notice(next.rank + ' RANK • ' + next.lastMove + ' • -' + damage)
+    a.stun = t + next.move.stun + (critical ? 0.22 : 0)
+    a.root.rotation.z = Math.min(0.58, 0.16 + next.chain * 0.025 + (critical ? 0.12 : 0))
+    const impactDirection = angle
+    const knockback = critical ? 1.05 : next.chain >= 4 ? 0.52 : 0.18
+    a.x += sin(impactDirection) * knockback
+    a.z += cos(impactDirection) * knockback
+    a.root.position.set(a.x, 0, a.z)
+    if (critical || next.chain >= 4) {
+      pulse.visible = mist.visible = true
+      pulse.position.set(a.x, 0.92, a.z)
+      mist.position.copy(pulse.position)
+      pulse.scale.setScalar(critical ? 2.6 : 1.7)
+      mist.scale.setScalar(critical ? 2.1 : 1.35)
+    }
+    $('impact').textContent = (critical ? 'CRITICAL  ' : '') + '-' + damage
+    if (critical) notice('CRITICAL HIT • ' + next.rank + ' RANK • ' + next.lastMove + ' • -' + damage)
+    else if (next.chain >= 5) notice(next.rank + ' RANK • ' + next.lastMove + ' • -' + damage)
     if (a.hp > 0) return
     defeatCombatTarget(a)
   }
@@ -1602,8 +1617,10 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     player.root.rotation.y = angle
     player.root.visible = ride !== 2
     action = clamp((t - lastHit) / 0.36, 0, 1)
-    const workType = job && !ride && distance(job) < 4
-      ? job.mode === 'woodcutting' && job.stage === 'storage' ? 'carry' : job.mode
+    const workType = job && !ride
+      ? job.mode === 'woodcutting' && job.stage === 'storage'
+        ? 'carry'
+        : distance(job) < 4 ? job.mode : ''
       : ''
     carryWood(!!job && job.mode === 'woodcutting' && job.stage === 'storage')
     pose(player, t * (sprint ? 1.35 : 1), speed, action, didKick, style, jumpY * 0.82, swim, !!ride, workType)
