@@ -65,6 +65,24 @@ export function combatDamage(attackerLevel, defenderLevel, baseDamage) {
   return Math.max(1, Math.round(baseDamage * multiplier))
 }
 export const clamp = (v, min = 0, max = 100) => Math.max(min, Math.min(v, max))
+
+export function beginJail(p, now = Date.now(), duration = 60_000) {
+  const started = Number.isFinite(now) ? now : Date.now()
+  const length = Number.isFinite(duration) ? Math.max(1_000, duration) : 60_000
+  p.jail = started + length
+  p.red = 0
+  p.hp = Number.isFinite(p.maxHp) ? p.maxHp : 100
+  p.sp = 100
+  return p.jail
+}
+
+export function isJailed(p, now = Date.now()) {
+  return Number.isFinite(p?.jail) && Number.isFinite(now) && p.jail > now
+}
+
+export function jailRemaining(p, now = Date.now()) {
+  return Math.max(0, (Number.isFinite(p?.jail) ? p.jail : 0) - now)
+}
 export function lesson(minutes) {
   const day = Math.floor(minutes / 1440),
     hour = Math.floor(minutes / 60) % 24
