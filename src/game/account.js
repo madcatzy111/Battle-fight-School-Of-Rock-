@@ -25,7 +25,7 @@ async function supabase() {
 async function accountFromSession(client, session) {
   if (!session?.user) return null
   const user = session.user
-  const [{ data: roleRow }, { data: profile }, { data: character }] = await Promise.all([
+  const [{ data: roleRow }, { data: profile }, { data: character }, { data: inventory }] = await Promise.all([
     client.from('user_roles').select('role').eq('user_id', user.id).maybeSingle(),
     client.from('player_profiles').select('display_name').eq('user_id', user.id).maybeSingle(),
     client
@@ -35,17 +35,34 @@ async function accountFromSession(client, session) {
       .order('updated_at', { ascending: false })
       .limit(1)
       .maybeSingle(),
+    client.from('player_inventory').select('sku,quantity').eq('user_id', user.id),
   ])
   const label = profile?.display_name || user.user_metadata?.display_name || user.email?.split('@')[0] || 'Player'
+  const aliases = {
+    weapon_pistol: 'Colt', weapon_revolver: 'ลูกโม่', weapon_rifle: 'M4A1',
+    weapon_shotgun: 'Shotgun', weapon_smg: 'Uzi', weapon_rpg: 'RPG',
+    weapon_minigun: 'Minigun', weapon_sniper: 'Sniper', weapon_bat: 'ไม้เบสบอล',
+    weapon_grenade: 'ระเบิด', weapon_molotov: 'ระเบิดขวด', weapon_knuckles: 'สนับมือ',
+    weapon_crystal: 'ผลึกแสง', weapon_knife: 'มีดพลังงาน',
+    weapon_energy_blade: 'ดาบอรุณ',
+  }
+  const vehicleSkus = ['school_bus', 'police_bike']
+  const saved = character?.outfit && typeof character.outfit === 'object' ? character.outfit : null
+  const inventoryItems = (inventory || []).flatMap((entry) =>
+    vehicleSkus.includes(entry.sku) ? [] : Array.from({ length: Math.min(100, entry.quantity || 1) }, () => aliases[entry.sku] || entry.sku),
+  )
+  const inventoryVehicles = (inventory || []).filter((entry) => vehicleSkus.includes(entry.sku)).map((entry) => entry.sku)
   activeAccount = {
     id: user.id,
     user: label.slice(0, 18),
     email: user.email || '',
     role: roleRow?.role || 'Player',
     characterId: character?.id || null,
-    cloudSave: character?.outfit && typeof character.outfit === 'object'
+    cloudSave: saved
       ? {
-          ...character.outfit,
+          ...saved,
+          items: [...new Set([...(Array.isArray(saved.items) ? saved.items : []), ...inventoryItems])],
+          owned: [...new Set([...(Array.isArray(saved.owned) ? saved.owned : ['scooter']), ...inventoryVehicles])],
           level: character.level,
           xp: character.experience,
           money: character.currency,
