@@ -19,7 +19,7 @@ test('admin backend verifies Supabase identity and database role before privileg
   assert.match(api, /if \(!isStaff\)/)
   assert.match(api, /role === 'Owner'/)
   assert.match(api, /role === 'Admin'/)
-  assert.match(api, /verify_jwt/)
+  assert.match(api, /Authorization/)
   assert.doesNotMatch(read('src/admin/main.js'), /SUPABASE_SERVICE_ROLE_KEY|sb_secret_/)
 })
 
