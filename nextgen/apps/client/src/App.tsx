@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 import { isSupabaseConfigured } from './lib/supabase';
 import { requestPasswordReset, restoreSession, signIn, signOut, signUp, subscribeToAuth } from './features/auth/authService';
-import { createCharacter, getCharacterAppearance, listCharacters, type CharacterSummary } from './features/character/characterService';
+import { createCharacter, getCharacterAppearance, listCharacters, type CharacterAppearance, type CharacterSummary } from './features/character/characterService';
 import CharacterStudio from './features/character/CharacterStudio';
 import WorldScene from './features/world/WorldScene';
 import { connectToMmo, type AuthoritativePlayerState, type MmoConnection } from './features/mmo/mmoClient';
@@ -31,6 +31,7 @@ export default function App() {
   const [mmoStatus, setMmoStatus] = useState<'idle' | 'connecting' | 'connected' | 'disconnected'>('idle');
   const [playerState, setPlayerState] = useState<AuthoritativePlayerState | null>(null);
   const [nearbyPlayers, setNearbyPlayers] = useState(0);
+  const [gameAppearance, setGameAppearance] = useState<CharacterAppearance | null>(null);
   const mmoConnectionRef = useRef<MmoConnection | null>(null);
   const user: User | null = session?.user ?? null;
 
@@ -174,11 +175,12 @@ export default function App() {
 
   const leaveWorld = () => {
     mmoConnectionRef.current?.close(); mmoConnectionRef.current = null;
-    setMmoStatus('idle'); setPlayerState(null); setNearbyPlayers(0); setScreen('studio');
+    setMmoStatus('idle'); setPlayerState(null); setNearbyPlayers(0); setGameAppearance(null); setScreen('studio');
   };
 
   const selectCharacter = (characterId: string) => {
     setSelectedCharacter(characterId);
+    setGameAppearance(null);
     setScreen('studio');
     setNotice(null);
   };
@@ -188,7 +190,7 @@ export default function App() {
     return <WorldScene
       connection={mmoConnectionRef.current}
       initialState={playerState}
-      appearance={getCharacterAppearance(activeCharacter)}
+      appearance={gameAppearance || getCharacterAppearance(activeCharacter)}
       nearbyPlayers={nearbyPlayers}
       onLeave={leaveWorld}
       onLogout={() => void logout()}
@@ -217,7 +219,7 @@ export default function App() {
             <code>VITE_SUPABASE_URL</code><code>VITE_SUPABASE_PUBLISHABLE_KEY</code>
             <p className="small-note">ใช้ Publishable Key เท่านั้น ห้ามใส่ Service Role Key ในหน้าเว็บ</p>
           </> : user && screen === 'studio' && characters.some(character => character.id === selectedCharacter) ? <>
-            <CharacterStudio character={characters.find(character => character.id === selectedCharacter)!} onBack={() => setScreen('characters')} onSaved={() => { void loadCharacters(user); }} onEnter={() => void enterWorld()} />
+            <CharacterStudio character={characters.find(character => character.id === selectedCharacter)!} onBack={() => setScreen('characters')} onSaved={() => { void loadCharacters(user); }} onEnter={(appearance) => { setGameAppearance(appearance); void enterWorld(); }} />
             <button className="text-button" onClick={() => void logout()} disabled={busy}>ออกจากระบบ</button>
           </> : user && screen === 'characters' ? <>
             <span className="kicker">PLAYER ACCOUNT</span><h2>เลือกตัวละคร</h2><p className="muted">{user.email}</p>
