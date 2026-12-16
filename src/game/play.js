@@ -242,22 +242,43 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
   ring.visible = false
   function actor(name, color, x, z, kind, hp = 100, look) {
     const variant = kind === 'peer' ? look.hair : name.charCodeAt(name.length - 1) % 5
-    const av = view.human(
-        color,
-        hairTones[variant],
-        look || {
-          skin: variant,
-          face: variant % 3,
-          style: name.includes('มุก') ? 1 : variant % 3,
-          shoe: variant % 4,
-        },
-      ),
+    const wardrobes = {
+      npc: [
+        { shirt: '#24608a', denim: '#27374c', lining: '#d8e0e5' },
+        { shirt: '#8b4638', denim: '#323c49', lining: '#e6d2b3' },
+        { shirt: '#49745c', denim: '#364b50', lining: '#d5c7a6' },
+        { shirt: '#b38a42', denim: '#293b57', lining: '#f0dfc1' },
+        { shirt: '#72528d', denim: '#273243', lining: '#d8d6df' },
+      ],
+      enemy: [
+        { shirt: '#9d3437', denim: '#202633', lining: '#3f2429' },
+        { shirt: '#354d72', denim: '#242c3a', lining: '#b69b83' },
+        { shirt: '#41634d', denim: '#242a34', lining: '#ad9c7c' },
+        { shirt: '#543d5c', denim: '#1f2631', lining: '#a88c7c' },
+      ],
+      police: [{ shirt: '#1e385a', denim: '#17283e', lining: '#d8e2e8' }],
+      guide: [{ shirt: color, denim: '#27374c', lining: '#e5ddc5' }],
+    }
+    const wardrobe = (wardrobes[kind] || [{ shirt: color, denim: '#27374c', lining: '#102946' }])[
+      variant % (wardrobes[kind] || [{}]).length
+    ]
+    const actorLook = look || {
+      skin: variant % 5,
+      face: variant % 3,
+      style: name.includes('มุก') ? 1 : variant % 3,
+      shoe: variant % 4,
+      palette: wardrobe,
+      glasses: kind === 'npc' && variant === 3,
+      watch: kind === 'npc' && variant === 1,
+      chain: kind === 'enemy' && variant % 2 === 0,
+    }
+    const av = view.human(color, hairTones[variant], actorLook),
       tag = document.createElement('span')
     av.root.scale.multiplyScalar(kind === 'guide' ? 1.07 : kind === 'npc' ? 0.91 + variant * 0.036 : 1)
-    av.bag.visible = kind === 'npc' && variant % 2 === 0
+    av.bag.visible = (kind === 'npc' && variant % 2 === 0) || (kind === 'enemy' && variant % 3 === 1)
     av.root.position.set(x, 0, z)
     av.root.rotation.y = PI
-    av.cap.visible = kind === 'guide' || kind === 'police'
+    av.cap.visible = kind === 'guide' || kind === 'police' || (kind === 'npc' && variant === 2)
     $('targets').append(tag)
     tag.style.setProperty('--c', color)
     return { ...av, name, kind, x, z, tag, hp, max: hp, hit: -10, spawnX: x, spawnZ: z }
@@ -422,10 +443,24 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     }
   }
   function safePedPosition(o) {
-    for (const shift of [0, 2, -2, 4, -4]) {
-      if (!blocked(o.x + shift, o.z) && !water(o.x + shift, o.z)) {
-        o.x += shift
-        o.root.position.x = o.x
+    // Prefer Thai-style sidewalks and keep pedestrians off the centre of roads.
+    const offsets = [
+      [0, 0], [0, 8], [0, -8], [8, 0], [-8, 0],
+      [0, 11], [0, -11], [11, 0], [-11, 0],
+      [7.5, 7.5], [-7.5, 7.5], [7.5, -7.5], [-7.5, -7.5],
+    ]
+    const originX = o.x,
+      originZ = o.z
+    for (const [dx, dz] of offsets) {
+      const x = originX + dx,
+        z = originZ + dz,
+        onRoad =
+          abs(x - roadCenterAt(world, x, 'x')) < 7.4 ||
+          abs(z - roadCenterAt(world, z, 'z')) < 7.4
+      if (!onRoad && !blocked(x, z) && !water(x, z)) {
+        o.x = x
+        o.z = z
+        o.root.position.set(x, 0, z)
         return true
       }
     }
