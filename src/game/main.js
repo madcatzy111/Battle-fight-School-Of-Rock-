@@ -1,6 +1,6 @@
 import './game.css'
 import './islands.css'
-import { login } from './account.js'
+import { login, gameControl } from './account.js'
 import { loadPack, createView, pose, uniforms } from './view.js'
 
 const $ = (id) => document.getElementById(id)
@@ -78,6 +78,7 @@ async function init() {
   function selectAccount(a) {
     account = a
     if (!a) {
+      $('adminLink').hidden = true
       key = 'sor-save-03'
       stored = null
       $('nickname').value = 'Rocker'
@@ -85,6 +86,7 @@ async function init() {
       $('go').textContent = 'เข้าสู่ระบบก่อน'
       return
     }
+    $('adminLink').hidden = !['Owner', 'Admin', 'Moderator'].includes(a.role)
     const sandbox = a.role !== 'Player' && !$('online').checked
     key = (sandbox ? 'sor-studio-' : 'sor-user-') + a.id
     try {
@@ -148,6 +150,20 @@ async function init() {
     if (entering) return
     entering = true
     try {
+      let presence
+      try {
+        presence = await gameControl({
+          action: 'player_presence',
+          character_id: account.characterId,
+          device_label: /Android/i.test(navigator.userAgent) ? 'Android Web' : /iPhone|iPad/i.test(navigator.userAgent) ? 'iOS Web' : 'Desktop Web',
+          platform: 'web',
+          app_version: '0.5.0',
+        })
+      } catch (error) {
+        $('go').textContent = error.message || 'ไม่สามารถเข้าสู่เซิร์ฟเวอร์ได้'
+        entering = false
+        return
+      }
       const { play } = await import('./play.js')
       view.camera.clearViewOffset()
       game = play({
@@ -163,7 +179,16 @@ async function init() {
         save,
         profile: { ...state, name },
         online: $('online').checked,
+        sessionId: presence.session_id,
       })
+      const heartbeat = setInterval(() => {
+        gameControl({ action: 'heartbeat', session_id: presence.session_id }).catch(() => {})
+      }, 20000)
+      const leaveSession = () => {
+        clearInterval(heartbeat)
+        gameControl({ action: 'player_leave', session_id: presence.session_id }).catch(() => {})
+      }
+      window.addEventListener('pagehide', leaveSession, { once: true })
       started = true
       $('start').hidden = true
       $('hud').hidden = false
