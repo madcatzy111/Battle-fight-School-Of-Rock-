@@ -90,10 +90,10 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       if (!highwayCities.has(i)) continue
       const [sx, sz] = places[i]
       const deckZ = sz + 88
-      if (abs(z - deckZ) < 5.55 && abs(x - sx) < 120) return 4.5
+      if (abs(z - deckZ) < 5.55 && abs(x - sx) < 120) return 6.0
       const rampX = sx + 108
       if (abs(x - rampX) < 5.35 && z >= sz + 24 && z <= sz + 88)
-        return clamp(((z - (sz + 24)) / 64) * 4.5, 0, 4.5)
+        return clamp(((z - (sz + 24)) / 64) * 6.0, 0, 6.0)
     }
     return 0
   }
