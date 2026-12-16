@@ -76,3 +76,6 @@ h1 { margin: 14px 0 18px; font-size: clamp(46px,7vw,82px); line-height: .98; let
 .session-stats small { color:#9da9ba; font-size:9px; letter-spacing:.1em; }
 .session-stats strong { overflow-wrap:anywhere; color:#fff; font-size:15px; }
 .game-session-panel .small-note { margin:14px 0; }
+
+.connection-status.offline { color:#ffb2b2; border-color:rgba(232,100,100,.3); background:rgba(160,48,48,.12); }
+.connection-status.offline .status-dot { background:#ef6b6b; box-shadow:0 0 12px rgba(239,107,107,.7); }
