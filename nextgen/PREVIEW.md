@@ -26,7 +26,7 @@ Add these repository Actions secrets:
 - `NEXTGEN_SUPABASE_PUBLISHABLE_KEY`: the enabled publishable key for project `gvizccnudfrhasflgsst`
 - `NEXTGEN_MMO_SERVER_URL`: the isolated NextGen MMO Worker WebSocket URL, beginning with `wss://`
 
-Do not point NextGen at the production `battle-fight-mmo` Worker until its protocol has been deliberately upgraded and verified. The current NextGen client requires explicit character-ID authentication and must use a compatible Worker.
+Do not point NextGen at the production `battle-fight-mmo` Worker until its protocol has been deliberately upgraded and verified. The current NextGen client requires explicit character-ID authentication and must use a compatible Worker. The Worker currently allows localhost preview origins only; add the exact hosted preview origin to `ALLOWED_ORIGINS` before testing from a hosted page.
 
 The 80×80 world pack is loaded from the existing production static asset URL. The game runtime and map are not reduced or replaced by this preview build.
 
@@ -36,7 +36,7 @@ A separate Worker configuration is provided at `server/wrangler.nextgen.jsonc`. 
 
 Before deploying it:
 
-1. Configure the Worker with the selected Supabase project URL and publishable key, and set its server-side Supabase service-role secret securely through Wrangler. Never commit a service-role key.
+1. The isolated Worker config already contains the selected Supabase URL and publishable key. The Worker verifies each player's access token and calls the `game-control` Edge Function; it does not need a service-role key. Keep the service-role key only in Supabase's server-side Edge Function secrets.
 2. Set `ALLOWED_ORIGINS` to the exact preview origin.
 3. Deploy with `npx wrangler deploy --config server/wrangler.nextgen.jsonc`.
 4. Verify the Worker authentication and MMO protocol against the existing production Supabase project's deployed `game-control` function and schema.
