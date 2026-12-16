@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import type { CharacterSummary } from './characterService';
 import {
-  DEFAULT_APPEARANCE, getCharacterAppearance, saveCharacterAppearance,
+  getCharacterAppearance, saveCharacterAppearance,
   type CharacterAppearance,
 } from './characterService';
 
