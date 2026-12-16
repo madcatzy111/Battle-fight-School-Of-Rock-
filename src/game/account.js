@@ -62,6 +62,9 @@ export function login($, onChange) {
     userInput.placeholder = 'อีเมล'
     passwordInput.autocomplete = 'current-password'
     registerButton.textContent = 'สมัครสมาชิกด้วยอีเมล'
+    passwordInput.placeholder = 'รหัสผ่านอย่างน้อย 8 ตัวอักษร'
+    dialog.querySelector('header').firstChild.textContent = 'บัญชีผู้เล่น • Email Auth '
+    form.querySelector('p').textContent = 'ใช้อีเมลและรหัสผ่านเพื่อสมัครสมาชิกหรือเข้าสู่ระบบ ระบบจะกำหนดสิทธิ์ Owner จาก User ID ที่ผู้สร้างตั้งค่าไว้เท่านั้น'
     $('signin').textContent = 'เข้าสู่ระบบ / สมัครสมาชิกด้วยอีเมล'
     cloudAuth.auth.getSession().then(({ data }) => {
       if (data.session) activate(data.session.user)
