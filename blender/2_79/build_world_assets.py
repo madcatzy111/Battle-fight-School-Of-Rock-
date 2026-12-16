@@ -1369,6 +1369,26 @@ def fleet():
         for j in range(3):
             trim('gold',s*.718,.872+j*.147,-.729,.071,.061,.718)
 
+    # Dedicated game fleet variants for city services and job routes.
+    variant('taxi','police_car',{'yellow':'cream','teal':'navy','lamp':'red'})
+    trim('neon',0,1.78,-.18,1.12,.18,.28)
+    for side in [-1,1]:
+        orb('blue' if side < 0 else 'neon',side*.43,1.86,-.18,.24,.12,.22)
+        trim('cream',side*.98,.78,.1,.045,.24,2.8)
+    variant('taxi','ambulance',{'yellow':'cream','teal':'cream','lamp':'neon'})
+    for side in [-1,1]:
+        trim('neon',side*.97,1.25,-.05,.055,.48,1.22)
+        trim('red',side*.96,1.7,-.12,.06,.16,.56)
+        orb('lamp',side*.42,1.85,-.16,.23,.1,.2)
+    trim('red',0,1.41,1.44,.84,.29,.08)
+    variant('pickup','delivery_van',{'teal':'cream','yellow':'blue','lamp':'lamp'})
+    part('pad','blue',0,1.2,-.48,1.72,.95,2.25)
+    trim('cream',0,1.38,-.48,1.42,.15,.05)
+    variant('pickup','tow_truck',{'teal':'navy','yellow':'yellow','lamp':'lamp'})
+    line('steel',(0,1.36,-1.2),(0,2.25,-2.25),.095)
+    line('yellow',(-.62,2.25,-2.25),(.62,2.25,-2.25),.09)
+    trim('steel',0,2.25,-2.25,1.25,.11,.11)
+
 
 def interiors():
     for i,color in enumerate(['jade','stucco','navy','china']):
