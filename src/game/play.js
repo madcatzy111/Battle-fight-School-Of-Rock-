@@ -785,7 +785,15 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     a.info = m
     a.x = m.x
     a.z = m.z
+    const previousPeerHp = a.hp
     a.hp = m.hp
+    if (previousPeerHp > 0 && Number(m.hp) <= 0 && target === id) {
+      line(p.name, 'kills ' + m.name, 'KILL FEED')
+      gameControl({
+        action: 'player_event', event_type: 'player_kill',
+        actor_name: p.name, target_name: m.name, details: { peer_id: id },
+      }).catch(() => {})
+    }
     a.cap.visible = m.cap
     a.bag.visible = m.bag
     if (a.ride !== m.ride || a.model !== m.model) {
@@ -925,6 +933,13 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     alertPolice()
   }
   function fail(reason) {
+    gameControl({
+      action: 'player_event',
+      event_type: reason.includes('จมน้ำ') ? 'drowning' : 'player_death',
+      actor_name: p.name,
+      details: { reason, x: p.x, z: p.z },
+    }).catch(() => {})
+    line('SYSTEM', p.name + ' เสียชีวิต', 'DEATH')
     clear(foes)
     clear(allies)
     quest = match = job = null
