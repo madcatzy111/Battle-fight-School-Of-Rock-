@@ -1,0 +1,70 @@
+name: NextGen isolated preview build
+
+on:
+  push:
+    branches:
+      - next-generation
+    paths:
+      - "nextgen/**"
+      - "src/game/**"
+      - ".github/workflows/nextgen-preview.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nextgen-preview-build
+  cancel-in-progress: true
+
+jobs:
+  build-preview:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: nextgen/apps/client
+    env:
+      VITE_SUPABASE_URL: ${{ secrets.NEXTGEN_SUPABASE_URL }}
+      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXTGEN_SUPABASE_PUBLISHABLE_KEY }}
+      VITE_MMO_SERVER_URL: ${{ secrets.NEXTGEN_MMO_SERVER_URL }}
+      VITE_WORLD_PACK_URL: https://madcatzy111.github.io/Battle-fight-School-Of-Rock/world/sor279.bin?v=84
+    steps:
+      - name: Checkout isolated branch
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: nextgen/apps/client/package.json
+      - name: Validate staging configuration
+        shell: bash
+        run: |
+          missing=0
+          for name in VITE_SUPABASE_URL VITE_SUPABASE_PUBLISHABLE_KEY VITE_MMO_SERVER_URL; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing GitHub Actions secret for $name"
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            echo "Add NEXTGEN_SUPABASE_URL, NEXTGEN_SUPABASE_PUBLISHABLE_KEY and NEXTGEN_MMO_SERVER_URL as repository Actions secrets."
+            exit 1
+          fi
+          case "$VITE_MMO_SERVER_URL" in
+            wss://*) ;;
+            *) echo "::error::NEXTGEN_MMO_SERVER_URL must use wss://"; exit 1 ;;
+          esac
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Type-check
+        run: npm run typecheck
+      - name: Build isolated preview
+        run: npm run build
+      - name: Upload preview artifact (does not publish to production Pages)
+        uses: actions/upload-artifact@v4
+        with:
+          name: battle-fight-nextgen-preview
+          path: nextgen/apps/client/dist/
+          if-no-files-found: error
+          retention-days: 14
