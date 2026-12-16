@@ -717,7 +717,11 @@ def street():
     model('canal')
     part('swell','water',0,-.895,0,28.17,.451,64.017)
     model('road_approach')
-    part('slab','asphalt',0,-.14,0,10.8,.34,27)
+    # Dedicated access ramp: 27 m long, rising toward the elevated expressway.
+    part('slab','asphalt',0,2.42,0,10.8,.34,27,-.18)
+    for side in [-1,1]:
+        trim('steel',side*5.15,2.42,0,.14,.36,27,-.18)
+        trim('mortar',side*4.55,1.05,4.5,.42,2.1,.42)
     model('bridge')
     part('slab','asphalt',0,-.14,0,10.8,.34,256)
     for side in [-1,1]:
@@ -1168,6 +1172,19 @@ def city_service_props():
     trim('black',0,.09,.45,.08,.16,.29)
     trim('silver',0,.035,.63,.11,.1,.26)
     orb('black',0,.18,.12,.24,.1,.24)
+    model('weapon_rpg')
+    part('rod','steel',0,0,0,.15,1.43,.15,pi/2)
+    part('rod','black',0,0,.69,.205,.15,.205,pi/2)
+    part('rod','silver',0,0,-.71,.17,.13,.17,pi/2)
+    part('bodywork','black',0,-.22,-.24,.22,.32,.31)
+    trim('steel',0,.19,-.15,.24,.05,.18)
+    model('weapon_minigun')
+    part('bodywork','black',0,0,-.13,.35,.34,.72)
+    part('bodywork','black',0,-.24,-.26,.21,.28,.3)
+    for barrel_index in range(6):
+        angle=2*pi*barrel_index/6
+        part('rod','steel',.13*cos(angle),.13*sin(angle),.57,.045,.98,.045,pi/2)
+    part('rim','steel',0,0,.69,.29,.12,.29,pi/2)
     model('weapon_bat')
     part('rod','wood',0,0,0,.12,.12,1.12)
     orb('woodlight',0,.02,.51,.16,.12,.21)
@@ -1437,12 +1454,15 @@ def infrastructure():
     for j in range(8):
         trim('yellow',0,.011,(j-3.5)*8,.153,.022,3.155)
     model('express')
-    part('slab','asphalt',0,-.106,0,10,.193,54.03)
+    # Elevated expressway deck. Ground streets remain at grade underneath.
+    part('slab','asphalt',0,5.02,0,10,.193,54.03)
     for s in [-1,1]:
-        for k in [1,4.663]:
-            trim('cream' if k>1 else 'yellow',s*(.111 if k==1 else k),.01,0,.111,.027,54)
+        trim('cream' if s > 0 else 'yellow',s*4.663,5.38,0,.111,.027,54)
+        trim('steel',s*5.05,5.82,0,.14,.72,54)
+        for z in [-22,-11,0,11,22]:
+            part('rod','mortar',s*5.3,2.5,z,.38,5,.38)
         for j in range(9):
-            trim('pearl',s*2.476,.012,(j-4)*6,.128,.026,2.927)
+            trim('pearl',s*2.476,5.14,(j-4)*6,.128,.026,2.927)
     for name,w,f,color,accent,style in [('mart',11,1,'pearl','teal','store'),
               ('dojo',10,2,'navy','red','thai'),('loft',11,4,'jade','navy','tower'),
               ('arcade',11,3,'ochre','china','china'),('depot',11,1,'mortar','blue','garage')]:
@@ -1616,8 +1636,17 @@ def tile(name,town,center=False,rural=False,variation=0,river=False):
             open_square=center and iz==0 and ix==0
             water=canal and ix==0
             add('junction',x-32,z-32)
-            add('road' if ix else 'express',x-32,z)
-            add('road' if iz else 'express',x,z-32,pi/2)
+            # Surface streets remain at grade; the expressway has its own elevated deck.
+            add('road',x-32,z)
+            add('road',x,z-32,pi/2)
+            if ix==0:
+                add('express',x-32,z)
+            if iz==0:
+                add('express',x,z-32,pi/2)
+            if open_square:
+                # Dedicated ramps enter from the plaza shoulder, not the live road lane.
+                add('road_approach',x-45.5,z-8,pi/2)
+                add('road_approach',x-8,z-45.5)
             add('riverwalk' if water else 'field' if rural else 'square',x,z)
             if water:
                 add('canal',x,z)
@@ -1637,7 +1666,7 @@ def tile(name,town,center=False,rural=False,variation=0,river=False):
                 add('tree',x+24,z-12.16,0,.94,'',.71)
                 add('dojo',x+18,z-19,pi/2,1,'ยิม • IRON')
                 add('mart',x+18,z+19,pi/2,1,'7-ELEVEN')
-            elif not water and not open_square and (not rural or ix==0):
+            elif not water and not open_square:
                 start=(variation*3+town*3+ix*5+iz*2)%len(market)
                 if center:
                     start={(-1,-1):2,(-1,1):6,(0,1):10,(0,-1):8,(-2,0):10}.get((ix,iz),start)
@@ -1645,9 +1674,16 @@ def tile(name,town,center=False,rural=False,variation=0,river=False):
                     add(LANDMARKS[town],x+6,z-5,pi/2,1.512,'',4.013)
                     add('tree',x-9,z+5,0,1.1,'',.82)
                     continue
+                rural_lots = [
+                    ('rural_wood_house','บ้านสวน'),
+                    ('suburban_villa','บ้านพัก'),
+                    ('riverside_stilt_house','บ้านริมน้ำ'),
+                    ('fishing_harbor_hall','ร้านชุมชน'),
+                ]
                 for j in range(4):
-                    k,sign=market[(start+j)%len(market)]
-                    if not center and j==2:
+                    k,sign=(rural_lots[(j+ix+iz+variation)%len(rural_lots)]
+                            if rural else market[(start+j)%len(market)])
+                    if not rural and not center and j==2:
                         sign='กาแฟสด' if variation==1 else sign
                         k=['riverside_market','western_campus','chinatown_shophouse','industrial_warehouse','rural_wood_house','riverside_stilt_house','suburban_villa','fishing_harbor_hall'][town]
                     width=data['anchors'][k][0]
@@ -1943,7 +1979,7 @@ def world():
     for i,stops in enumerate(data['rail']):
         for a,b in stops:
             instance('platform',None,a-4,0,b)
-            instance('stair',None,a-4,0,b+17.8)
+            instance('station_stairs',None,a-4,0,b)
     for i in range(4):
         x,z=data['sites'][0]
         data['courses'].append([x-19,z-4-i*256])
