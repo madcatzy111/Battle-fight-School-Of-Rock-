@@ -974,6 +974,17 @@ def high_detail_buildings():
     line('steel',(0,.9,.1),(0,1.8,.65),.08)
     trim('silver',0,1.8,.65,.8,.09,.12)
 
+    variant('thai_motorbike','police_bike',{'red':'navy'})
+    for side in [-1,1]:
+        trim('blue' if side<0 else 'red',side*.23,1.19,.34,.2,.13,.18)
+        trim('silver',side*.25,.76,-.18,.12,.34,.14)
+    trim('navy',0,1.34,-.42,.35,.12,.33)
+
+    variant('thai_bus','school_bus',{'cream':'yellow','red':'blue'})
+    trim('navy',0,1.18,2.61,1.72,.11,.12)
+    for side in [-1,1]:
+        trim('navy',side*1.18,.82,-.65,.08,.09,5.1)
+
 def city_service_props():
     model('road_bridge_small')
     part('slab','asphalt',0,-.12,0,10.7,.28,64)
