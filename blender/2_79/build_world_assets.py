@@ -1240,7 +1240,7 @@ ISLANDS=[(39,38,13.5,12.5,.2),(21,16,11.7,8.5,1.05),(57,16,12,8.4,2.15),(66,38,9
 WORLD_ROWS=WORLD_COLUMNS=80
 WORLD_ZONE_SIZE=256
 WORLD_ORIGIN_X=WORLD_ORIGIN_Z=-10240
-WORLD_REVISION=6
+WORLD_REVISION=7
 RAIL_CITIES=tuple(range(8))
 LABELS = ['ช่างกลริมน้ำ','เทคนิคตะวันตก','ช่างศิลป์เยาวราช','บูรพายานยนต์']
 data.update(
@@ -1253,6 +1253,8 @@ data.update(
         'maxZ': WORLD_ORIGIN_Z + WORLD_ROWS * WORLD_ZONE_SIZE,
         'revision': WORLD_REVISION,
         'roadGrid': {'spacing':64,'offsetX':32,'offsetZ':32},
+        'roadKeepoutHalfWidth': 5.25,
+        'roadClearanceSkips': 0,
         'railCities': list(RAIL_CITIES),
         'islands': [{'id':i,'cell':[v[0],v[1]],'radii':[v[2],v[3]],'phase':v[4]}
                     for i,v in enumerate(ISLANDS)],
@@ -1658,12 +1660,29 @@ def district(x,z):
     return -1
 
 
-def tile_group(name):
+def tile_group(name, protect_roads=False):
     groups[name]=bpy.data.groups.new(name)
     data['tiles'][name]=[]
     def add(key,x,z,r=0,s=1,sign='',solid=0):
+        # The normal road grid is a 64m lattice with 10.5m reserved corridors.
+        # Filter anchored building prefabs before they enter the tile or Blender group.
+        if protect_roads and key in data['anchors']:
+            anchor=data['anchors'][key]
+            local_x=anchor[1]*.5*s
+            local_z=anchor[0]*.5*s
+            c=abs(cos(r))
+            q=abs(sin(r))
+            half_x=c*local_x+q*local_z
+            half_z=q*local_x+c*local_z
+            road_lines=(-160,-96,-32,32)
+            overlap_x=any(abs(x-line)<half_x+5.25 for line in road_lines)
+            overlap_z=any(abs(z-line)<half_z+5.25 for line in road_lines)
+            if overlap_x or overlap_z:
+                data['world']['roadClearanceSkips']+=1
+                return False
         data['tiles'][name].append([key,x,z,r,s,sign,solid])
         instance(key,name,x,0,z,r,s)
+        return True
     return add
 
 
@@ -1679,7 +1698,7 @@ def coast(name,bridge):
 
 
 def tile(name,town,center=False,rural=False,variation=0,river=False,highway_access=False):
-    add=tile_group(name)
+    add=tile_group(name,True)
     canal=(center and town in (0,5)) or river
     market=[('mart','7-ELEVEN'),('dojo','ยิม • IRON'),('arcade','คลังอุปกรณ์'),
             ('garage','อู่ช่างกล'),('inn','ครัวบ้านเรา'),('loft','ห้องพัก'),
