@@ -19,13 +19,8 @@ function setLoading(status, hint = '') {
 }
 async function init() {
   setLoading('RIVERSIDE CITY / กำลังโหลดข้อมูลเมือง', 'กำลังอ่านแผนที่ 80×80…')
-  const [db] = await Promise.all([
-    loadPack(),
-    Promise.race([
-      document.fonts.ready,
-      new Promise((resolve) => setTimeout(resolve, 5000)),
-    ]),
-  ])
+  // Fonts are decorative; do not block world loading while the browser fetches them.
+  const db = await loadPack()
   setLoading('RIVERSIDE CITY / กำลังสร้างโลก 3D', 'กำลังเตรียมโมเดล แสง และกล้อง…')
   const view = createView($('scene'), db)
   const state = {
@@ -143,8 +138,11 @@ async function init() {
     } else if (game) game.tick(dt, t)
     requestAnimationFrame(frame)
   }
-  frame(prev)
-  $('loading').hidden = true
+  // Let the loading screen paint before the first expensive WebGL frame.
+  requestAnimationFrame(() => {
+    $('loading').hidden = true
+    requestAnimationFrame(frame)
+  })
   $('online').onchange = () => {
     $('privacy').hidden = !$('online').checked
     if (account && account.role !== 'Player') selectAccount(account)
