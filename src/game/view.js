@@ -202,6 +202,8 @@ export function createView(canvas, db) {
     camera.updateProjectionMatrix()
   }
   window.addEventListener('resize', resize)
+  window.addEventListener('orientationchange', resize)
+  window.visualViewport?.addEventListener('resize', resize)
   resize()
   function get(key, shirt = '', hair = '', palette = '') {
     const id = key + shirt + hair + palette
