@@ -155,25 +155,26 @@
           const loading = document.getElementById('loading');
           const start = document.getElementById('start');
           if (!loading || !start) return;
-          start.hidden = true;
-          loading.hidden = false;
-          loading.style.zIndex = '50';
-          loading.style.pointerEvents = 'auto';
-          loading.replaceChildren();
-          const box = document.createElement('div');
-          box.style.cssText = 'position:absolute;inset:0;display:grid;place-content:center;justify-items:center;padding:24px;text-align:center;background:#071022;color:white';
-          const title = document.createElement('strong');
-          title.textContent = 'เปิดระบบเกมไม่สำเร็จ';
-          title.style.fontSize = '22px';
-          const detail = document.createElement('p');
-          detail.textContent = String(message || 'โหลดไฟล์เกมไม่สำเร็จ').slice(0, 220);
-          const retry = document.createElement('button');
-          retry.type = 'button';
-          retry.textContent = 'ลองโหลดเกมอีกครั้ง';
-          retry.style.cssText = 'padding:12px 22px;border:1px solid #e5b95f;border-radius:10px;background:#182638;color:#fff;font:inherit';
-          retry.addEventListener('click', () => location.reload());
-          box.append(title, detail, retry);
-          loading.append(box);
+          // Never replace the entry screen with a full-screen error layer.
+          // Keep login and navigation visible; report the failure in the existing status area.
+          start.hidden = false;
+          loading.hidden = true;
+          loading.style.pointerEvents = 'none';
+          const status = document.getElementById('accountStatus');
+          const detail = document.getElementById('accountError');
+          if (status) status.textContent = 'ระบบเกมโหลดไม่ครบ สามารถลองเข้าสู่ระบบหรือโหลดใหม่ได้';
+          if (detail) detail.textContent = String(message || 'โหลดไฟล์เกมไม่สำเร็จ').slice(0, 220);
+          const retry = document.getElementById('bootRetry');
+          if (retry) retry.hidden = false;
+          else if (detail) {
+            const button = document.createElement('button');
+            button.id = 'bootRetry';
+            button.type = 'button';
+            button.textContent = 'โหลดเกมอีกครั้ง';
+            button.style.cssText = 'margin-top:8px;padding:9px 16px;border:1px solid #e5b95f;border-radius:8px;background:#182638;color:#fff;font:inherit';
+            button.addEventListener('click', () => location.reload());
+            detail.after(button);
+          }
         }
         window.addEventListener('error', (event) => {
           if (event.error || event.target?.tagName === 'SCRIPT') {
