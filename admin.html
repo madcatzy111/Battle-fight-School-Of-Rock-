@@ -115,6 +115,9 @@
                 <button data-action="grant_weapon">เสกอาวุธ</button>
                 <button data-action="grant_vehicle">เสกรถ</button>
               </div>
+              <h3>กำหนดบทบาทผู้เล่น</h3>
+              <label>บทบาทใหม่<select id="newRole"><option value="Player">Player</option><option value="Moderator">Moderator</option><option value="Admin">Admin</option></select></label>
+              <button data-action="set_role">บันทึกบทบาท (Owner เท่านั้น)</button>
             </section>
           </div>
           <p class="notice">ทุกคำสั่งจะถูกตรวจสิทธิ์ที่ Backend และบันทึกประวัติแอดมิน คำสั่งที่ต้องเปลี่ยนสถานะในเกมจะถูกส่งเข้าคิวให้ตัวเกมรับไปประมวลผล</p>
