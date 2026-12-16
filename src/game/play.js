@@ -111,7 +111,8 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     drops = [],
     quest,
     job,
-    match
+    match,
+    intro
   let wanted = 0,
     station,
     topic = 0,
@@ -863,18 +864,20 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       }
     }
     const chapter = 'บทที่ ' + j + ' • ' + (boss ? archetype.bossName : archetype.name)
-    notice((boss ? 'BOSS INTRO • ' : 'STORY WAVE ' + j + '/4 • ') + chapter + ' • Lv.' + level)
-    if (boss) {
+    const title = (boss ? 'BOSS INTRO • ' : 'STORY WAVE ' + j + '/4 • ') + chapter + ' • Lv.' + level
+    notice(title)
+    const introTarget = foes[foes.length - 1]
+    if (introTarget) {
+      intro = { until: t + (boss ? 3.4 : 1.55), target: introTarget }
       const message = $('message')
-      message.textContent = 'BOSS  /  ' + archetype.bossName + '\n' + quest.name + ' • ระดับ ' + level
+      message.textContent = title + '\n' + quest.name
       message.hidden = false
       message.classList.add('story-intro')
-      setTimeout(() => {
-        if (message.classList.contains('story-intro')) {
-          message.classList.remove('story-intro')
-          message.hidden = true
-        }
-      }, 2600)
+      clearTimeout(noticeTimer)
+      noticeTimer = setTimeout(() => {
+        message.classList.remove('story-intro')
+        message.hidden = true
+      }, boss ? 3500 : 1750)
     }
   }
   function accept(guide) {
@@ -1116,9 +1119,18 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
   }
   function updateAI(dt) {
     if (jailed()) return
+    if (intro) {
+      if (t < intro.until) {
+        pose(intro.target, t, 0)
+        return
+      }
+      intro = null
+      $('message').classList.remove('story-intro')
+    }
     if (quest?.walk && distance(quest.walk) < 3 && !ride) {
       delete quest.walk
       wave()
+      if (intro) return
     }
     patrol(dt)
     // Arrest may be triggered by patrol in this same frame. Stop all combat AI
@@ -1326,6 +1338,14 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     },
   })
   function motion(dt) {
+    if (intro && t < intro.until) {
+      const target = intro.target
+      player.root.rotation.y = atan2(target.x - p.x, target.z - p.z)
+      target.root.rotation.y = atan2(p.x - target.x, p.z - target.z)
+      cam.position.lerp(v.set(target.x + 3.4, 2.8, target.z + 4.2), Math.min(1, dt * 3.2))
+      cam.lookAt(target.x, 1.25, target.z)
+      return
+    }
     const [right, down, run] = jailed() || attraction ? [0, 0, false] : input(),
       mag = hypot(right, down),
       k = Math.max(1, mag)
@@ -1513,6 +1533,8 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     }
   }
   function cancel() {
+    intro = null
+    $('message').classList.remove('story-intro')
     mode = 0
     quest = job = match = null
     clear(foes)
