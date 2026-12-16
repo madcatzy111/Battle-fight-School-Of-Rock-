@@ -727,3 +727,21 @@ nav button {
   50% { box-shadow: 0 0 25px #27c8ffb0, inset 0 0 13px #ffffff55; }
 }
 #combo { letter-spacing: .04em; }
+
+#impact {
+  min-width: 90px;
+  padding: 5px 12px;
+  border-radius: 10px;
+  color: #fff1aa;
+  font: 900 23px 'Barlow Condensed', sans-serif;
+  text-align: center;
+  text-shadow: 0 2px 2px #101828, 0 0 15px #ff5b36;
+  background: linear-gradient(120deg,#171d34b5,#4d163cb5);
+  border: 1px solid #ffbb77;
+  box-shadow: 0 0 18px #ff4f3b7a;
+  animation: impact-pop .18s ease-out;
+}
+@keyframes impact-pop {
+  from { transform: scale(.72) translateY(8px); opacity:.35; }
+  to { transform: scale(1) translateY(0); opacity:1; }
+}
