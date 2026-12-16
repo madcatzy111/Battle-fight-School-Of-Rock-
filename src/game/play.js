@@ -35,6 +35,10 @@ import { lobby } from './net.js'
 import { sound } from './sound.js'
 import {
   attend,
+  awardCombatXp,
+  combatXpNeeded,
+  monsterArchetypes,
+  monsterForWave,
   canDuel,
   clamp,
   courses,
@@ -248,6 +252,22 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     tag.style.setProperty('--c', color)
     return { ...av, name, kind, x, z, tag, hp, max: hp, hit: -10, spawnX: x, spawnZ: z }
   }
+  function spawnMonster(archetype, x, z, level, boss = false) {
+    const hp = Math.round((88 + level * 17) * archetype.hpScale * (boss ? 1.55 : 1))
+    const name = boss ? archetype.bossName : archetype.name
+    const enemy = actor(name, archetype.color, x, z, 'enemy', hp, { ...archetype.look })
+    enemy.level = level
+    enemy.name += ' Lv.' + level
+    enemy.archetype = archetype.id
+    enemy.damageMultiplier = archetype.damageScale * (boss ? 1.12 : 1)
+    enemy.rewardXp = Math.round(archetype.rewardXp * (1 + level * 0.2) * (boss ? 2.2 : 1))
+    enemy.rewardCash = Math.round(archetype.rewardCash * (1 + level * 0.16) * (boss ? 2.4 : 1))
+    enemy.root.scale.multiplyScalar(archetype.scale * (boss ? 1.08 : 1))
+    enemy.cap.visible = boss || !!archetype.cap
+    enemy.bag.visible = !!archetype.look.bag
+    foes.push(enemy)
+    return enemy
+  }
   function erase(a) {
     if (!a) return
     scene.remove(a.root)
@@ -449,23 +469,13 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       civilians.push(n)
     }
     for (let j = 0; j < 4; j++) {
-      const group = (i + j + Math.abs(floor(z / 55))) % 6,
-        lv = i + 1 + (group % 3)
-      const a = actor(
-        [rivals[0], rivals[1], rivals[2], rivals[3], 'ไบค์เกอร์', 'แก๊งท่าเรือ'][group],
-        ['#83303b', '#3b466b', '#356846', '#272531', '#613427', '#724da0'][group],
-        x + (j % 2) * 3 - 2,
-        z + (j % 2 ? 1 : -1) * (14 + j * 5),
-        'enemy',
-        115 + lv * 18,
-      )
-      if (!safePedPosition(a)) {
-        erase(a)
-        continue
-      }
-      a.level = lv
-      a.name += ' Lv.' + lv
-      foes.push(a)
+      const group = (i + j + Math.abs(floor(z / 55))) % 5
+      const archetype = monsterArchetypes[group]
+      const lv = Math.max(1, i + 1 + (group % 3))
+      const xPos = x + (j % 2) * 3 - 2
+      const zPos = z + (j % 2 ? 1 : -1) * (14 + j * 5)
+      if (!safePedPosition({ x: xPos, z: zPos })) continue
+      spawnMonster(archetype, xPos, zPos, lv)
     }
     for (const [i, name] of loot.entries()) {
       const mesh = addModel(prop(name)),
@@ -836,25 +846,30 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
   }
   function wave() {
     const j = quest.wave
-    const n = j === 5 ? 1 : 1 + floor(j / 2)
-    for (let k = 0; k < n; k++) {
-      const f = actor(
-        rivals[j - 1],
-        j === 5 ? '#2d2232' : '#a4343b',
-        p.x + (k - (n - 1) * 0.5) * 2.1,
-        p.z - 5 - k,
-        'enemy',
-        j === 5 ? 305 : 90 + 8 * j,
-      )
-      f.level = 1 + quest.town + Math.floor(quest.q.index / 2)
-      f.name += ' Lv.' + f.level
-      if (j === 5) {
-        f.root.scale.setScalar(1.24)
-        f.cap.visible = true
-      }
-      foes.push(f)
+    const boss = j === 5
+    const archetype = monsterForWave(j, quest.town, quest.q.index)
+    const level = Math.max(1, 1 + quest.town + Math.floor(quest.q.index / 2) + Math.floor((j - 1) / 2))
+    const count = boss ? 1 : 1 + floor(j / 2)
+    for (let k = 0; k < count; k++) {
+      const x = p.x + (k - (count - 1) * 0.5) * 2.1
+      const z = p.z - 5 - k
+      if (!safePedPosition({ x, z })) continue
+      spawnMonster(archetype, x, z, level, boss)
     }
-    notice(j === 5 ? 'LAST BOSS' : 'WAVE ' + j + ' / 4')
+    const chapter = 'บทที่ ' + j + ' • ' + (boss ? archetype.bossName : archetype.name)
+    notice((boss ? 'BOSS INTRO • ' : 'STORY WAVE ' + j + '/4 • ') + chapter + ' • Lv.' + level)
+    if (boss) {
+      const message = $('message')
+      message.textContent = 'BOSS  /  ' + archetype.bossName + '\n' + quest.name + ' • ระดับ ' + level
+      message.hidden = false
+      message.classList.add('story-intro')
+      setTimeout(() => {
+        if (message.classList.contains('story-intro')) {
+          message.classList.remove('story-intro')
+          message.hidden = true
+        }
+      }, 2600)
+    }
   }
   function accept(guide) {
     if (
@@ -1069,7 +1084,10 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       return
     }
     foes.splice(foes.indexOf(a), 1)
-    collect(16, 28)
+    collect(a.rewardXp || 16, a.rewardCash || 28)
+    const combatLevels = awardCombatXp(p, a.rewardXp || 20)
+    saveGame()
+    if (combatLevels) notice('COMBAT LEVEL UP • Lv.' + p.combatLevel)
     if (foes.length || !quest) return
     if (quest.wave < 5) {
       p.sp = 100
@@ -1108,7 +1126,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       const d = chase(a, dt, 1.9 + (a.level || 1) * 0.036, 1.48)
       if (d < 1.92 && t - a.hit > 1.87 && !(a.stun > t)) {
         a.hit = t
-        hurt(2 + Math.min(6, (a.level || 1) * 0.52))
+        hurt((2 + Math.min(6, (a.level || 1) * 0.52)) * (a.damageMultiplier || 1))
       }
     }
     for (const a of guides) {
@@ -1767,13 +1785,16 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
 
   function updateUI() {
     $('hud').dataset.wanted = wanted ? 'active' : ''
-    $('user').textContent = p.name + '  ·  ฿' + p.money
-    $('level').textContent = String(p.level).padStart(2, '0')
+    const combatLevel = p.combatLevel || 1
+    const combatNeed = combatXpNeeded(combatLevel)
+    $('user').textContent = p.name + ' • ตัวละคร Lv.' + p.level + '  ·  ฿' + p.money
+    $('level').textContent = String(combatLevel).padStart(2, '0')
     $('hp').style.width = (p.hp * 100) / p.maxHp + '%'
     $('sp').style.width = p.sp + '%'
-    $('xp').style.width = p.xp / p.level + '%'
+    $('xp').style.width = (combatNeed ? ((p.combatXp || 0) * 100) / combatNeed : 100) + '%'
     $('place').textContent = db.towns[city()]
     $('status').textContent =
+      'ต่อสู้ Lv.' + (p.combatLevel || 1) + ' • ' +
       (net ? net.status + ' • ' + (peers.size + 1) + ' คน' : 'เล่นคนเดียว') +
       (ride ? ' • ' + Math.round(abs(velocity) * 3.6) + ' กม./ชม.' : '')
     $('clock').textContent = timeString(p.minutes) + ' • ' + floor(p.hp) + ' HP'
