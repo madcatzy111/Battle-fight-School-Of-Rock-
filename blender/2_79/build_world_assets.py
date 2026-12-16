@@ -1616,8 +1616,10 @@ def tile(name,town,center=False,rural=False,variation=0,river=False):
             open_square=center and iz==0 and ix==0
             water=canal and ix==0
             add('junction',x-32,z-32)
-            add('road' if ix else 'express',x-32,z)
-            add('road' if iz else 'express',x,z-32,pi/2)
+            # Keep every at-grade street on the ordinary road mesh. Elevated expressways
+            # must be authored as separate structures, never substituted into this grid.
+            add('road',x-32,z)
+            add('road',x,z-32,pi/2)
             add('riverwalk' if water else 'field' if rural else 'square',x,z)
             if water:
                 add('canal',x,z)
@@ -1835,7 +1837,7 @@ def civic_tile(name,key,sign):
         for iz in range(-2,2):
             x,z=ix*64,iz*64
             add('junction',x-32,z-32)
-            add('express',x-32,z)
+            add('road',x-32,z)
             add('road',x,z-32,pi/2)
             add('field',x,z)
             if ix==iz==0:
