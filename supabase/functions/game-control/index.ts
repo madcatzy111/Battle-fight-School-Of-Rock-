@@ -146,6 +146,37 @@ Deno.serve(async (req: Request) => {
       return json({ ok: true })
     }
 
+    if (action === 'storefront') {
+      const products = await must(admin.from('store_products')
+        .select('id,sku,title,description,price_minor,currency,product_type,item_payload')
+        .eq('active', true).order('created_at', { ascending: false }).limit(200))
+      return json({ products })
+    }
+
+    if (action === 'my_purchases') {
+      const purchases = await must(admin.from('purchases')
+        .select('id,product_id,provider,amount_minor,currency,status,created_at,paid_at,fulfilled_at')
+        .eq('user_id', user.id).order('created_at', { ascending: false }).limit(100))
+      return json({ purchases })
+    }
+
+    if (action === 'create_purchase') {
+      const productId = String(body.product_id || '')
+      if (!/^[0-9a-f-]{36}$/i.test(productId)) return fail('เลือกสินค้าไม่ถูกต้อง')
+      const product = await must(admin.from('store_products')
+        .select('id,price_minor,currency,active').eq('id', productId).maybeSingle())
+      if (!product || !product.active) return fail('สินค้านี้ปิดขายหรือไม่มีอยู่แล้ว', 404)
+      const purchase = await must(admin.from('purchases').insert({
+        user_id: user.id, product_id: product.id, provider: 'payment_not_configured',
+        amount_minor: product.price_minor, currency: product.currency, status: 'pending',
+      }).select('id,status,amount_minor,currency').single())
+      await must(admin.from('game_events').insert({
+        event_type: 'purchase', actor_user_id: user.id,
+        details: { purchase_id: purchase.id, product_id: product.id, status: 'pending' },
+      }))
+      return json({ purchase })
+    }
+
     if (!isStaff) return fail('ไม่มีสิทธิ์เข้าถึงส่วนผู้ดูแล', 403)
 
     if (action === 'dashboard') {
