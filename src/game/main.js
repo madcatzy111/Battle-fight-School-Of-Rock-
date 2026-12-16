@@ -31,6 +31,9 @@ function init() {
   let db = null
   let view = null
   let player = null
+  let taxi = null
+  let scooter = null
+  let train = null
   let game = null
   let dress = () => {}
   let worldReady = false
@@ -215,9 +218,9 @@ function init() {
       setWorldStatus('ดาวน์โหลดแผนที่เรียบร้อย กำลังเตรียมฉาก 3D…')
       view = createView($('scene'), db)
 
-      const taxi = view.mesh('taxi')
-      const scooter = view.mesh('scooter')
-      const train = view.mesh('train')
+      taxi = view.mesh('taxi')
+      scooter = view.mesh('scooter')
+      train = view.mesh('train')
       view.scene.add(taxi, scooter, train)
 
       dress = function dressPlayer() {
@@ -258,7 +261,9 @@ function init() {
       dress()
       updateStartButton()
 
+      const activeView = view
       function frame(ms) {
+        if (view !== activeView) return
         const dt = Math.min(0.08, (ms - prev) / 1000)
         const time = ms / 1000
         prev = ms
