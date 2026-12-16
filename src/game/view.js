@@ -7,16 +7,45 @@ const { sin, cos, PI } = Math,
   V = T.Vector3
 export const uniforms = ['#1b76d6', '#ce3a2a', '#008474', '#834bb0']
 export async function loadPack() {
+  const url = new URL('world/sor279.bin?v=84', document.baseURI)
+  // Parse the large 80x80 world away from the UI thread. This keeps Android
+  // Chrome responsive while the compressed world is downloaded and decoded.
+  if (typeof Worker === 'function') {
+    return await new Promise((resolve, reject) => {
+      let settled = false
+      const worker = new Worker(new URL('./world.worker.js', import.meta.url), {
+        type: 'module',
+        name: 'battle-fight-world-loader',
+      })
+      const finish = (callback, value) => {
+        if (settled) return
+        settled = true
+        clearTimeout(timeout)
+        worker.terminate()
+        callback(value)
+      }
+      const timeout = setTimeout(
+        () => finish(reject, new Error('โหลดแผนที่เกิน 35 วินาที กรุณาตรวจสอบอินเทอร์เน็ต')),
+        35000,
+      )
+      worker.onmessage = ({ data }) => {
+        if (data?.ok && data.world) finish(resolve, data.world)
+        else finish(reject, new Error(data?.error || 'อ่านข้อมูลแผนที่ไม่สำเร็จ'))
+      }
+      worker.onerror = (event) =>
+        finish(reject, new Error(event.message || 'ระบบอ่านแผนที่ใน Worker ไม่สำเร็จ'))
+      worker.postMessage({ url: url.href })
+    })
+  }
+
+  // Compatibility fallback for browsers without module workers.
   const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), 25000)
+  const timeout = setTimeout(() => controller.abort(), 30000)
   try {
-    const url = new URL('world/sor279.bin?v=83', document.baseURI)
     const response = await fetch(url, { signal: controller.signal, cache: 'force-cache' })
     if (!response.ok) throw Error('โหลดแผนที่ไม่สำเร็จ HTTP ' + response.status)
     const bytes = await response.arrayBuffer()
     if (!bytes.byteLength) throw Error('ไฟล์แผนที่ว่างเปล่า')
-
-    // Decompress asynchronously where supported so mobile browsers can keep painting.
     let jsonText
     if (typeof DecompressionStream === 'function') {
       const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
@@ -24,14 +53,13 @@ export async function loadPack() {
     } else {
       jsonText = new TextDecoder().decode(gunzipSync(new Uint8Array(bytes)))
     }
-
     const data = JSON.parse(jsonText)
     if (!data?.zones || !data?.tiles || !data?.models || !data?.meshes) {
       throw Error('ข้อมูลแผนที่ไม่ครบหรือเวอร์ชันไม่ตรงกัน')
     }
     return data
   } catch (error) {
-    if (error?.name === 'AbortError') throw Error('โหลดแผนที่เกิน 25 วินาที กรุณาตรวจสอบอินเทอร์เน็ต')
+    if (error?.name === 'AbortError') throw Error('โหลดแผนที่เกิน 30 วินาที กรุณาตรวจสอบอินเทอร์เน็ต')
     throw error
   } finally {
     clearTimeout(timeout)
@@ -360,35 +388,55 @@ export function createView(canvas, db) {
     roads.length = instances.length = blockers.length = nearby.length = 0
     signs.clear()
     rails.clear()
-    for (const [a, b, horizontal] of db.tracks)
+    let trackCount = 0
+    for (const [a, b, horizontal] of db.tracks) {
       if (Math.hypot(a - x, b - z) < 82) {
         const rail = mesh('track')
         rail.position.set(a, 0, b)
         rail.rotation.y = horizontal ? PI / 2 : 0
         rails.add(rail)
       }
-    db.rail.forEach((line, i) =>
-      line.forEach(([a, b], j) => {
-        if (Math.hypot(a - x, b - z) > 76) return
-        const platform = mesh('platform'),
-          steps = mesh('stair')
-        platform.position.set(a - 4, 0, b)
-        steps.position.set(a - 4, 0, b + 17.8)
-        rails.add(platform, steps)
-        nearby.push({ type: 'station', name: 'บันไดสถานี', city: i, stop: j, x: a - 4, z: b + 23.8 })
-        const board = sign('S' + (j + 1) + ' • ' + db.towns[i], 'station')
-        board.position.set(a - 4, 10.1, b + 11.8)
-        rails.add(board)
-      }),
-    )
+      if (++trackCount % 128 === 0) {
+        await new Promise((resolve) => requestAnimationFrame(resolve))
+        if (generation !== streamGeneration) return
+      }
+    }
+    let stationCount = 0
+    for (let i = 0; i < db.rail.length; i++) {
+      const line = db.rail[i]
+      for (let j = 0; j < line.length; j++) {
+        const [a, b] = line[j]
+        if (Math.hypot(a - x, b - z) <= 76) {
+          const platform = mesh('platform'),
+            steps = mesh('stair')
+          platform.position.set(a - 4, 0, b)
+          steps.position.set(a - 4, 0, b + 17.8)
+          rails.add(platform, steps)
+          nearby.push({ type: 'station', name: 'บันไดสถานี', city: i, stop: j, x: a - 4, z: b + 23.8 })
+          const board = sign('S' + (j + 1) + ' • ' + db.towns[i], 'station')
+          board.position.set(a - 4, 10.1, b + 11.8)
+          rails.add(board)
+        }
+        if (++stationCount % 32 === 0) {
+          await new Promise((resolve) => requestAnimationFrame(resolve))
+          if (generation !== streamGeneration) return
+        }
+      }
+    }
     const { gx, gz } = zoneAt(world, x, z)
-    for (const [a, b, axis] of db.gates)
+    let gateCount = 0
+    for (const [a, b, axis] of db.gates) {
       if (Math.hypot(a - x, b - z) < 83) {
         const toll = mesh('toll')
         toll.position.set(a, 0, b)
         toll.rotation.y = axis === 1 ? PI / 2 : 0
         rails.add(toll)
       }
+      if (++gateCount % 32 === 0) {
+        await new Promise((resolve) => requestAnimationFrame(resolve))
+        if (generation !== streamGeneration) return
+      }
+    }
     for (let j = Math.max(0, gz - 1); j <= Math.min(world.rows - 1, gz + 1); j++)
       for (let i = Math.max(0, gx - 1); i <= Math.min(world.columns - 1, gx + 1); i++) {
         const [zone, cx, cz, city] = db.zones[j * world.columns + i]
@@ -396,7 +444,7 @@ export function createView(canvas, db) {
         let processedTiles = 0
         for (const [key, dx, dz, r, s, sign, solid] of db.tiles[zone]) {
           if (generation !== streamGeneration) return
-          if (++processedTiles % 64 === 0) {
+          if (++processedTiles % 16 === 0) {
             await new Promise((resolve) => requestAnimationFrame(resolve))
             if (generation !== streamGeneration) return
           }
