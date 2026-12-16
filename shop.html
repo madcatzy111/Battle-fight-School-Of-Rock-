@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#0b1422" />
+    <title>BATTLE FIGHT • Online Store</title>
+    <link rel="stylesheet" href="./src/shop/shop.css" />
+  </head>
+  <body>
+    <main class="shop-shell">
+      <header class="shop-head">
+        <div><div class="eyebrow">BATTLE FIGHT / SCHOOL OF ROCK</div><h1>ONLINE <span>STORE</span></h1><p>ร้านค้าไอเทมและแพ็กเกจสำหรับตัวละคร</p></div>
+        <a href="./">← กลับเข้าเกม</a>
+      </header>
+      <section id="loginPanel" class="panel">
+        <h2>เข้าสู่ระบบผู้เล่น</h2>
+        <form id="loginForm" class="login-form">
+          <input id="email" type="email" placeholder="อีเมลบัญชีเกม" autocomplete="username" required />
+          <input id="password" type="password" placeholder="รหัสผ่าน" autocomplete="current-password" required />
+          <button class="primary">เข้าสู่ระบบ</button>
+        </form>
+        <p id="message" aria-live="polite"></p>
+      </section>
+      <section id="storePanel" hidden>
+        <div class="account-bar"><span id="identity"></span><button id="refresh">รีเฟรชร้านค้า</button><button id="logout">ออกจากระบบ</button></div>
+        <div class="panel"><div class="section-head"><h2>สินค้าในเกม</h2><span>รายการสินค้าจากระบบกลาง</span></div><div id="products" class="products"></div></div>
+        <div class="panel"><h2>คำสั่งซื้อของฉัน</h2><div class="table-wrap"><table><thead><tr><th>คำสั่งซื้อ</th><th>ยอด</th><th>สถานะ</th><th>วันที่</th></tr></thead><tbody id="orders"></tbody></table></div></div>
+      </section>
+      <p class="payment-note">ระบบนี้สร้างรายการสั่งซื้อและบันทึกเข้าบัญชีเกมได้แล้ว แต่ยังไม่ได้เปิดรับเงินจริงหรือเติมเพชรอัตโนมัติ จนกว่าจะกำหนดผู้ให้บริการชำระเงินและติดตั้ง Webhook ตรวจสอบลายเซ็น</p>
+      <output id="toast" aria-live="polite"></output>
+    </main>
+    <script type="module" src="./src/shop/main.js"></script>
+  </body>
+</html>

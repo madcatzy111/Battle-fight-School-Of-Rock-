@@ -1,6 +1,6 @@
 import { cityEditor } from './editor.js'
 import { readWorldGrid, zoneAt, insideWorld, roadCenterAt } from './worldGrid.js'
-import { roles, promote, recovery, saveCharacter } from './account.js'
+import { roles, promote, recovery, saveCharacter, gameControl } from './account.js'
 import { spaces } from './visits.js'
 import {
   isMarine,
@@ -68,7 +68,7 @@ const tabs = [
   'รถไฟ',
   'ผู้ดูแล',
 ]
-export function play({ db, view, player, scooter, taxi, train, $, key, save, profile, account, online }) {
+export function play({ db, view, player, scooter, taxi, train, $, key, save, profile, account, online, sessionId }) {
   const p = migrate(Object.assign(initial(profile), save, profile)),
     panel = $('panel'),
     audio = sound()
@@ -360,6 +360,83 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
   }
   const rooms = spaces({ view, db, p, train, notice, getPlayer: () => player, menu, saveGame })
   const admin = account && ['Admin', 'Owner'].includes(account.role) && !online
+  const seenAnnouncements = new Set()
+  let commandPollBusy = false
+  async function pollAdminCommands() {
+    if (!account?.id || !sessionId || commandPollBusy) return
+    commandPollBusy = true
+    try {
+      const result = await gameControl({ action: 'poll_commands', session_id: sessionId })
+      for (const announcement of result.announcements || []) {
+        if (seenAnnouncements.has(announcement.id)) continue
+        seenAnnouncements.add(announcement.id)
+        line('ประกาศ', announcement.message, announcement.channel === 'global' ? 'ทั่วเซิร์ฟเวอร์' : 'ระบบ')
+        notice('ประกาศจากทีมงาน: ' + announcement.message)
+      }
+      for (const command of result.commands || []) {
+        let status = 'completed'
+        let response = { ok: true }
+        try {
+          const payload = command.payload || {}
+          if (command.action === 'kick') {
+            notice(payload.reason || 'ผู้ดูแลตัดการเชื่อมต่อ')
+            setTimeout(() => location.reload(), 1200)
+          } else if (command.action === 'warn') {
+            line('ผู้ดูแล', payload.message || 'กรุณาปฏิบัติตามกติกา', 'คำเตือน')
+            notice('คำเตือนจากทีมงาน: ' + (payload.message || 'กรุณาปฏิบัติตามกติกา'))
+          } else if (command.action === 'teleport') {
+            p.x = Number(payload.x) || 0
+            p.z = Number(payload.z) || 0
+            player.root.position.set(p.x, 0, p.z)
+            view.stream(p.x, p.z, true)
+            notice('ผู้ดูแล Teleport คุณไปยัง ' + (payload.district || 'ตำแหน่งใหม่'))
+          } else if (command.action === 'stats_refresh') {
+            if (Number.isFinite(Number(payload.money))) p.money = Number(payload.money)
+            if (Number.isFinite(Number(payload.credits))) p.credits = Number(payload.credits)
+            if (Number.isFinite(Number(payload.level))) p.level = Number(payload.level)
+            if (Number.isFinite(Number(payload.xp))) p.xp = Number(payload.xp)
+            saveGame()
+            notice('ข้อมูลเงินและตัวละครได้รับการอัปเดต')
+          } else if (command.action === 'inventory_refresh') {
+            const aliases = {
+              weapon_pistol: 'Colt', weapon_revolver: 'ลูกโม่', weapon_rifle: 'M4A1',
+              weapon_shotgun: 'Shotgun', weapon_smg: 'Uzi', weapon_rpg: 'RPG',
+              weapon_minigun: 'Minigun', weapon_sniper: 'Sniper', weapon_bat: 'ไม้เบสบอล',
+              weapon_grenade: 'ระเบิด', weapon_molotov: 'ระเบิดขวด', weapon_knuckles: 'สนับมือ',
+              weapon_crystal: 'ผลึกแสง', weapon_knife: 'มีดพลังงาน',
+              weapon_energy_blade: 'ดาบอรุณ', school_bus: 'school_bus', police_bike: 'police_bike',
+            }
+            const sku = String(payload.sku || '')
+            const itemName = aliases[sku] || sku
+            if (payload.item_type === 'vehicle' && Object.hasOwn(cars, sku)) {
+              if (!p.owned.includes(sku)) p.owned.push(sku)
+            } else if (itemName) {
+              const existing = p.items.filter((item) => item === itemName).length
+              for (let i = existing; i < Math.min(100, Number(payload.quantity) || 1); i++) p.items.push(itemName)
+            }
+            saveGame()
+            notice('ได้รับไอเทมจากผู้ดูแล: ' + itemName)
+          } else {
+            status = 'failed'
+            response = { error: 'ไม่รองรับคำสั่งนี้ในไคลเอนต์เกม' }
+          }
+        } catch (error) {
+          status = 'failed'
+          response = { error: error?.message || 'command failed' }
+        }
+        await gameControl({ action: 'ack_command', command_id: command.id, status, result: response }).catch(() => {})
+      }
+    } catch (error) {
+      console.warn('Admin command poll failed:', error)
+    } finally {
+      commandPollBusy = false
+    }
+  }
+  const adminPollTimer = sessionId ? setInterval(pollAdminCommands, 2500) : null
+  if (sessionId) {
+    pollAdminCommands()
+    window.addEventListener('pagehide', () => adminPollTimer && clearInterval(adminPollTimer), { once: true })
+  }
   const editor = cityEditor(view, p, notice, admin)
   const guides = [],
     guards = [],
@@ -709,7 +786,15 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     a.info = m
     a.x = m.x
     a.z = m.z
+    const previousPeerHp = a.hp
     a.hp = m.hp
+    if (previousPeerHp > 0 && Number(m.hp) <= 0 && target === id) {
+      line(p.name, 'kills ' + m.name, 'KILL FEED')
+      gameControl({
+        action: 'player_event', event_type: 'player_kill',
+        actor_name: p.name, target_name: m.name, details: { peer_id: id },
+      }).catch(() => {})
+    }
     a.cap.visible = m.cap
     a.bag.visible = m.bag
     if (a.ride !== m.ride || a.model !== m.model) {
@@ -849,6 +934,13 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     alertPolice()
   }
   function fail(reason) {
+    gameControl({
+      action: 'player_event',
+      event_type: reason.includes('จมน้ำ') ? 'drowning' : 'player_death',
+      actor_name: p.name,
+      details: { reason, x: p.x, z: p.z },
+    }).catch(() => {})
+    line('SYSTEM', p.name + ' เสียชีวิต', 'DEATH')
     clear(foes)
     clear(allies)
     quest = match = job = null

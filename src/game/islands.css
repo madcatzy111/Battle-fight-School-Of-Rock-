@@ -1,3 +1,19 @@
+.account-links {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+#adminLink,
+#shopLink {
+  color: #91f4e4;
+  font-size: 12px;
+  border: 1px solid #6ee7e044;
+  border-radius: 8px;
+  padding: 6px 10px;
+  text-decoration: none;
+  background: #102b32;
+}
 #signin {
   align-self: flex-start;
   background: #192b3acc;
