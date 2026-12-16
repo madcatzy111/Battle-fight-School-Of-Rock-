@@ -573,6 +573,7 @@ export function pose(
   jump = 0,
   swim = false,
   drive = false,
+  weapon = false,
 ) {
   const b = actor.bones,
     pace = t * 8.8,
@@ -580,11 +581,11 @@ export function pose(
     side = combo % 2 ? 1 : -1
   b.trunk.position.y = 0.81 + Math.abs(sin(pace)) * 0.049 * speed + sin(t * 2.3) * 0.01 + (drive ? 0.12 : 0)
   b.trunk.rotation.set(
-    swim ? 1.14 : drive ? 0.16 : 0.075 * speed - 0.09 * arc,
+    swim ? 1.14 : drive ? 0.16 : weapon ? -0.14 - arc * 0.05 : 0.075 * speed - 0.09 * arc,
     arc * 0.48 * side,
     -0.09 * arc * side,
   )
-  b.face.rotation.x = swim ? -0.8 : 0.025 * sin(t * 2.6)
+  b.face.rotation.x = swim ? -0.8 : weapon ? -0.13 - arc * 0.05 : 0.025 * sin(t * 2.6)
   for (const [suffix, s] of [
     ['L', -1],
     ['R', 1],
@@ -600,16 +601,19 @@ export function pose(
     b['arm' + suffix].rotation.set(
       drive
         ? -0.96
-        : stride * 0.54 - (kick ? -0.36 * arc : action * (1.31 + combo * 0.12)) - 0.09 - jump * 0.3,
-      0,
-      s * (0.105 + 0.09 * speed + jump * 0.62 + (swim ? 0.81 : 0)),
+        : weapon && !swim
+          ? -1.08 - arc * 0.16
+          : stride * 0.54 - (kick ? -0.36 * arc : action * (1.31 + combo * 0.12)) - 0.09 - jump * 0.3,
+      weapon && !drive && !swim ? s * 0.12 : 0,
+      s * (weapon && !drive && !swim ? 0.08 : 0.105 + 0.09 * speed + jump * 0.62 + (swim ? 0.81 : 0)),
     )
     const arm = b['arm' + suffix],
       fore = b['wrist' + suffix]
     arm.rotation.order = 'YXZ'
-    fore.rotation.y = 0
-    fore.rotation.z = 0
-    if (!kick && action > 0) {
+    fore.rotation.x = weapon && !drive && !swim ? -0.42 - arc * 0.18 : 0
+    fore.rotation.y = weapon && !drive && !swim ? -s * 0.06 : 0
+    fore.rotation.z = weapon && !drive && !swim ? s * 0.05 : 0
+    if (!kick && action > 0 && !weapon) {
       const style = combo % 4
       arm.rotation.y = s * action * [0.18, 0.48, -0.68, 0.81][style]
       arm.rotation.z += s * action * [0.12, 0.22, 1.03, 0.56][style]
@@ -620,6 +624,8 @@ export function pose(
     else b['thigh' + suffix].rotation.z = 0
     b['wrist' + suffix].rotation.x = drive
       ? -0.39
-      : -0.15 - speed * 0.36 - (s !== side ? arc * 1.12 : arc * 0.31)
+      : weapon && !drive && !swim
+        ? -0.35 - arc * 0.45
+        : -0.15 - speed * 0.36 - (s !== side ? arc * 1.12 : arc * 0.31)
   }
 }
