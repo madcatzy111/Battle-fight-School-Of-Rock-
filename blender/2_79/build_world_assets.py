@@ -907,7 +907,8 @@ def high_detail_buildings():
       ('fishing_harbor_hall','jade','ochre',16,2,'thai'),
       ('school_main_building','cream','navy',22,4,'school'),
       ('industrial_warehouse','mortar','warning',21,2,'garage'),
-      ('city_train_station','steelblue','yellow',20,2,'tower')]
+      ('city_train_station','steelblue','yellow',20,2,'tower'),
+      ('urban_infill_shop','stucco','red',10,1,'store')]
     for key,wall,accent,width,floors,kind in styles:
         facade(key,width,floors,wall,accent,kind)
         model(key+'_details')
@@ -1180,6 +1181,39 @@ def city_service_props():
     trim('steel',0,.27,0,.12,.19,.12)
     line('steel',(0,.36,0),(.2,.52,0),.045)
 
+    # Additional game-only weapon silhouettes (visual props, not functional replicas).
+    model('weapon_rpg')
+    part('bodywork','steel',0,0,0,.28,.28,1.5)
+    trim('black',0,-.19,-.37,.27,.28,.32)
+    trim('silver',0,.18,.49,.33,.22,.27)
+    orb('red',0,.02,.77,.27,.22,.24)
+
+    model('weapon_minigun')
+    part('bodywork','steel',0,0,0,.38,.28,.88)
+    for side in [-1,1]:
+        for z in [-.34,-.12,.10,.32]:
+            part('rod','black',side*.16,0,z,.075,.075,.86)
+    part('pad','black',0,-.25,-.05,.28,.48,.24)
+    orb('silver',0,.12,.49,.28,.22,.22)
+
+    model('weapon_molotov')
+    orb('red',0,.13,0,.20,.33,.20)
+    trim('black',0,.43,0,.16,.28,.16)
+    trim('yellow',0,.62,0,.18,.12,.18)
+    orb('red',0,.76,0,.13,.19,.13)
+
+    model('weapon_knuckles')
+    part('pad','gold',0,0,0,.46,.12,.34)
+    for side in [-1,1]:
+        for z in [-.105,.105]:
+            orb('gold',side*.18,.11,z,.12,.15,.12)
+    trim('steel',0,-.07,0,.34,.08,.26)
+
+    model('weapon_crystal')
+    orb('purple',0,.18,0,.20,.48,.20)
+    orb('teal',0,.52,0,.14,.22,.14)
+    line('gold',(0,.72,0),(0,.95,0),.055)
+
 
 
 TOWNS = ['Riverside City','Western City','Chinatown City','Riverside Airport','Green Bay','Arther View','Milonaland','Fishing Jerry']
@@ -1189,7 +1223,7 @@ ISLANDS=[(39,38,13.5,12.5,.2),(21,16,11.7,8.5,1.05),(57,16,12,8.4,2.15),(66,38,9
 WORLD_ROWS=WORLD_COLUMNS=80
 WORLD_ZONE_SIZE=256
 WORLD_ORIGIN_X=WORLD_ORIGIN_Z=-10240
-WORLD_REVISION=5
+WORLD_REVISION=6
 RAIL_CITIES=tuple(range(8))
 LABELS = ['ช่างกลริมน้ำ','เทคนิคตะวันตก','ช่างศิลป์เยาวราช','บูรพายานยนต์']
 data.update(
@@ -1443,6 +1477,30 @@ def infrastructure():
             trim('cream' if k>1 else 'yellow',s*(.111 if k==1 else k),.01,0,.111,.027,54)
         for j in range(9):
             trim('pearl',s*2.476,.012,(j-4)*6,.128,.026,2.927)
+
+    # A physically separate elevated expressway system. The ramps rise from the
+    # road datum to the viaduct deck; all ordinary town streets remain at y=0.
+    model('highway_deck')
+    part('slab','asphalt',0,6.45,0,11.6,.42,64.0)
+    for side in [-1,1]:
+        trim('sandstone',side*5.57,6.84,0,.34,.76,64)
+        trim('steel',side*5.38,7.62,0,.16,1.55,64)
+        for z in [-24,-8,8,24]:
+            part('rod','silver',side*5.38,7.62,z,.18,.18,.18)
+        for z in [-20,20]:
+            part('rod','concrete',side*4.45,3.18,z,.68,6.36,.68)
+    for z in [-28,28]:
+        trim('yellow',0,6.69,z,10.9,.055,.22)
+
+    model('highway_ramp_up')
+    part('slab','asphalt',0,3.225,0,11.6,.42,64.0,rx=-.101)
+    for side in [-1,1]:
+        trim('sandstone',side*5.57,3.62,0,.34,.76,64,rx=-.101)
+        trim('steel',side*5.38,4.36,0,.16,1.45,64,rx=-.101)
+        for z in [-28,28]:
+            top=3.225 + .101*z
+            part('rod','concrete',side*4.45,top*.5,z,.66,top,.66)
+    trim('yellow',0,3.48,0,10.9,.055,.22,rx=-.101)
     for name,w,f,color,accent,style in [('mart',11,1,'pearl','teal','store'),
               ('dojo',10,2,'navy','red','thai'),('loft',11,4,'jade','navy','tower'),
               ('arcade',11,3,'ochre','china','china'),('depot',11,1,'mortar','blue','garage')]:
@@ -1603,7 +1661,7 @@ def coast(name,bridge):
             add('viaduct',-32,ix)
 
 
-def tile(name,town,center=False,rural=False,variation=0,river=False):
+def tile(name,town,center=False,rural=False,variation=0,river=False,highway_access=False):
     add=tile_group(name)
     canal=(center and town in (0,5)) or river
     market=[('mart','7-ELEVEN'),('dojo','ยิม • IRON'),('arcade','คลังอุปกรณ์'),
@@ -1616,8 +1674,16 @@ def tile(name,town,center=False,rural=False,variation=0,river=False):
             open_square=center and iz==0 and ix==0
             water=canal and ix==0
             add('junction',x-32,z-32)
-            add('road' if ix else 'express',x-32,z)
-            add('road' if iz else 'express',x,z-32,pi/2)
+            if highway_access and ix==1 and iz in (-1,0,1):
+                if iz==-1:
+                    add('highway_ramp_up',x-32,z)
+                elif iz==0:
+                    add('highway_deck',x-32,z)
+                else:
+                    add('highway_ramp_up',x-32,z,pi)
+            else:
+                add('road',x-32,z)
+            add('road',x,z-32,pi/2)
             add('riverwalk' if water else 'field' if rural else 'square',x,z)
             if water:
                 add('canal',x,z)
@@ -1655,6 +1721,10 @@ def tile(name,town,center=False,rural=False,variation=0,river=False):
                 if not rural:
                     add(['hall','garage','inn','loft','arcade','tower','dojo','depot'][town],x-16,z-9,-pi/2,1,'ครัวบ้านเรา')
                     add('loft' if town%2 else 'mini',x-16,z+11,-pi/2,1,'แฟชั่น')
+                    # Fill selected inner-city plots with compact low-rise shops.
+                    # The placement sits between existing rows and clear of the 64m road grid.
+                    if variation==0 and ix in (-1,0) and iz in (-1,1):
+                        add('urban_infill_shop',x+2,z+(20 if iz>0 else -20),0,.65,'ร้านค้าชุมชน')
             elif water:
                 for j in range(-1,2):
                     add(['hall','mini','inn'][j+1],x+20,z+j*15,-pi/2,.9,['ร้านทอง','แฟชั่น','ครัวบ้านเรา'][j+1])
@@ -1909,6 +1979,11 @@ def world():
         special[x+1,z+1]='themepark{}'.format(idx)
     for label,key,title in [('sports','sport_park','สนามกีฬา'),('airport','aircraft','สนามบินริเวอร์ไซด์')]:
         civic_tile(label,key,title)
+    # One dedicated Riverside interchange zone: feeder street -> rising ramp ->
+    # raised deck -> descending ramp. Its ramp occupies a separate street leg,
+    # not the ground-level main road.
+    tile('highway0',0,False,False,0,False,True)
+    special[SITES[0][0]+1,SITES[0][1]]='highway0'
     special[40,37]='sports'
     special[66,37]='airport'
     # 400 editable district groups, each containing 16 streaming cells.
