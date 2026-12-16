@@ -1,6 +1,7 @@
 import { readWorldGrid, zoneAt } from './worldGrid.js'
 import * as T from 'three'
 import { gunzipSync } from 'three/examples/jsm/libs/fflate.module.js'
+import { createWeather } from './weather.js'
 
 const { sin, cos, PI } = Math,
   V = T.Vector3
@@ -174,7 +175,8 @@ export function createView(canvas, db) {
   scene.background = new T.Color(0xffe7c9)
   scene.fog = new T.Fog(0xffe7c9, 19, small ? 52 : 65)
   const daylight = new T.Color(0x9cdafa),
-    moon = new T.Color(0x203153)
+    moon = new T.Color(0x203153),
+    weather = createWeather(scene, camera, renderer, small)
   function resize() {
     const w = innerWidth,
       h = innerHeight
@@ -476,8 +478,10 @@ export function createView(canvas, db) {
         }
       }
   }
-  function render(x, z, hour, t, rain = false) {
+  function render(x, z, hour, t, rain = false, weatherType = null) {
     time.value = t
+    weather.set(weatherType || (rain ? 'rain' : 'clear'), rain ? 1 : 1)
+    weather.update(t, x, z)
     const light = T.MathUtils.smoothstep(sin(((hour - 6) * PI) / 12), -0.12, 0.32)
     night.value = 1 - light
     scene.background.copy(moon).lerp(daylight, light)
@@ -567,6 +571,7 @@ export function createView(canvas, db) {
     blockers,
     nearby,
     renderer,
+    weather,
     sign,
     rails,
     signs,
