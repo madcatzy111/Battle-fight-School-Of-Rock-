@@ -166,16 +166,11 @@
           const detail = document.getElementById('accountError');
           if (status) status.textContent = 'ระบบเกมโหลดไม่ครบ สามารถลองเข้าสู่ระบบหรือโหลดใหม่ได้';
           if (detail) detail.textContent = String(message || 'โหลดไฟล์เกมไม่สำเร็จ').slice(0, 220);
-          const retry = document.getElementById('bootRetry');
-          if (retry) retry.hidden = false;
-          else if (detail) {
-            const button = document.createElement('button');
-            button.id = 'bootRetry';
-            button.type = 'button';
-            button.textContent = 'โหลดเกมอีกครั้ง';
-            button.style.cssText = 'margin-top:8px;padding:9px 16px;border:1px solid #e5b95f;border-radius:8px;background:#182638;color:#fff;font:inherit';
-            button.addEventListener('click', () => location.reload());
-            detail.after(button);
+          const retry = document.getElementById('retryWorld');
+          if (retry) {
+            retry.hidden = false;
+            retry.textContent = 'โหลดเกมอีกครั้ง';
+            retry.onclick = () => location.reload();
           }
         }
         window.addEventListener('error', (event) => {
@@ -195,6 +190,19 @@
         } catch {
           dialog.setAttribute('open', '');
         }
+      })();
+    </script>
+    <script>
+      // Prevent a native form navigation if the game module has not finished binding yet.
+      (() => {
+        const form = document.getElementById('loginform');
+        if (!form) return;
+        form.addEventListener('submit', (event) => {
+          if (typeof form.onsubmit === 'function') return;
+          event.preventDefault();
+          const status = document.getElementById('accountStatus');
+          if (status) status.textContent = 'กำลังเริ่มระบบเข้าสู่ระบบ กรุณารอสักครู่แล้วลองอีกครั้ง';
+        });
       })();
     </script>
     <script type="module" src="./src/game/main.js"></script>
