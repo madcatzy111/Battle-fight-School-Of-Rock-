@@ -27,6 +27,9 @@ async function init() {
     if (applyAccount) applyAccount(nextAccount)
     else pendingAccount = nextAccount
   })
+  // The full-screen splash sits above the entry UI (z-index: 40). Hide it now
+  // so Login/Register remain tappable while the large world pack loads.
+  $('loading').hidden = true
   setLoading('RIVERSIDE CITY / กำลังโหลดข้อมูลเมือง', 'กำลังอ่านแผนที่ 80×80…')
   // Fonts are decorative; do not block world loading while the browser fetches them.
   const db = await loadPack()
