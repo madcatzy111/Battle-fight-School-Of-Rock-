@@ -139,7 +139,11 @@ async function init() {
   setLoading('RIVERSIDE CITY / กำลังเตรียมเมืองเริ่มต้น', 'กำลังโหลดอาคาร ถนน และสภาพแวดล้อมรอบจุดเกิด…')
   // Build the spawn area in small frame-sized batches so mobile browsers
   // can keep painting the login screen and accepting taps while the city streams.
-  void view.stream(player.root.position.x, player.root.position.z, true)
+  void view.stream(player.root.position.x, player.root.position.z, true).catch((error) => {
+    console.error('[BATTLE FIGHT] spawn area stream failed:', error)
+    $('accountStatus').textContent = 'ฉากเมืองยังโหลดไม่ครบ สามารถเข้าสู่ระบบได้ และลองโหลดเมืองอีกครั้ง'
+    $('accountError').textContent = String(error?.message || error).slice(0, 180)
+  })
   function frame(ms) {
     const dt = Math.min(0.08, (ms - prev) / 1000),
       t = ms / 1000
