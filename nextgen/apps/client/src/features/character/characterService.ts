@@ -82,13 +82,29 @@ export function getCharacterAppearance(character: CharacterSummary): CharacterAp
 }
 
 export async function saveCharacterAppearance(characterId: string, appearance: CharacterAppearance): Promise<void> {
-  const { data, error } = await getSupabase().functions.invoke('game-control', {
-    body: { action: 'update_character_appearance', character_id: characterId, appearance },
-  });
-  if (error) {
-    const detail = await error.context?.json?.().catch(() => null);
-    throw new Error(detail?.error || error.message || 'บันทึกรูปลักษณ์ไม่สำเร็จ');
-  }
-  if (data?.error) throw new Error(data.error);
-  if (!data?.ok) throw new Error('เซิร์ฟเวอร์ไม่ยืนยันการบันทึกรูปลักษณ์');
+  const supabase = getSupabase();
+
+  // The deployed production game-control function does not expose an
+  // update_character_appearance action. Update only the character's appearance
+  // fields through the existing owner-scoped characters_update_self RLS policy.
+  const { data: current, error: readError } = await supabase
+    .from('characters')
+    .select('outfit')
+    .eq('id', characterId)
+    .maybeSingle();
+  if (readError) throw readError;
+  if (!current) throw new Error('ไม่พบตัวละครที่ต้องการบันทึก');
+
+  const nextOutfit = {
+    ...((current.outfit && typeof current.outfit === 'object') ? current.outfit : {}),
+    appearance,
+  };
+  const { data, error } = await supabase
+    .from('characters')
+    .update({ gender: appearance.gender, outfit: nextOutfit, updated_at: new Date().toISOString() })
+    .eq('id', characterId)
+    .select('id')
+    .maybeSingle();
+  if (error) throw error;
+  if (!data?.id) throw new Error('ไม่สามารถบันทึกรูปลักษณ์ของตัวละครได้');
 }
