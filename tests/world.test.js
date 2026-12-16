@@ -302,3 +302,23 @@ test('P2P state never confers moderator rights and limits chat messages', async 
   assert.equal(cleanState({ ...m, z: Infinity }), null)
   assert.equal(cleanState({ ...m, x: 10241 }), null)
 })
+
+import { buildingsForZone, buildingLotsAreRoadSafe } from '../src/world/cityLayout.js'
+test('every streamed district has a complete, deterministic and road-safe building layout', () => {
+  for (const kind of ['urban','suburban','rural','coastal','campus']) {
+    const first = buildingsForZone(31, 27, kind)
+    assert.equal(first.length, kind === 'campus' ? 8 : 16)
+    assert.deepEqual(first, buildingsForZone(31, 27, kind))
+    assert.ok(buildingLotsAreRoadSafe(first))
+    assert.ok(first.every(b => [b.x,b.z,b.width,b.depth,b.height].every(Number.isFinite)))
+    assert.ok(first.every(b => b.width >= 14 && b.depth >= 13 && b.height >= 5))
+    assert.equal(new Set(first.map(b => b.id)).size, first.length)
+  }
+  const urban = buildingsForZone(31, 27, 'urban')
+  assert.ok(new Set(urban.map(b => b.type)).size >= 8)
+  for (let gz=0;gz<80;gz++) for (let gx=0;gx<80;gx++) {
+    const kind = ['urban','suburban','rural','coastal','campus'][(gx*7+gz*11)%5]
+    const layout = buildingsForZone(gx,gz,kind)
+    assert.ok(buildingLotsAreRoadSafe(layout), `unsafe lot at ${gx},${gz}`)
+  }
+})
