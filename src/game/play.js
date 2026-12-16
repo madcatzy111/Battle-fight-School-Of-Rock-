@@ -1491,6 +1491,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     wheel,
     cover,
     rage,
+    ultimate,
     chat,
     shoot,
     jump,
@@ -1499,8 +1500,15 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     strike,
     crime,
     camera() {
-      tilt = tilt > 0.5 ? 0.23 : 0.74
-      zoom = tilt > 0.5 ? 11 : 5.7
+      cameraMode = (cameraMode + 1) % 3
+      const profiles = [
+        { zoom: 7.1, tilt: 0.23, label: 'CHASE • มุมติดตาม' },
+        { zoom: 12.4, tilt: 0.16, label: 'WIDE • มุมเมือง' },
+        { zoom: 4.8, tilt: 0.42, label: 'ACTION • มุมต่อสู้' },
+      ]
+      zoom = profiles[cameraMode].zoom
+      tilt = profiles[cameraMode].tilt
+      notice(profiles[cameraMode].label)
     },
     turn(a, b) {
       if (rooms.active) return rooms.turn(a, b)
@@ -1576,19 +1584,26 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     player.root.rotation.y = angle
     player.root.visible = ride !== 2
     action = clamp((t - lastHit) / 0.36, 0, 1)
-    pose(player, t * (sprint ? 1.35 : 1), speed, action, didKick, style, jumpY * 0.82, swim, !!ride)
+    const workType = job && !ride && distance(job) < 4 ? job.mode : ''
+    pose(player, t * (sprint ? 1.35 : 1), speed, action, didKick, style, jumpY * 0.82, swim, !!ride, workType)
     if (covering) {
       player.bones.trunk.position.y -= 0.34
       player.bones.trunk.rotation.x = 0.5
     }
     if (didKick && style === 4 && action < 1) player.root.rotation.y += action * PI * 2
     const radius = zoom * (ride ? (current() === 'thai_bus' ? 2.1 : 1.27) : 1)
-    cam.position.set(
+    cameraTarget.set(
       p.x + sin(theta) * cos(tilt) * radius,
       0.89 + sin(tilt) * radius,
       p.z + cos(theta) * cos(tilt) * radius,
     )
-    cam.lookAt(p.x, (current() === 'thai_bus' && ride ? 1.67 : 1.17) + jumpY * 0.27, p.z)
+    cam.position.lerp(cameraTarget, Math.min(1, dt * 8.5))
+    cameraLook.set(
+      p.x + (cameraMode === 0 ? sin(angle) * 0.62 : 0),
+      (current() === 'thai_bus' && ride ? 1.67 : 1.28) + jumpY * 0.27,
+      p.z + (cameraMode === 0 ? cos(angle) * 0.62 : cameraMode === 1 ? 0.8 : 0),
+    )
+    cam.lookAt(cameraLook)
     if (attraction) {
       const { o, start } = attraction,
         phase = (t - start) * 0.52
@@ -1943,9 +1958,14 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
         }
       memory.forEach((n, i) => badges.children[i].style.setProperty('--n', n + '%'))
     }
-    $('combo').textContent = t - comboTime < 3.6 && combo > 1 ? combo + ' × COMBO' : ''
+    $('combo').textContent =
+      t - comboTime < 3.6 && combo > 1
+        ? combo + ' × COMBO  •  ' + lastMoveRank + '  •  ' + lastMoveName
+        : ''
     $('rage').firstElementChild.style.width = (until > t ? ((until - t) * 100) / frenzy(p) : fury) + '%'
     $('burstBtn').hidden = fury < 100
+    $('specialBtn').hidden = fury < 65
+    $('specialBtn').textContent = fury >= 100 ? 'ULTIMATE' : 'BREAKER'
     $('wheelBtn').textContent = (p.gear || 'มือเปล่า') + (isRanged(p.gear) ? ' • ' + p.ammo : '') + ' ▾'
     $('hideBtn').textContent = covering ? 'ออก' : 'กำบัง'
     const v = state()
