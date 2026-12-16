@@ -38,8 +38,11 @@ export function createWeather(scene, camera, renderer, compact = false) {
   let disposed = false
 
   function set(nextType = 'clear', nextIntensity = 1) {
-    type = PRESETS[nextType] ? nextType : 'clear'
-    intensity = T.MathUtils.clamp(Number(nextIntensity) || 0, 0, 1.5)
+    const resolvedType = PRESETS[nextType] ? nextType : 'clear'
+    const resolvedIntensity = T.MathUtils.clamp(Number(nextIntensity) || 0, 0, 1.5)
+    if (resolvedType === type && resolvedIntensity === intensity) return type
+    type = resolvedType
+    intensity = resolvedIntensity
     const preset = PRESETS[type]
     particles.visible = preset.count > 0 && intensity > 0
     material.color.setHex(type === 'snow' || type === 'cold' ? 0xf1f7ff : 0xb9d8ec)
