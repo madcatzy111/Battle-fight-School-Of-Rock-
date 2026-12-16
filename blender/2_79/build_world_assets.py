@@ -1651,10 +1651,14 @@ def coast(name,bridge):
 def tile(name,town,center=False,rural=False,variation=0,river=False):
     add=tile_group(name)
     canal=(center and town in (0,5)) or river
-    market=[('mart','7-ELEVEN'),('dojo','ยิม • IRON'),('arcade','คลังอุปกรณ์'),
+    urban_market=[('mart','7-ELEVEN'),('dojo','ยิม • IRON'),('arcade','คลังอุปกรณ์'),
             ('garage','อู่ช่างกล'),('inn','ครัวบ้านเรา'),('loft','ห้องพัก'),
             ('depot','โชว์รูม'),('hall','ร้านทอง'),('mini','แฟชั่น'),('dojo','สกิล'),
             ('loft','บ้าน'),('hall','ธนาคาร'),('garage','รับซื้อรถ'),('arcade','ห้าง')]
+    rural_market=[('rural_wood_house','บ้านไม้'),('riverside_stilt_house','บ้านริมน้ำ'),
+            ('suburban_villa','บ้านเดี่ยว'),('riverside_market','ร้านค้าชุมชน'),
+            ('inn','ร้านอาหาร'),('mini','ร้านเสื้อผ้า'),('mart','ร้านสะดวกซื้อ'),('garage','อู่ช่าง')]
+    market=rural_market if rural else urban_market
     for iz in range(-2,2):
         for ix in range(-2,2):
             x,z=ix*64,iz*64
@@ -1684,7 +1688,7 @@ def tile(name,town,center=False,rural=False,variation=0,river=False):
                 add('tree',x+24,z-12.16,0,.94,'',.71)
                 add('dojo',x+18,z-19,pi/2,1,'ยิม • IRON')
                 add('mart',x+18,z+19,pi/2,1,'7-ELEVEN')
-            elif not water and not open_square and (not rural or ix==0):
+            elif not water and not open_square and (not rural or ix in (-1,0,1)):
                 start=(variation*3+town*3+ix*5+iz*2)%len(market)
                 if center:
                     start={(-1,-1):2,(-1,1):6,(0,1):10,(0,-1):8,(-2,0):10}.get((ix,iz),start)
@@ -1694,7 +1698,7 @@ def tile(name,town,center=False,rural=False,variation=0,river=False):
                     continue
                 for j in range(4):
                     k,sign=market[(start+j)%len(market)]
-                    if not center and j==2:
+                    if not center and not rural and j==2:
                         sign='กาแฟสด' if variation==1 else sign
                         k=['riverside_market','western_campus','chinatown_shophouse','industrial_warehouse','rural_wood_house','riverside_stilt_house','suburban_villa','fishing_harbor_hall'][town]
                     width=data['anchors'][k][0]
