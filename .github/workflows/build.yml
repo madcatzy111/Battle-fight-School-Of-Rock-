@@ -28,5 +28,9 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install
+      - name: Test authoritative MMO server
+        run: |
+          npm ci --prefix server
+          npm test --prefix server
       - name: Type check and production build
         run: npm run build
