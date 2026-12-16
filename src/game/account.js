@@ -208,6 +208,8 @@ export function login($, onChange) {
     $('accountStatus').textContent = 'เข้าสู่ระบบแล้ว: ' + account.email
     signout.hidden = false
     onChange(account)
+    // The login dialog is shown immediately at page load; close it when a saved session is restored.
+    if (dialog.open && !passwordRecovery) dialog.close()
   }
 
   $('signin').onclick = async () => {
