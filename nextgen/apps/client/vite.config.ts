@@ -14,7 +14,7 @@ export default defineConfig({
     dedupe: ['three'],
     alias: [
       { find: /^three$/, replacement: path.join(threeRoot, 'build/three.module.js') },
-      { find: /^three\\//, replacement: threeRoot + '/' },
+      { find: /^three\//, replacement: threeRoot + '/' },
     ],
   },
   server: {
