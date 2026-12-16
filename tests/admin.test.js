@@ -34,6 +34,12 @@ test('player currency and level cannot be changed through the public character s
   assert.match(migration, /new\.level := old\.level/)
 })
 
+test('game progress saves go through the guarded Edge Function, not direct character updates', () => {
+  const account = read('src/game/account.js')
+  assert.match(account, /action: 'save_character'/)
+  assert.doesNotMatch(account, /client\.from\('characters'\)\.update/)
+})
+
 test('admin actions are audited and queued for the game client', () => {
   const api = read('supabase/functions/game-control/index.ts')
   assert.match(api, /admin_commands/)
