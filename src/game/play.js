@@ -311,7 +311,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
   }
   function erase(a) {
     if (!a) return
-    scene.remove(a.root)
+    a.root.removeFromParent()
     a.tag.remove()
     a.glow.dispose()
     if (a.car) scene.remove(a.car)
@@ -1857,7 +1857,11 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
             job.warned = false
             if (job.mode === 'taxi') {
               job.passenger = actor('ผู้โดยสาร', '#d39a72', taxi.position.x, taxi.position.z, 'guide', 100)
-              job.passenger.root.visible = false
+              job.passenger.root.removeFromParent()
+              taxi.add(job.passenger.root)
+              job.passenger.root.position.set(0, 0.35, -0.18)
+              job.passenger.root.scale.multiplyScalar(0.68)
+              job.passenger.root.visible = true
               notice('ผู้โดยสารขึ้นรถแล้ว • ขับไปส่งยังปลายทาง')
             } else {
               notice(job.mode === 'black_delivery' ? 'รับพัสดุลับแล้ว • ส่งโดยหลีกเลี่ยงตำรวจ' : 'รับสินค้าแล้ว • ไปส่งให้ถึงปลายทาง')
