@@ -598,6 +598,10 @@ export function pose(
     const cycle = t * 5.2
     b.trunk.position.y = 0.81 + 0.025 * sin(cycle)
     b.trunk.rotation.set(0.08, 0, 0)
+    b.thighL.rotation.set(0, 0, 0)
+    b.thighR.rotation.set(0, 0, 0)
+    b.shinL.rotation.set(0, 0, 0)
+    b.shinR.rotation.set(0, 0, 0)
     b.armL.rotation.set(0.12, 0, -0.14)
     b.armR.rotation.set(0.12, 0, 0.14)
     b.wristL.rotation.set(0, 0, 0)
