@@ -245,6 +245,24 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     scene.add(ob)
     return ob
   }
+  let carriedLog = null
+  let carryOwner = null
+  function carryWood(enabled) {
+    if (!enabled) {
+      carriedLog?.removeFromParent()
+      carriedLog = null
+      carryOwner = null
+      return
+    }
+    if (carriedLog && carryOwner === player) return
+    carriedLog?.removeFromParent()
+    carriedLog = view.mesh('wood_log')
+    carriedLog.position.set(0, -0.13, 0.39)
+    carriedLog.rotation.set(0, 0, PI / 2)
+    carriedLog.scale.setScalar(0.9)
+    player.bones.trunk.add(carriedLog)
+    carryOwner = player
+  }
   let ring = addModel('drop'),
     traffic = addModel('taxi')
   ring.visible = false
@@ -1584,7 +1602,10 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     player.root.rotation.y = angle
     player.root.visible = ride !== 2
     action = clamp((t - lastHit) / 0.36, 0, 1)
-    const workType = job && !ride && distance(job) < 4 ? job.mode : ''
+    const workType = job && !ride && distance(job) < 4
+      ? job.mode === 'woodcutting' && job.stage === 'storage' ? 'carry' : job.mode
+      : ''
+    carryWood(!!job && job.mode === 'woodcutting' && job.stage === 'storage')
     pose(player, t * (sprint ? 1.35 : 1), speed, action, didKick, style, jumpY * 0.82, swim, !!ride, workType)
     if (covering) {
       player.bones.trunk.position.y -= 0.34
