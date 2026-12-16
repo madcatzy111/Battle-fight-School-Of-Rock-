@@ -2678,7 +2678,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
         lastSave = t
         saveGame()
       }
-      view.render(p.x, p.z, (p.minutes / 60) % 24, t, p.rain && !rooms.active)
+      view.render(p.x, p.z, (p.minutes / 60) % 24, t, p.rain && !rooms.active, p.weatherType || null)
       if (t - lastUI > 0.083) {
         lastUI = t
         updateUI()
