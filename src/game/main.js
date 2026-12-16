@@ -100,6 +100,8 @@ async function init() {
     }
     $('colleges').append(b)
   })
+  // Create the initial character as soon as the world pack is ready.
+  dress()
   function selectAccount(a) {
     account = a
     if (!a) {
@@ -125,6 +127,7 @@ async function init() {
     $('go').textContent = stored ? 'เข้าเมืองต่อ' : 'เริ่มเล่น'
     $('go').disabled = false
     update()
+    dress()
   }
   $('go').disabled = true
   applyAccount = selectAccount
