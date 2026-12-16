@@ -40,7 +40,8 @@ npm run build
 - บันทึกรูปลักษณ์ผ่าน Edge Function โดยตรวจสอบเจ้าของตัวละครและ whitelist ค่า
 - เชื่อม WebSocket ไปยัง Dedicated MMO Worker หลังผู้เล่นกดเข้าเมืองเท่านั้น
 - ใช้ 80×80 world pack และ `createView` renderer เดิมร่วมกับระบบ stream รอบจุดเกิด ไม่สร้างแผนที่จำลองทับของเดิม
-- เริ่ม render ตัวละครและเติมพื้นที่ spawn district แบบ asynchronous; พื้นที่อื่นโหลดเมื่อผู้เล่นเดินออกห่าง
+- เริ่ม render ตัวละครด้วย human rig/pose ที่มีอยู่ใน world pack และเติม spawn district แบบ asynchronous; พื้นที่อื่นโหลดเมื่อผู้เล่นเดินออกห่าง
+- ส่ง input การเดินจากคีย์บอร์ด/ปุ่มมือถือไปยัง Worker และรับตำแหน่งที่เซิร์ฟเวอร์ตรวจสอบกลับมา
 - Worker ตรวจสอบ JWT และยืนยัน character_id ที่ผู้เล่นเลือก แทนการสุ่มเลือกตัวละครล่าสุด
 - Durable Object ส่งสถานะตัวละครเริ่มต้น และ heartbeat สำหรับ player session
 - หน้า Login ไม่รอโหลด 3D renderer หรือแผนที่
@@ -49,10 +50,10 @@ npm run build
 
 ## สิ่งที่ยังไม่เปิดใช้งาน
 
-- โมเดลตัวละครจริงพร้อม rig/animation (Preview ปัจจุบันเป็น mannequin ชั่วคราว)
+- ผูก Character Studio preview mannequin ให้เป็น rig เดียวกับโมเดลในเกม (ตัวละครในโลกใช้ human rig เดิมแล้ว)
 - เชื่อมต่อและทดสอบฉาก 3D บน GitHub Pages/Android จริง (ยังไม่ทดสอบ live)
-- การปรับปรุง chunk scheduler และการสตรีมพื้นที่ไกลเพิ่มเติม
-- ซิงก์ input/movement และ gameplay loop จาก Client ใหม่
+- ปรับปรุง chunk scheduler และการสตรีมพื้นที่ไกลเพิ่มเติม
+- ระบบต่อสู้ อาวุธ ยานพาหนะ NPC ภารกิจ และเศรษฐกิจใน runtime ใหม่
 - Deploy Preview ของ Client ใหม่ และทดสอบการเชื่อมต่อ Supabase/Worker จริง
 
 ## เป้าหมายโครงสร้าง
