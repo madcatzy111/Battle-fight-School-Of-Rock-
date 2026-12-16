@@ -31,6 +31,6 @@ jobs:
       - name: Test authoritative MMO server
         run: |
           npm ci --prefix server
-          npm test --prefix server
+          npm test --prefix server\n          npx --yes wrangler deploy --dry-run --config server/wrangler.jsonc
       - name: Type check and production build
         run: npm run build
