@@ -309,7 +309,7 @@ test('firearm inventory names resolve to firearm meshes instead of fantasy bottl
     Colt:'weapon_pistol', 'Glock 17':'weapon_pistol', 'ลูกโม่':'weapon_revolver',
     M4A1:'weapon_rifle', M16:'weapon_rifle', Shotgun:'weapon_shotgun',
     'Combat Shotgun':'weapon_shotgun', Uzi:'weapon_smg', 'Mini Uzi':'weapon_smg',
-    RPG:'weapon_sniper', Minigun:'weapon_smg', Sniper:'weapon_sniper'
+    RPG:'weapon_rpg', Minigun:'weapon_minigun', Sniper:'weapon_sniper'
   }
   for (const [name,model] of Object.entries(expected)) {
     assert.equal(prop(name),model,name)
@@ -340,4 +340,12 @@ test('police capture persists jail state after relocating and stops same-frame A
   const jailGuard = code.indexOf('if (jailed()) return', patrol)
   const foesLoop = code.indexOf('for (const a of foes)', jailGuard)
   assert.ok(patrol >= 0 && jailGuard > patrol && foesLoop > jailGuard)
+})
+
+test('interior rooms have a glass exit barrier and an E-only safe threshold', () => {
+  const code = readFileSync(new URL('../src/game/visits.js', import.meta.url), 'utf8')
+  assert.ok(code.includes('new MeshPhysicalMaterial'))
+  assert.ok(code.includes('safetyDoor'))
+  assert.ok(code.includes('const atSafetyGlass = Math.abs(nx) < 1.15 && nz > 3.2'))
+  assert.ok(code.includes("oz >= 3.25 && Math.abs(ox) < 1.5"))
 })
