@@ -38,8 +38,8 @@ const FIREARM_MODELS = {
   'Combat Shotgun': 'weapon_shotgun',
   Uzi: 'weapon_smg',
   'Mini Uzi': 'weapon_smg',
-  RPG: 'weapon_sniper',
-  Minigun: 'weapon_smg',
+  RPG: 'weapon_rpg',
+  Minigun: 'weapon_minigun',
   Sniper: 'weapon_sniper',
 }
 export function prop(name) {
