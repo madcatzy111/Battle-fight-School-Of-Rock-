@@ -151,7 +151,7 @@ export function spaces({ view, db, p, train, notice, getPlayer, menu, saveGame }
     height = 0
     walk = 0
     ox = 0
-    oz = 24
+    oz = STAIR_LANDING_OFFSET + 0.2
     vertical = 0
     yaw = 0
     p.x = q.x
@@ -343,7 +343,7 @@ export function spaces({ view, db, p, train, notice, getPlayer, menu, saveGame }
       height = clamp((STAIR_LANDING_OFFSET + 0.05 - oz) / 12, 0, 1) * 7.87
       p.z = station.z - STAIR_LANDING_OFFSET + oz
       p.x = station.x + ox
-      if (oz > 25.3) {
+      if (oz > STAIR_LANDING_OFFSET + 1.5) {
         exit()
         return
       }
