@@ -66,6 +66,12 @@ test('all inventory weapons resolve to distinct Blender 3D game props', () => {
     ผลึกแสง: 'weapon_crystal',
     ไม้ฝึก: 'weapon_bat',
     'มีดพลังงาน': 'weapon_knife',
+    'กระบองช่าง': 'weapon_bat',
+    'ค้อนช่างกล': 'weapon_hammer',
+    'สนับมือเหล็ก': 'weapon_knuckles',
+    'ดาบพลังงาน': 'weapon_energy_blade',
+    'โซ่ช่างกล': 'weapon_chain',
+    'ไม้คิว': 'weapon_staff',
     ดาบอรุณ: 'weapon_energy_blade',
     'โนวา X': 'weapon_energy_blade',
     'ดาวหาง R': 'weapon_energy_blade',
@@ -76,6 +82,12 @@ test('all inventory weapons resolve to distinct Blender 3D game props', () => {
   }
   assert.equal(prop('ไม้หน้าสาม'), 'weapon_bat')
   assert.equal(prop('ขวด'), 'weapon_molotov')
+})
+
+test('job fleet has dedicated 3D models for city services', () => {
+  for (const model of ['police_car', 'ambulance', 'delivery_van', 'tow_truck']) {
+    assert.ok(db.models[model], model + ' 3D model must be generated')
+  }
 })
 
 test('Riverside has a grade-separated highway interchange and denser urban infill', () => {
