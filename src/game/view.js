@@ -446,7 +446,7 @@ export function createView(canvas, db) {
           if (!pools[meshKey]) {
             const group = new T.InstancedMesh(get(meshKey), mat, 112)
             group.frustumCulled = false
-            group.castShadow = !road
+            group.castShadow = !road || key === 'highway_deck' || key === 'highway_ramp'
             group.receiveShadow = true
             group.instanceMatrix.setUsage(T.DynamicDrawUsage)
             pools[meshKey] = group
