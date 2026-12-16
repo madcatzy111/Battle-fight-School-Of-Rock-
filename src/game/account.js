@@ -42,7 +42,7 @@ export function login($, onChange) {
     passwordInput = $('secret'),
     registerButton = $('register'),
     recoverButton = $('recover')
-  let activatedId = ''
+  let activatedId = '', recoveryMode = false
   function activate(user) {
     if (!user?.id || activatedId === user.id) return
     activatedId = user.id
@@ -66,7 +66,16 @@ export function login($, onChange) {
     cloudAuth.auth.getSession().then(({ data }) => {
       if (data.session) activate(data.session.user)
     }).catch(() => {})
-    cloudAuth.auth.onAuthStateChange((_event, session) => {
+    cloudAuth.auth.onAuthStateChange((event, session) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        recoveryMode = true
+        userInput.disabled = true
+        registerButton.hidden = true
+        recoverButton.hidden = true
+        error.textContent = 'ตั้งรหัสผ่านใหม่อย่างน้อย 8 ตัวอักษร แล้วกดยืนยัน'
+        dialog.showModal()
+        return
+      }
       if (session) activate(session.user)
     })
   } else {
@@ -126,8 +135,19 @@ export function login($, onChange) {
       const user = userInput.value.trim().toLowerCase(),
         pw = passwordInput.value
       if (cloudAuth) {
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(user) || pw.length < 8)
-          throw Error('กรอกอีเมลให้ถูกต้องและใช้รหัสผ่านอย่างน้อย 8 ตัวอักษร')
+        if (pw.length < 8) throw Error('ใช้รหัสผ่านอย่างน้อย 8 ตัวอักษร')
+        if (recoveryMode) {
+          const { data, error: updateError } = await cloudAuth.auth.updateUser({ password: pw })
+          if (updateError) throw updateError
+          recoveryMode = false
+          userInput.disabled = false
+          registerButton.hidden = false
+          recoverButton.hidden = false
+          activate(data.user)
+          return
+        }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(user))
+          throw Error('กรอกอีเมลให้ถูกต้อง')
         const registering = event.submitter?.id === 'register'
         const result = registering
           ? await cloudAuth.auth.signUp({
