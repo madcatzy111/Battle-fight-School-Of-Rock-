@@ -112,3 +112,13 @@ export function advanceCombo(state, now, { window = 3.6, kick = false, weapon = 
     move,
   }
 }
+
+export function criticalDamage(baseDamage, critical = false) {
+  const base = Math.max(0, Number(baseDamage) || 0)
+  return Math.max(1, Math.round(base * (critical ? 1.42 : 1)))
+}
+
+export function isCriticalCombo(chain, moveId = '') {
+  const count = Math.max(0, Math.floor(Number(chain) || 0))
+  return count >= 5 && (count % 5 === 0 || moveId === 'finisher')
+}
