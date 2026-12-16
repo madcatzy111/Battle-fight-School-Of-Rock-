@@ -334,11 +334,12 @@ export function createView(canvas, db) {
         const platform = mesh('platform'),
           steps = mesh('stair')
         platform.position.set(a - 4, 0, b)
-        steps.position.set(a - 4, 0, b + 17.8)
+        steps.position.set(a - 4, 0, b + 13.8)
+        steps.scale.set(1, 1, 0.78)
         rails.add(platform, steps)
-        nearby.push({ type: 'station', name: 'บันไดสถานี', city: i, stop: j, x: a - 4, z: b + 23.8 })
+        nearby.push({ type: 'station', name: 'บันไดสถานี', city: i, stop: j, x: a - 4, z: b + 18.5 })
         const board = sign('S' + (j + 1) + ' • ' + db.towns[i], 'station')
-        board.position.set(a - 4, 10.1, b + 11.8)
+        board.position.set(a - 4, 10.1, b + 9.1)
         rails.add(board)
       }),
     )
