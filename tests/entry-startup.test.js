@@ -44,7 +44,7 @@ test('login screen is revealed before the large world pack finishes loading', as
 
 test('loading artwork cannot cover the login screen or intercept its taps', async () => {
   const css = await readFile(new URL('../src/game/game.css', import.meta.url), 'utf8')
-  assert.match(css, /#loading\s*\{[^}]*z-index:\s*1;[^}]*pointer-events:\s*none;/s)
-  assert.match(css, /#start\s*\{[^}]*z-index:\s*2;/s)
-  assert.match(css, /#hud\s*\{[^}]*z-index:\s*3;/s)
+  assert.ok(css.includes('#loading {\n  z-index: 1;\n  pointer-events: none;\n}'))
+  assert.ok(css.includes('#start {\n  z-index: 2;\n  pointer-events: auto;\n}'))
+  assert.ok(css.includes('#hud {\n  z-index: 3;\n}'))
 })
