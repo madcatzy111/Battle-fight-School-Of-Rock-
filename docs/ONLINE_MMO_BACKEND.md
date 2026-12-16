@@ -1,6 +1,6 @@
 # Online MMO backend rollout
 
-This folder contains database migrations for the next online-service phase. These migrations are source files only; they have **not** been applied to a live Supabase project from this repository workflow.
+This folder contains database migrations and rollout guidance for the next online-service phase. The game frontend is now configured to target the Supabase project URL `https://gvizccnudfrhasflgsst.supabase.co` by default. The project is not visible in the currently connected Supabase accounts, so its Auth settings, schema, and migrations could not be inspected or changed from this session. Do not assume that the migrations in this repository have been applied.
 
 ## Creator Owner account
 
@@ -30,12 +30,12 @@ The current database accepts these command identifiers: `/me`, `/do`, `/ooc`, `/
 
 ## Still required for a production MMORPG
 
-1. Deploy a persistent authoritative WebSocket/game server and configure TLS, health checks, reconnect, room sharding, rate limits, server-side movement/combat validation, and backups.
+1. Deploy a persistent authoritative WebSocket/game server (not PeerJS/P2P and not a localhost-only relay) and configure TLS, health checks, reconnect, room sharding, rate limits, server-side movement/combat validation, and backups. The server must validate Supabase access tokens against the project's Auth/JWKS, bind each socket to the verified Auth user, own player state/ticks, and broadcast server snapshots; clients may send inputs but never authoritative positions, hit results, currency, or item grants.
 2. Add trusted server endpoints for session lifecycle, cloud saves, inventory grants, admin actions, and payment webhooks. Use a secret key only in the server environment.
 3. Build the web admin dashboard with role-gated player search, session history, moderation, item grants, server status, and immutable audit trails.
 4. Add WebRTC proximity voice signaling with TURN support, mute/block/report controls, and no recording by default.
 5. Implement a real payment provider and verify signed webhooks before issuing items. Never trust a success redirect from the browser.
-6. Connect the client to server-owned character, gender-specific uniform/animation, RP chat, shop and inventory APIs.
+6. Replace the existing PeerJS/WebRTC peer mesh in the game client with the authoritative server transport; connect the client to server-owned character, gender-specific uniform/animation, RP chat, shop and inventory APIs. Do not leave a fallback that silently re-enables P2P in production.
 7. Finish the Blender 2.79b Python 3.5 asset pass for weapon models, city lots, signs, spawn plaza, street/canal lighting, vehicles and wheelie rigs. The procedural mesh pass must be visually inspected in game; code generation alone does not prove asset quality.
 8. Test staging end-to-end, including account recovery, creator Owner assignment, non-owner denial, chat moderation, reconnect, purchases, grants, and data-retention deletion.
 
