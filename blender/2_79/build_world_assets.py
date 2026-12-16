@@ -1532,6 +1532,24 @@ def infrastructure():
             trim('cream' if k>1 else 'yellow',s*(.111 if k==1 else k),.01,0,.111,.027,54)
         for j in range(9):
             trim('pearl',s*2.476,.012,(j-4)*6,.128,.026,2.927)
+    # Dedicated elevated expressway deck, separated from the at-grade street grid.
+    model('highway_deck')
+    part('slab','asphalt',0,4.5,0,11.32,.36,240)
+    for s in [-1,1]:
+        trim('cream',s*5.42,4.82,0,.42,.64,240)
+        line('steel',(s*5.42,5.18,-120),(s*5.42,5.18,120),.12)
+    for z in [-96,-48,0,48,96]:
+        line('concrete',(0,0,z),(0,4.42,z),.52)
+        part('pad','concrete',0,.22,z,2.1,.44,2.1)
+    # A separate 64 m rising ramp joins a short approach road to the deck.
+    model('highway_ramp')
+    ramp_angle=-atan(4.5/64.0)
+    part('slab','asphalt',0,2.25,0,10.8,.36,64,ramp_angle)
+    for s in [-1,1]:
+        line('steel',(s*5.35,.65,-32),(s*5.35,4.98,32),.12)
+        for z in [-24,-8,8,24]:
+            h=(z+32)*4.5/64.0
+            line('concrete',(s*5.95,0,z),(s*5.95,h+.12,z),.34)
     for name,w,f,color,accent,style in [('mart',11,1,'pearl','teal','store'),
               ('dojo',10,2,'navy','red','thai'),('loft',11,4,'jade','navy','tower'),
               ('arcade',11,3,'ochre','china','china'),('depot',11,1,'mortar','blue','garage')]:
@@ -1783,6 +1801,12 @@ def tile(name,town,center=False,rural=False,variation=0,river=False):
                 add('ad',x+5,z+18,-pi/2,1,'เรียนช่างกล • สร้างอนาคต')
             if rural and ix==1 and town==5:
                 add('cliff',x,z,0,1.64,'',8)
+    # Six city districts receive a dedicated access road, rising ramp and
+    # elevated expressway. The ramp is outside the main street lanes.
+    if center and not rural and town in (0,1,2,3,6,7):
+        add('highway_deck',12,124)
+        add('highway_ramp',120,92)
+        add('road_approach',120,51)
 
 
 def train_routes():
