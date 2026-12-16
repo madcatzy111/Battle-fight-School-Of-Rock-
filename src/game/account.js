@@ -252,6 +252,7 @@ export function login($, onChange) {
       try {
         client = await withTimeout(supabase(), 12000, 'เชื่อมต่อระบบบัญชีเกิน 12 วินาที กรุณาตรวจสอบอินเทอร์เน็ต')
       } catch (e) {
+        clientPromise = null
         message(e.message || 'ระบบบัญชียังไม่พร้อม กรุณาลองใหม่', true)
         return
       }
@@ -326,6 +327,7 @@ export function login($, onChange) {
       if (sessionError) throw sessionError
       await syncSession(data.session)
     } catch (e) {
+      if (!client) clientPromise = null
       // Keep the entry controls usable when auth is slow; the sign-in form can retry.
       if (!activeAccount) onChange(null)
       $('accountStatus').textContent = 'ระบบบัญชีกำลังตอบสนองช้า สามารถลองเข้าสู่ระบบใหม่ได้'
