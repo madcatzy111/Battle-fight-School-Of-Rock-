@@ -45,6 +45,7 @@ export async function connectToMmo(
   let timeout: number | undefined;
   let initialPacket: MmoPacket | null = null;
   let intentionalClose = false;
+  let activeToken = token;
   let authenticated = false;
 
   const cleanup = () => {
@@ -112,7 +113,17 @@ export async function connectToMmo(
     });
   });
 
-  heartbeat = window.setInterval(() => {
+  heartbeat = window.setInterval(async () => {
+    if (socket.readyState !== WebSocket.OPEN) return;
+    try {
+      const refreshed = await getSupabase().auth.getSession();
+      const nextToken = refreshed.data.session?.access_token;
+      if (nextToken && nextToken !== activeToken) {
+        activeToken = nextToken;
+        socket.send(JSON.stringify({ type: 'refresh', token: nextToken }));
+        return;
+      }
+    } catch { /* Keep the current authenticated socket; the next cycle retries. */ }
     if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'heartbeat' }));
   }, 20000);
 
