@@ -454,3 +454,16 @@ test('generated world includes dedicated realistic firearm model keys', () => {
     assert.ok(db.models[key], `missing generated firearm model: ${key}`)
   }
 })
+
+test('each city starter hub has service booths and City Studio can place those assets', () => {
+  for (let i = 0; i < 8; i++) {
+    const keys = new Set(db.tiles['main' + i].map(([key]) => key))
+    for (const key of ['hub','staff_kiosk','spawn_garage','atm','weapon_store','clothing_store','thai_restaurant'])
+      assert.ok(keys.has(key), `main${i} missing ${key}`)
+  }
+  const buf = readFileSync(new URL('../public/models/CityKit.glb', import.meta.url))
+  const glb = JSON.parse(buf.toString('utf8',20,20+buf.readUInt32LE(12)))
+  const names = glb.nodes.map(node => node.name)
+  for (const key of ['highway_deck','highway_ramp','rural_wood_house','riverside_stilt_house','suburban_villa','weapon_store'])
+    assert.ok(names.includes(key), `CityKit missing ${key}`)
+})
