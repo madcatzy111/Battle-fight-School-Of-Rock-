@@ -4,7 +4,8 @@
   gap: 8px;
   flex-wrap: wrap;
 }
-#adminLink {
+#adminLink,
+#shopLink {
   color: #91f4e4;
   font-size: 12px;
   border: 1px solid #6ee7e044;
