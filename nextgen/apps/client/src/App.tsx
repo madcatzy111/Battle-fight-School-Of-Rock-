@@ -210,7 +210,7 @@ export default function App() {
               <span className="kicker">AUTHORITATIVE MMO SESSION</span>
               <h2>เชื่อมต่อโลกเกมแล้ว</h2>
               <p className="muted">ยืนยันบัญชีและตัวละครกับเซิร์ฟเวอร์เรียบร้อย</p>
-              <div className="connection-status"><span className="status-dot" /> ONLINE · WSS</div>
+              <div className={'connection-status' + (mmoStatus === 'connected' ? '' : ' offline')}><span className="status-dot" /> {mmoStatus === 'connected' ? 'ONLINE · WSS' : 'DISCONNECTED'}</div>
               <div className="session-stats">
                 <div><small>PLAYER</small><strong>{playerState?.name || 'กำลังรับข้อมูล…'}</strong></div>
                 <div><small>HP</small><strong>{playerState ? playerState.hp + ' / ' + playerState.maxHp : '—'}</strong></div>
