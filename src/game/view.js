@@ -204,10 +204,10 @@ export function createView(canvas, db) {
     moon = new T.Color(0x203153),
     weather = createWeather(scene, camera, renderer, small)
   function resize() {
-    const w = innerWidth,
-      h = innerHeight
-    // Cap mobile fill-rate; high-DPI phones otherwise render several million extra pixels.
-    renderer.setPixelRatio(Math.min(devicePixelRatio, small ? 1.0 : 1.5))
+    // Match the actual visible layout viewport after Android browser chrome/orientation changes.
+    const w = Math.max(1, Math.round(document.documentElement.clientWidth || innerWidth))
+    const h = Math.max(1, Math.round(document.documentElement.clientHeight || innerHeight))
+    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, small ? 1.0 : 1.5))
     renderer.setSize(w, h, false)
     camera.aspect = w / h
     camera.updateProjectionMatrix()
