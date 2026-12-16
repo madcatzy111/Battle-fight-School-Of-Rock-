@@ -79,3 +79,42 @@ h1 { margin: 14px 0 18px; font-size: clamp(46px,7vw,82px); line-height: .98; let
 
 .connection-status.offline { color:#ffb2b2; border-color:rgba(232,100,100,.3); background:rgba(160,48,48,.12); }
 .connection-status.offline .status-dot { background:#ef6b6b; box-shadow:0 0 12px rgba(239,107,107,.7); }
+
+.world-runtime { position:fixed; inset:0; z-index:100; overflow:hidden; width:100vw; height:100dvh; min-height:100%; background:#111925; color:#fff; }
+.world-canvas { position:absolute; inset:0; display:block; width:100%; height:100%; touch-action:none; outline:none; }
+.world-top-hud { position:absolute; top:max(12px,env(safe-area-inset-top)); left:max(12px,env(safe-area-inset-left)); right:max(12px,env(safe-area-inset-right)); display:flex; justify-content:space-between; align-items:flex-start; gap:12px; pointer-events:none; }
+.world-brand,.world-player-hud { display:grid; gap:4px; padding:10px 13px; border:1px solid rgba(255,255,255,.16); border-radius:11px; background:rgba(10,16,26,.78); box-shadow:0 8px 30px rgba(0,0,0,.22); backdrop-filter:blur(8px); }
+.world-brand strong { font-size:14px; letter-spacing:.1em; }
+.world-brand small,.world-player-hud span { color:#b8c4d3; font-size:10px; }
+.world-player-hud { grid-template-columns:auto auto; column-gap:14px; text-align:right; }
+.world-player-hud strong { grid-column:1/-1; font-size:13px; }
+.world-load-status { position:absolute; top:84px; left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:9px; max-width:min(90vw,560px); padding:9px 13px; border:1px solid rgba(255,255,255,.14); border-radius:999px; color:#e6edf7; background:rgba(10,16,26,.78); font-size:11px; text-align:center; box-shadow:0 6px 24px rgba(0,0,0,.2); }
+.world-load-status.ready { color:#b5f1ce; }
+.world-load-status.has-error { color:#ffc1c1; border-color:rgba(240,100,100,.4); }
+.world-load-status button { padding:5px 9px; border:1px solid rgba(255,255,255,.2); border-radius:8px; color:#fff; background:#63323a; }
+.world-desktop-help { position:absolute; bottom:max(18px,env(safe-area-inset-bottom)); left:18px; padding:9px 12px; border-radius:9px; color:#dce5f2; background:rgba(10,16,26,.72); font-size:11px; }
+.world-mobile-pad { display:none; position:absolute; left:max(18px,env(safe-area-inset-left)); bottom:max(20px,env(safe-area-inset-bottom)); gap:7px; flex-direction:column; align-items:center; touch-action:none; }
+.world-mobile-pad div { display:flex; gap:7px; }
+.world-mobile-pad button { width:48px; height:48px; border:1px solid rgba(255,255,255,.25); border-radius:13px; color:#fff; background:rgba(15,23,36,.72); font-size:20px; font-weight:900; touch-action:none; user-select:none; }
+.world-mobile-pad button:active { background:rgba(186,55,66,.85); }
+.world-exit-actions { position:absolute; right:max(14px,env(safe-area-inset-right)); bottom:max(18px,env(safe-area-inset-bottom)); display:flex; gap:8px; }
+.world-exit-actions button { padding:10px 13px; border:1px solid rgba(255,255,255,.18); border-radius:9px; color:#fff; background:rgba(10,16,26,.78); font-size:11px; }
+@media(max-width:760px) {
+  .world-mobile-pad { display:flex; }
+  .world-desktop-help { display:none; }
+  .world-top-hud { gap:7px; }
+  .world-brand,.world-player-hud { padding:8px 9px; }
+  .world-brand strong { font-size:11px; }
+  .world-brand small,.world-player-hud span { font-size:8px; }
+  .world-player-hud strong { font-size:11px; }
+  .world-load-status { top:75px; max-width:94vw; font-size:10px; }
+  .world-exit-actions { right:12px; bottom:110px; flex-direction:column; }
+  .world-exit-actions button { padding:8px 10px; }
+}
+@media(orientation:landscape) and (max-height:500px) {
+  .world-mobile-pad { flex-direction:row; bottom:12px; }
+  .world-mobile-pad div { flex-direction:row; }
+  .world-mobile-pad button { width:42px; height:42px; }
+  .world-exit-actions { bottom:12px; }
+  .world-load-status { top:64px; }
+}
