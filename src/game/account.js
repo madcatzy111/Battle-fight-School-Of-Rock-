@@ -122,6 +122,7 @@ export function login($, onChange) {
   let busy = false
   let client
   let lastId = ''
+  let passwordRecovery = false
 
   const message = (text, isError = false) => {
     error.textContent = text
@@ -200,7 +201,13 @@ export function login($, onChange) {
     setBusy(true)
     message('')
     try {
-      if (isRegister) {
+      if (passwordRecovery) {
+        const { error: updateError } = await client.auth.updateUser({ password })
+        if (updateError) throw updateError
+        passwordRecovery = false
+        message('เปลี่ยนรหัสผ่านเรียบร้อยแล้ว')
+        form.reset()
+      } else if (isRegister) {
         const { data, error: signupError } = await client.auth.signUp({
           email,
           password,
@@ -234,7 +241,13 @@ export function login($, onChange) {
   ;(async () => {
     try {
       client = await supabase()
-      client.auth.onAuthStateChange((_event, session) => {
+      client.auth.onAuthStateChange((event, session) => {
+        if (event === 'PASSWORD_RECOVERY') {
+          passwordRecovery = true
+          $('accountStatus').textContent = 'ตั้งรหัสผ่านใหม่ • กรอกรหัสผ่านใหม่ด้านล่าง'
+          submitLogin.textContent = 'บันทึกรหัสผ่านใหม่'
+          if (!dialog.open) dialog.showModal()
+        }
         queueMicrotask(() => syncSession(session).catch((e) => message(e.message, true)))
       })
       const { data, error: sessionError } = await client.auth.getSession()
