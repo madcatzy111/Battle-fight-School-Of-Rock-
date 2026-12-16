@@ -153,12 +153,13 @@ export class GameRoom extends DurableObject {
       try {
         const user = await verifyUser(this.env, packet.token)
         const presence = await gameControl(this.env, packet.token, {
-          action: 'player_presence', device_label: 'Authoritative MMO', app_version: 'server-v1', platform: 'web',
+          action: 'player_presence', character_id: packet.character_id, device_label: 'Authoritative MMO', app_version: 'server-v1', platform: 'web',
         })
+        if (typeof packet.character_id !== 'string' || !/^[0-9a-f-]{36}$/i.test(packet.character_id)) throw new Error('กรุณาเลือกตัวละครก่อนเข้าเกม')
         const query = new URLSearchParams({
           select: 'id,character_name,position,outfit,institution',
+          id: 'eq.' + packet.character_id,
           user_id: 'eq.' + user.id,
-          order: 'updated_at.desc',
           limit: '1',
         })
         const savedResponse = await fetch(this.env.SUPABASE_URL + '/rest/v1/characters?' + query, {
@@ -166,6 +167,7 @@ export class GameRoom extends DurableObject {
         })
         const savedRows = savedResponse.ok ? await savedResponse.json().catch(() => []) : []
         const saved = savedRows?.[0]
+        if (!saved || saved.id !== packet.character_id) throw new Error('ไม่พบตัวละครที่เลือกในบัญชีนี้')
         const player = initialPlayer(user, saved, crypto.randomUUID())
         if (!saved?.position && packet.spawn && Number.isFinite(Number(packet.spawn.x)) && Number.isFinite(Number(packet.spawn.z)) && Math.abs(Number(packet.spawn.x)) <= WORLD_LIMIT && Math.abs(Number(packet.spawn.z)) <= WORLD_LIMIT) {
           player.x = Number(packet.spawn.x)
@@ -186,6 +188,15 @@ export class GameRoom extends DurableObject {
       return
     }
 
+    if (packet.type === 'heartbeat') {
+      const p = attachment.player
+      if (p?.sessionId && Date.now() - (attachment.lastHeartbeatAt || 0) >= 15000) {
+        await gameControl(this.env, attachment.token, { action: 'heartbeat', session_id: p.sessionId }).catch(() => {})
+        attachment.lastHeartbeatAt = Date.now()
+        ws.serializeAttachment(attachment)
+      }
+      return
+    }
     if (packet.type === 'refresh' && typeof packet.token === 'string' && packet.token.length <= 4096) {
       try {
         const user = await verifyUser(this.env, packet.token)
@@ -204,6 +215,7 @@ export class GameRoom extends DurableObject {
       attachment.lastHeartbeatAt = now
     }
     const elapsed = Math.max(0.04, Math.min(0.25, (now - p.lastAt) / 1000))
+    const maxSpeed = p.ride ? 24 : 8.5
     const wantedX = finite(input.x, p.x)
     const wantedZ = finite(input.z, p.z)
     if (Math.abs(wantedX) <= WORLD_LIMIT && Math.abs(wantedZ) <= WORLD_LIMIT) {
@@ -212,7 +224,6 @@ export class GameRoom extends DurableObject {
       p.z = safePosition.z
     }
     Object.assign(p, safeAppearance(input, p))
-    const maxSpeed = p.ride ? 24 : 8.5
     p.angle = finite(input.angle, p.angle)
     if (Number.isSafeInteger(input.chatId) && input.chatId !== p.chatId && typeof input.text === 'string') {
       p.chatId = input.chatId
