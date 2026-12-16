@@ -1534,21 +1534,21 @@ def infrastructure():
             trim('pearl',s*2.476,.012,(j-4)*6,.128,.026,2.927)
     # Dedicated elevated expressway deck, separated from the at-grade street grid.
     model('highway_deck')
-    part('slab','asphalt',0,4.5,0,11.32,.36,240)
+    part('slab','asphalt',0,6.0,0,11.32,.36,240)
     for s in [-1,1]:
-        trim('cream',s*5.42,4.82,0,.42,.64,240)
-        line('steel',(s*5.42,5.18,-120),(s*5.42,5.18,120),.12)
+        trim('cream',s*5.42,6.32,0,.42,.64,240)
+        line('steel',(s*5.42,6.68,-120),(s*5.42,6.68,120),.12)
     for z in [-96,-48,0,48,96]:
-        line('mortar',(0,0,z),(0,4.42,z),.52)
+        line('mortar',(0,0,z),(0,5.92,z),.52)
         part('pad','mortar',0,.22,z,2.1,.44,2.1)
     # A separate 64 m rising ramp joins a short approach road to the deck.
     model('highway_ramp')
-    ramp_angle=-math.atan(4.5/64.0)
-    part('slab','asphalt',0,2.25,0,10.8,.36,64,ramp_angle)
+    ramp_angle=-math.atan(6.0/64.0)
+    part('slab','asphalt',0,3.0,0,10.8,.36,64,ramp_angle)
     for s in [-1,1]:
-        line('steel',(s*5.35,.65,-32),(s*5.35,4.98,32),.12)
-        for z in [-24,-8,8,24]:
-            h=(z+32)*4.5/64.0
+        line('steel',(s*5.35,.65,-32),(s*5.35,6.48,32),.12)
+        for z in [-24,24]:
+            h=(z+32)*6.0/64.0
             line('concrete',(s*5.95,0,z),(s*5.95,h+.12,z),.34)
     for name,w,f,color,accent,style in [('mart',11,1,'pearl','teal','store'),
               ('dojo',10,2,'navy','red','thai'),('loft',11,4,'jade','navy','tower'),
