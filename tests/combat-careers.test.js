@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import {
   advanceCombo,
   comboDamage,
+  criticalDamage,
+  isCriticalCombo,
   comboRank,
   resolveCombo,
   specialMove,
@@ -72,4 +74,12 @@ test('career rewards scale by completed work cycles', () => {
 test('new monster and gang archetypes have valid progression data', () => {
   assert.ok(ENEMY_ARCHETYPES.some((enemy) => enemy.id === 'mutant-hound'))
   assert.ok(ENEMY_ARCHETYPES.every((enemy) => enemy.hp > 0 && enemy.level >= 1))
+})
+
+test('combo milestones trigger visible critical hits and stronger damage', () => {
+  assert.equal(isCriticalCombo(4, 'uppercut'), false)
+  assert.equal(isCriticalCombo(5, 'roundhouse'), true)
+  assert.equal(isCriticalCombo(8, 'finisher'), true)
+  assert.ok(criticalDamage(100, true) > criticalDamage(100, false))
+  assert.equal(criticalDamage(100, true), 142)
 })
