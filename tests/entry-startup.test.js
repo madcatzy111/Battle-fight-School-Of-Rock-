@@ -29,3 +29,14 @@ test('account controls initialize before the large world pack is awaited', async
   assert.match(source, /applyAccount = selectAccount/)
   assert.match(source, /pendingAccount !== undefined/)
 })
+
+
+test('login screen is revealed before the large world pack finishes loading', async () => {
+  const source = await readFile(new URL('../src/game/main.js', import.meta.url), 'utf8')
+  const init = source.indexOf('async function init()')
+  const login = source.indexOf('login($, (nextAccount)', init)
+  const reveal = source.indexOf("$('loading').hidden = true", login)
+  const world = source.indexOf('const db = await loadPack()', init)
+  assert.ok(reveal > login, 'the splash must be hidden after account handlers are bound')
+  assert.ok(world > reveal, 'the login screen must be revealed before world loading')
+})
