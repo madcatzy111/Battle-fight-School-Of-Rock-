@@ -1188,7 +1188,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
         a.car.position.copy(a.root.position)
         a.car.rotation.y = m.angle
       }
-      pose(a, t, m.speed, m.attack, m.kick, 0, 0, false, !!m.ride)
+      pose(a, t, m.speed, m.attack, m.kick, 0, 0, false, !!m.ride, !!m.ranged)
     }
 
     if (hypot(station[0] - p.x, station[1] - p.z) > 55 && !quest && !match) populate()
@@ -1423,7 +1423,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     player.root.rotation.y = angle
     player.root.visible = ride !== 2
     action = clamp((t - lastHit) / 0.36, 0, 1)
-    pose(player, t * (sprint ? 1.35 : 1), speed, action, didKick, style, jumpY * 0.82, swim, !!ride)
+    pose(player, t * (sprint ? 1.35 : 1), speed, action, didKick, style, jumpY * 0.82, swim, !!ride, isRanged(p.gear) && !didKick)
     if (covering) {
       player.bones.trunk.position.y -= 0.34
       player.bones.trunk.rotation.x = 0.5
