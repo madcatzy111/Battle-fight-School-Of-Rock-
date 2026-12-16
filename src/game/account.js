@@ -133,7 +133,7 @@ export function login($, onChange) {
     submitLogin.disabled = value
     register.disabled = value
     recover.disabled = value
-    submitLogin.textContent = value ? 'กำลังดำเนินการ…' : 'เข้าสู่ระบบ'
+    submitLogin.textContent = value ? 'กำลังดำเนินการ…' : passwordRecovery ? 'บันทึกรหัสผ่านใหม่' : 'เข้าสู่ระบบ'
   }
   const syncSession = async (session) => {
     if (!session?.user) {
@@ -205,6 +205,7 @@ export function login($, onChange) {
         const { error: updateError } = await client.auth.updateUser({ password })
         if (updateError) throw updateError
         passwordRecovery = false
+        $('accountEmail').disabled = false
         message('เปลี่ยนรหัสผ่านเรียบร้อยแล้ว')
         form.reset()
       } else if (isRegister) {
@@ -245,6 +246,8 @@ export function login($, onChange) {
         if (event === 'PASSWORD_RECOVERY') {
           passwordRecovery = true
           $('accountStatus').textContent = 'ตั้งรหัสผ่านใหม่ • กรอกรหัสผ่านใหม่ด้านล่าง'
+          $('accountEmail').value = session?.user?.email || ''
+          $('accountEmail').disabled = true
           submitLogin.textContent = 'บันทึกรหัสผ่านใหม่'
           if (!dialog.open) dialog.showModal()
         }
