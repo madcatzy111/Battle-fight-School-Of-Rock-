@@ -1,7 +1,6 @@
 import './game.css'
 import './islands.css'
 import { login, gameControl } from './account.js'
-import { loadPack, createView, pose, uniforms } from './view.js'
 
 const $ = (id) => document.getElementById(id)
 const hair = ['#382332', '#134c79', '#9a452a', '#342144', '#142326']
@@ -30,8 +29,11 @@ async function init() {
   // The full-screen splash sits above the entry UI (z-index: 40). Hide it now
   // so Login/Register remain tappable while the large world pack loads.
   $('loading').hidden = true
+  $('go').textContent = 'เข้าสู่ระบบก่อน'
   setLoading('RIVERSIDE CITY / กำลังโหลดข้อมูลเมือง', 'กำลังอ่านแผนที่ 80×80…')
-  // Fonts are decorative; do not block world loading while the browser fetches them.
+  // Load the heavy Three.js/world module only after account handlers are active.
+  // A slow 3D bundle must never prevent the login dialog from becoming interactive.
+  const { loadPack, createView, pose, uniforms } = await import('./view.js')
   const db = await loadPack()
   setLoading('RIVERSIDE CITY / กำลังสร้างโลก 3D', 'กำลังเตรียมโมเดล แสง และกล้อง…')
   const view = createView($('scene'), db)
@@ -237,19 +239,11 @@ async function init() {
 }
 init().catch((e) => {
   console.error('[BATTLE FIGHT] game boot failed:', e)
-  const loading = $('loading')
-  $('start').hidden = true
-  loading.hidden = false
-  loading.style.zIndex = '50'
-  loading.style.pointerEvents = 'auto'
-  loading.innerHTML = `
-    <div style="max-width: min(90vw, 520px); padding: 24px; text-align: center">
-      <strong style="display:block;font-size:1.25rem;margin-bottom:10px">เปิดโลกเกมไม่สำเร็จ</strong>
-      <p style="opacity:.85;line-height:1.6;margin:0 0 16px">ระบบโหลดแผนที่หรือกราฟิกเกิดข้อผิดพลาด กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่</p>
-      <small style="display:block;opacity:.65;margin-bottom:18px;overflow-wrap:anywhere">${String(e?.message || e).slice(0, 180)}</small>
-      <button type="button" id="reloadGame" style="padding:12px 22px;border:1px solid #e5b95f;border-radius:10px;background:#182638;color:#fff;font:inherit">ลองโหลดเกมอีกครั้ง</button>
-    </div>`
-  $('reloadGame').onclick = () => window.location.reload()
-  $('go').textContent = 'โหลดระบบเกมไม่สำเร็จ'
+  // Keep the entry/login layer interactive even if the 3D world bundle fails.
+  $('loading').hidden = true
+  $('start').hidden = false
+  $('accountStatus').textContent = 'ระบบฉาก 3D ยังโหลดไม่สำเร็จ สามารถเข้าสู่ระบบได้'
+  $('accountError').textContent = String(e?.message || e).slice(0, 180)
   $('go').disabled = true
+  $('go').textContent = 'รอระบบเมืองพร้อมใช้งาน'
 })
