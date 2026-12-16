@@ -1,6 +1,6 @@
 import { cityEditor } from './editor.js'
 import { readWorldGrid, zoneAt, insideWorld, roadCenterAt } from './worldGrid.js'
-import { roles, promote, recovery } from './account.js'
+import { roles, promote, recovery, saveCharacter } from './account.js'
 import { spaces } from './visits.js'
 import {
   isMarine,
@@ -160,12 +160,26 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     }
     brush.restore()
   }
+  let cloudSaveWarning = false
   const saveGame = () => {
     try {
-      localStorage.setItem(
-        key,
+      const snapshot = JSON.parse(
         JSON.stringify(rooms.returnPoint ? { ...p, x: rooms.returnPoint[0], z: rooms.returnPoint[1] } : p),
       )
+      localStorage.setItem(key, JSON.stringify(snapshot))
+      if (account?.id) {
+        saveCharacter(account, snapshot, db.schools)
+          .then(() => {
+            cloudSaveWarning = false
+          })
+          .catch((error) => {
+            console.warn('Supabase character save failed:', error)
+            if (!cloudSaveWarning) {
+              cloudSaveWarning = true
+              notice('บันทึกในเครื่องแล้ว • ซิงก์ออนไลน์ไม่สำเร็จ')
+            }
+          })
+      }
     } catch {
       notice('บันทึกไม่ได้ โปรดตรวจพื้นที่จัดเก็บ')
     }
