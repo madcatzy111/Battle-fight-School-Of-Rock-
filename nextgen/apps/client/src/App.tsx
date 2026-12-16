@@ -119,6 +119,8 @@ export default function App() {
   };
 
   const logout = async () => {
+    mmoConnectionRef.current?.close(); mmoConnectionRef.current = null;
+    setMmoStatus('idle'); setPlayerState(null); setNearbyPlayers(0);
     setBusy(true);
     try { await signOut(); setSession(null); setScreen('login'); setNotice({ text: 'ออกจากระบบแล้ว', kind: 'success' }); }
     catch (error) { setNotice({ text: friendlyError(error), kind: 'error' }); }
