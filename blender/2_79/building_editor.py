@@ -38,7 +38,7 @@ class SOR_OT_place_prefab(bpy.types.Operator):
             self.report({'ERROR'}, 'Prefab group not found')
             return {'CANCELLED'}
         ob = bpy.data.objects.new('BF_' + self.prefab, None)
-        context.scene.objects.link(ob)
+        bpy.context.scene.objects.link(ob)
         ob.empty_draw_type = 'PLAIN_AXES'
         ob.empty_draw_size = 2.0
         ob.dupli_type = 'GROUP'
@@ -58,12 +58,12 @@ class SOR_OT_duplicate_prefab(bpy.types.Operator):
     bl_options = {'REGISTER', 'UNDO'}
 
     def execute(self, context):
-        source = context.active_object
+        source = next(iter(context.selected_objects), None)
         if source is None or not source.get('sor_prefab'):
             self.report({'WARNING'}, 'Select a placed prefab first')
             return {'CANCELLED'}
         ob = source.copy()
-        context.scene.objects.link(ob)
+        bpy.context.scene.objects.link(ob)
         ob.location = source.location + Vector((6.0, 0.0, 0.0))
         ob['sor_prefab'] = source['sor_prefab']
         for item in context.selected_objects:

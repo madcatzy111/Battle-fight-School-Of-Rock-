@@ -1,18 +1,18 @@
+import { readWorldGrid, zoneAt } from './worldGrid.js'
 import * as T from 'three'
 import { gunzipSync } from 'three/examples/jsm/libs/fflate.module.js'
-import { readWorldGrid, zoneAt } from './worldGrid.js'
 
 const { sin, cos, PI } = Math,
   V = T.Vector3
 export const uniforms = ['#1b76d6', '#ce3a2a', '#008474', '#834bb0']
 export async function loadPack() {
-  const response = await fetch('./world/sor279.bin?v=5')
+  const response = await fetch('./world/sor279.bin?v=80')
   if (!response.ok) throw Error('โหลดแผนที่ไม่สำเร็จ ' + response.status)
   return JSON.parse(new TextDecoder().decode(gunzipSync(new Uint8Array(await response.arrayBuffer()))))
 }
 
 // Combine the exported Blender parts without tessellating or decimating in JS.
-function geometry(db, key, shirt, hair) {
+function geometry(db, key, shirt, hair, tintKey) {
   const vertices = [],
     normals = [],
     colors = [],
@@ -27,7 +27,10 @@ function geometry(db, key, shirt, hair) {
     mat.compose(new V(x, y, z), new T.Quaternion(a, b, c, e), new V(w, h, d))
     axis.getNormalMatrix(mat)
     const [hex, r, m, light] = db.paints[paint]
-    const tint = new T.Color((paint === 'shirt' && shirt) || (paint === 'hair' && hair) || '#' + hex)
+    const palette = tintKey ? JSON.parse(tintKey) : {}
+    const tint = new T.Color(
+      palette[paint] || (paint === 'shirt' && shirt) || (paint === 'hair' && hair) || '#' + hex,
+    )
     const fx =
       paint === 'water'
         ? 1
@@ -39,7 +42,9 @@ function geometry(db, key, shirt, hair) {
               ? 4
               : paint === 'glass' || paint === 'window'
                 ? 5
-                : 0
+                : ['moss', 'leaf', 'fern'].includes(paint)
+                  ? 6
+                  : 0
     for (let i = 0; i < p.length; i += 3) {
       v.fromArray(p, i).applyMatrix4(mat)
       vertices.push(v.x, v.y, v.z)
@@ -99,7 +104,7 @@ function surfaces(time, night) {
           `
       #include <metalnessmap_fragment>
       roughnessFactor=coat.x; metalnessFactor=coat.y;
-      totalEmissiveRadiance+=diffuseColor.rgb*coat.z*(.58+uNight*2.45);
+      totalEmissiveRadiance+=diffuseColor.rgb*coat.z*(.46+uNight*1.6);
       vec2 q=wp.xz;
       float fleck=grain(floor(mod(q,32.)*93.));
       if(coat.w>.5&&coat.w<1.5){
@@ -119,6 +124,15 @@ function surfaces(time, night) {
         diffuseColor.rgb*=mix(.6,1.,grout)*(.78+.17*grain(mod(floor(tile),64.))+.12*fleck+.1*noise2(q*3.));
       }else if(coat.w>3.5&&coat.w<4.5){
         diffuseColor.rgb*=.65+noise2(q*.39)*.5+fleck*.3;
+      }else if(coat.w<.5&&coat.x>.5){
+        vec2 uv=mod(vec2(wp.x+wp.z,wp.y),32.);
+        diffuseColor.rgb*=.936+.086*noise2(uv*31.)+.045*grain(floor(uv*77.));
+      }else if(coat.w>5.5){
+        vec2 canopy = wp.xz + vec2(wp.y*.62,wp.y*.77);
+        float cluster=noise2(canopy*4.7);
+        float leaves=noise2(canopy*18.3);
+        diffuseColor.rgb*=.47+.9*cluster+.39*leaves;
+        totalEmissiveRadiance+=vec3(.08,.096,.014)*smoothstep(1.32,1.53,cluster+leaves)*(1.-uNight);
       }else if(coat.w>4.5){
         diffuseColor.rgb+=vec3(.16,.22,.28)*pow(fract(wp.y/3.56),2.);
         totalEmissiveRadiance+=vec3(.92,.47,.14)*uNight*step(.49,grain(floor(wp.xz*.3)+floor(wp.y/3.56)));
@@ -138,13 +152,13 @@ function surfaces(time, night) {
 
 export function createView(canvas, db) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
-  const world = readWorldGrid(db)
   const scene = new T.Scene(),
-    camera = new T.PerspectiveCamera(49, 1, 0.08, 320)
+    camera = new T.PerspectiveCamera(49, 1, 0.08, 155)
   const time = { value: 0 },
     night = { value: 0 },
     mat = surfaces(time, night),
     cache = new Map()
+  const world = readWorldGrid(db)
   const small = matchMedia('(pointer:coarse)').matches
   const sun = new T.DirectionalLight(0xffe1b7, 2.34),
     hemi = new T.HemisphereLight(0xfff5ef, 0xe4b0a1, 1.81)
@@ -158,8 +172,8 @@ export function createView(canvas, db) {
   sun.shadow.bias = -0.00035
   sun.shadow.normalBias = 0.023
   scene.background = new T.Color(0xffe7c9)
-  scene.fog = new T.Fog(0xffe7c9, small ? 92 : 116, small ? 238 : 292)
-  const daylight = new T.Color(0xffe6c7),
+  scene.fog = new T.Fog(0xffe7c9, 19, small ? 52 : 65)
+  const daylight = new T.Color(0x9cdafa),
     moon = new T.Color(0x203153)
   function resize() {
     const w = innerWidth,
@@ -171,23 +185,37 @@ export function createView(canvas, db) {
   }
   window.addEventListener('resize', resize)
   resize()
-  function get(key, shirt = '', hair = '') {
-    const id = key + shirt + hair
-    if (!cache.has(id)) cache.set(id, geometry(db, key, shirt, hair))
+  function get(key, shirt = '', hair = '', palette = '') {
+    const id = key + shirt + hair + palette
+    if (!cache.has(id)) cache.set(id, geometry(db, key, shirt, hair, palette))
     return cache.get(id)
   }
-  function mesh(key, shirt, hair) {
-    const ob = new T.Mesh(get(key, shirt, hair), mat)
+  function mesh(key, shirt, hair, palette) {
+    const ob = new T.Mesh(get(key, shirt, hair, palette), mat)
     ob.castShadow = ob.receiveShadow = true
     return ob
   }
-  function human(color, hair) {
+  function human(color, hair, look = {}) {
+    const skin = ['#d1926d', '#f0b889', '#b77351', '#8f513d', '#61392b'][look.skin || 0]
+    const shoes = ['#192337', '#a7352a', '#d8dad3', '#187884'][look.shoe || 0]
     const root = new T.Group(),
       bones = {}
     function attach(name) {
       if (bones[name]) return bones[name]
       const [parent, ...xyz] = db.joints[name]
-      const ob = mesh(name, /^(trunk|arm)/.test(name) ? color : '', name === 'face' ? hair : '')
+      const palette = name.startsWith('shin')
+        ? { rubber: shoes }
+        : name === 'face'
+          ? { skin, strand: hair || '#513432' }
+          : /^(wrist|arm|trunk)/.test(name)
+            ? { skin }
+            : {}
+      const ob = mesh(
+        name,
+        /^(trunk|arm)/.test(name) ? color : '',
+        name === 'face' ? hair : '',
+        JSON.stringify(palette),
+      )
       ob.position.fromArray(xyz)
       ;(parent ? attach(parent) : root).add(ob)
       bones[name] = ob
@@ -199,11 +227,34 @@ export function createView(canvas, db) {
     bones.face.add(cap)
     bones.trunk.add(bag)
     cap.visible = bag.visible = false
+    const face = bones.face
+    root.scale.set(0.84, 1, 0.95)
+    face.scale.set([0.73, 0.55, 0.655][look.face || 0], [0.66, 0.582, 0.622][look.face || 0], 0.655)
+    if (look.style) face.add(mesh(['', 'longHair', 'quiff'][look.style], '', hair))
+    if (look.glasses) face.add(mesh('glasses'))
+    if (look.studs) face.add(mesh('studs'))
+    if (look.watch) bones.wristL.add(mesh('watch'))
+    if (look.headset) face.add(mesh('headset'))
+    if (look.chain) bones.trunk.add(mesh('chain'))
+    const glow = mat.clone()
+    glow.onBeforeCompile = mat.onBeforeCompile
+    glow.emissive.setHex(0xff7615)
+    glow.emissiveIntensity = 0.47
+    let illuminating = false
+    function aura(on) {
+      if (illuminating === on) return
+      illuminating = on
+      root.traverse((o) => {
+        if (o.isMesh) o.material = on ? glow : mat
+      })
+    }
     scene.add(root)
-    return { root, bones, cap, bag }
+    return { root, bones, cap, bag, aura, glow }
   }
+
   const labels = new Map(),
     pools = {},
+    roads = [],
     instances = [],
     blockers = [],
     nearby = []
@@ -232,7 +283,20 @@ export function createView(canvas, db) {
       c.textBaseline = 'middle'
       c.textAlign = 'center'
       c.font = '500 73px Kanit, sans-serif'
-      c.fillText(text, 384, 68, 725)
+      if (kind === 'portico') {
+        c.font = '500 65px Kanit,sans-serif'
+        c.fillText(text, 384, 49, 735)
+        c.font = '500 24px Kanit,sans-serif'
+        c.fillStyle = '#f6c170'
+        c.fillText(
+          text.includes('ริเวอร์')
+            ? 'RIVERSIDE TECHNICAL COLLEGE'
+            : 'SCHOOL OF ROCK   •   TECHNICAL COLLEGE',
+          384,
+          99,
+          696,
+        )
+      } else c.fillText(text, 384, 68, 725)
       const tex = new T.CanvasTexture(cn)
       tex.colorSpace = T.SRGBColorSpace
       labels.set(id, new T.MeshBasicMaterial({ map: tex }))
@@ -242,65 +306,174 @@ export function createView(canvas, db) {
   // Use the same authored flat fascia mesh for every painted sign.
   const plaque = get('sign')
   plaque.setAttribute('uv', new T.Float32BufferAttribute(db.signUV, 2))
+  function sign(text, kind = 'hub') {
+    return new T.Mesh(plaque, label(text, kind))
+  }
+  const rails = new T.Group()
+  scene.add(rails)
   let lastX = 1e8,
     lastZ = 1e8
   function stream(x, z, force = false) {
-    if (!force && Math.hypot(lastX-x,lastZ-z)<5)return
-    lastX=x;lastZ=z
-    instances.length=blockers.length=nearby.length=0;signs.clear()
-    // Only stream nearby cells rather than scanning the entire 6,400-zone world.
-    const center=zoneAt(world,x,z)
-    for(let gz=Math.max(0,center.gz-1);gz<=Math.min(world.rows-1,center.gz+1);gz++){
-      for(let gx=Math.max(0,center.gx-1);gx<=Math.min(world.columns-1,center.gx+1);gx++){
-        const entry=db.zones[gz*world.columns+gx]
-        if(!entry)continue
-        const [zone,cx,cz,city]=entry
-        if(Math.abs(cx-x)>world.zoneSize*1.5||Math.abs(cz-z)>world.zoneSize*1.5)continue
-        for(const [key,dx,dz,r,s,sign,solid] of db.tiles[zone]){
-          const a=cx+dx,b=cz+dz,dist=Math.hypot(a-x,b-z)
-          const infrastructure=['bridge','rail_bridge','road_approach','road_bridge_small','track','junction'].includes(key)
-          if(dist>(infrastructure?220:172))continue
-          const anchor=db.anchors[key]
-          const road=['road','junction','square','riverwalk','field','canal','bridge','rail_bridge','road_approach','road_bridge_small','track'].includes(key)
-          if(anchor||solid){const w=anchor?anchor[1]*.5:solid,h=anchor?anchor[0]*.5:solid;blockers.push([a,b,w*s,h*s])}
-          if(key==='canal')nearby.push({type:'water',x:a,z:b})
-          if(key==='road_bridge_small')nearby.push({type:'crossing',x:a,z:b})
-          if(sign||key==='cart'){
-            const offset=anchor?anchor[2]:key==='lamp'?.082:key==='platform'?1.72:0
-            const angle=key==='lamp'?PI/2:key==='platform'?PI/2:r
-            const xx=a+sin(angle)*offset*s,zz=b+cos(angle)*offset*s
-            nearby.push({type:key,name:sign||'รถเข็น',x:xx,z:zz,city})
-            if(sign&&dist<49){
-              const board=new T.Mesh(plaque,label(sign,key))
-              board.scale.setScalar((key==='lamp'?.38:key==='college'?1.24:.87)*s)
-              board.position.set(xx,(anchor?anchor[3]:key==='platform'?10.5:2.826)*s,zz)
-              board.rotation.y=angle;signs.add(board)
+    if (!force && Math.hypot(lastX - x, lastZ - z) < 5) return
+    lastX = x
+    lastZ = z
+    roads.length = instances.length = blockers.length = nearby.length = 0
+    signs.clear()
+    rails.clear()
+    for (const [a, b, horizontal] of db.tracks)
+      if (Math.hypot(a - x, b - z) < 82) {
+        const rail = mesh('track')
+        rail.position.set(a, 0, b)
+        rail.rotation.y = horizontal ? PI / 2 : 0
+        rails.add(rail)
+      }
+    db.rail.forEach((line, i) =>
+      line.forEach(([a, b], j) => {
+        if (Math.hypot(a - x, b - z) > 76) return
+        const platform = mesh('platform'),
+          steps = mesh('stair')
+        platform.position.set(a - 4, 0, b)
+        steps.position.set(a - 4, 0, b + 17.8)
+        rails.add(platform, steps)
+        nearby.push({ type: 'station', name: 'บันไดสถานี', city: i, stop: j, x: a - 4, z: b + 23.8 })
+        const board = sign('S' + (j + 1) + ' • ' + db.towns[i], 'station')
+        board.position.set(a - 4, 10.1, b + 11.8)
+        rails.add(board)
+      }),
+    )
+    const { gx, gz } = zoneAt(world, x, z)
+    for (const [a, b, axis] of db.gates)
+      if (Math.hypot(a - x, b - z) < 83) {
+        const toll = mesh('toll')
+        toll.position.set(a, 0, b)
+        toll.rotation.y = axis === 1 ? PI / 2 : 0
+        rails.add(toll)
+      }
+    for (let j = Math.max(0, gz - 1); j <= Math.min(world.rows - 1, gz + 1); j++)
+      for (let i = Math.max(0, gx - 1); i <= Math.min(world.columns - 1, gx + 1); i++) {
+        const [zone, cx, cz, city] = db.zones[j * world.columns + i]
+        if (Math.abs(cx - x) > 289 || Math.abs(cz - z) > 289) continue
+        for (const [key, dx, dz, r, s, sign, solid] of db.tiles[zone]) {
+          const a = cx + dx,
+            b = cz + dz,
+            dist = Math.hypot(a - x, b - z)
+          if (dist > 118) continue
+          const anchor = db.anchors[key],
+            road = [
+              'road',
+              'road_approach',
+              'express',
+              'junction',
+              'square',
+              'riverwalk',
+              'field',
+              'canal',
+              'sea',
+              'viaduct',
+            ].includes(key)
+          if (anchor || solid) {
+            const w = anchor ? anchor[1] * 0.5 : solid,
+              h = anchor ? anchor[0] * 0.5 : solid
+            blockers.push([a, b, w * s, h * s])
+          }
+          if (key === 'canal') nearby.push({ type: 'water', x: a, z: b })
+          if (sign || key === 'cart') {
+            const offset = anchor
+              ? anchor[2]
+              : key === 'lamp'
+                ? 0.082
+                : key === 'portico'
+                  ? 0.523
+                  : key === 'hub'
+                    ? 0.234
+                    : key === 'ad'
+                      ? 0.132
+                      : key === 'atm'
+                        ? 0.612
+                        : key === 'pump'
+                          ? 0.33
+                          : 0
+            const angle = key === 'lamp' ? PI / 2 : key === 'platform' ? PI / 2 : r
+            const xx = a + sin(angle) * offset * s,
+              zz = b + cos(angle) * offset * s
+            nearby.push({ type: key, name: sign || 'รถเข็น', x: xx, z: zz, city })
+            if (sign && key !== 'college' && dist < 49) {
+              const board = new T.Mesh(plaque, label(sign, key))
+              board.scale.setScalar(
+                (key === 'portico'
+                  ? 1.508
+                  : key === 'lamp'
+                    ? 0.38
+                    : key === 'college' || key === 'hub'
+                      ? 1.28
+                      : ['atm', 'pump'].includes(key)
+                        ? 0.21
+                        : 0.89) * s,
+              )
+              board.position.set(
+                xx,
+                (anchor
+                  ? anchor[3]
+                  : key === 'portico'
+                    ? 4.31
+                    : key === 'hub'
+                      ? 4.03
+                      : key === 'ad'
+                        ? 4.13
+                        : key === 'atm'
+                          ? 1.56
+                          : key === 'pump'
+                            ? 1.51
+                            : 2.826) * s,
+                zz,
+              )
+              board.rotation.y = angle
+              if (key === 'portico') board.position.z -= 0.54
+              signs.add(board)
             }
           }
-          if(!road&&dist>(small?51:66))continue
-          const tr=new T.Matrix4().makeRotationY(r).scale(new V(s,s,s)).setPosition(a,0,b)
-          if(!pools[key]){
-            const group=new T.InstancedMesh(get(key),mat,512)
-            group.frustumCulled=false;group.castShadow=!road;group.receiveShadow=true
-            group.instanceMatrix.setUsage(T.DynamicDrawUsage);pools[key]=group;scene.add(group)
+          if (!road && key !== 'skygarden' && dist > (small ? 51 : 66)) continue
+          const tr = new T.Matrix4()
+            .makeRotationY(r)
+            .scale(new V(s, s, s))
+            .setPosition(a, 0, b)
+          if (['canal', 'road', 'express', 'junction'].includes(key)) roads.push([key, tr])
+          if (!pools[key]) {
+            const group = new T.InstancedMesh(get(key), mat, 112)
+            group.frustumCulled = false
+            group.castShadow = !road
+            group.receiveShadow = true
+            group.instanceMatrix.setUsage(T.DynamicDrawUsage)
+            pools[key] = group
+            scene.add(group)
           }
-          const bounds=pools[key].geometry.boundingSphere.clone().applyMatrix4(tr)
-          instances.push({key,tr,bounds,road,dist})
+          const bounds = pools[key].geometry.boundingSphere.clone().applyMatrix4(tr)
+          const seed = Math.abs(Math.round(a * 331 + b * 73 + city * 53))
+          const hue = anchor?.length
+            ? new T.Color().setHSL(
+                ([0.1, 0.47, 0.03, 0.55, 0.23, 0.51, 0.74, 0.62][city] + (seed % 7) * 0.032) % 1,
+                0.41,
+                0.78,
+              )
+            : key === 'tree'
+              ? new T.Color().setHSL(0.19 + (seed % 17) / 180, 0.38, 0.79)
+              : null
+          instances.push({ key, tr, bounds, road, dist, hue })
         }
       }
-    }
   }
-  function render(x, z, hour, t) {
+  function render(x, z, hour, t, rain = false) {
     time.value = t
     const light = T.MathUtils.smoothstep(sin(((hour - 6) * PI) / 12), -0.12, 0.32)
     night.value = 1 - light
     scene.background.copy(moon).lerp(daylight, light)
-    scene.fog.color.copy(scene.background)
-    sun.intensity = 0.49 + light * 2.02
+    if (rain) scene.background.lerp(new T.Color(0x6b879d), 0.62)
+    scene.fog.color.copy(scene.background).lerp(new T.Color(0xffe9db), 0.32 * light)
+    sun.intensity = (rain ? 0.5 : 1) * (0.49 + light * 2.02)
     hemi.intensity = 0.52 + light * 1.29
     sun.position.set(x + 17, 30, z + 14)
     sun.target.position.set(x, 0, z)
-    sun.color.set(light > 0.5 ? 0xffe2ba : 0x849bea)
+    sun.color.set(light > 0.5 ? 0xffe9d1 : 0xffb379)
     hemi.color.set(light > 0.5 ? 0xfff7f4 : 0x7384d2)
     camera.updateMatrixWorld()
     frustum.setFromProjectionMatrix(
@@ -308,10 +481,29 @@ export function createView(canvas, db) {
     )
     for (const group of Object.values(pools)) group.count = 0
     sight.set(basePoint.set(x, 1.28, z), camera.position)
-    for (const { key, tr, bounds, dist, road } of instances) {
+    for (const { key, tr, bounds, dist, road, hue } of instances) {
       if (!road && dist < 28) {
         const a = tr.elements[12],
           b = tr.elements[14]
+        if (
+          [
+            'sala',
+            'gate',
+            'tanks',
+            'windmill',
+            'clock',
+            'stage',
+            'beacon',
+            'observatory',
+            'staff_kiosk',
+            'spawn_garage',
+            'atm',
+            'phone',
+            'ad',
+          ].includes(key) &&
+          Math.hypot(camera.position.x - a, camera.position.z - b) < 4
+        )
+          continue
         if (key === 'tree' || key === 'cart' || key === 'utility' || key === 'lamp' || key === 'track') {
           const y = key === 'tree' ? 4.6 : key === 'track' ? 7.3 : key === 'cart' ? 2.3 : 3
           sphere.center.set(a, y, b)
@@ -331,15 +523,40 @@ export function createView(canvas, db) {
       const group = pools[key]
       sphere.copy(bounds)
       if (dist < 18 && !road) sphere.radius += 4
-      if (group.count < group.instanceMatrix.count && frustum.intersectsSphere(sphere)) group.setMatrixAt(group.count++, tr)
+      if (group.count < 112 && frustum.intersectsSphere(sphere)) {
+        if (hue) group.setColorAt(group.count, hue)
+        group.setMatrixAt(group.count++, tr)
+      }
     }
     for (const group of Object.values(pools)) {
       group.visible = !!group.count
       group.instanceMatrix.needsUpdate = true
+      if (group.instanceColor) group.instanceColor.needsUpdate = true
+    }
+    if (camera.position.y > 18 && camera.position.y < 130) {
+      scene.fog.near = camera.position.y * 1.12
+      scene.fog.far = scene.fog.near + 80
+    } else {
+      scene.fog.near = 22
+      scene.fog.far = small ? 63 : 77
     }
     renderer.render(scene, camera)
   }
-  return { mesh, human, render, camera, scene, stream, blockers, nearby, renderer }
+  return {
+    mesh,
+    human,
+    render,
+    camera,
+    scene,
+    stream,
+    roads,
+    blockers,
+    nearby,
+    renderer,
+    sign,
+    rails,
+    signs,
+  }
 }
 
 export function pose(
@@ -383,6 +600,20 @@ export function pose(
       0,
       s * (0.105 + 0.09 * speed + jump * 0.62 + (swim ? 0.81 : 0)),
     )
+    const arm = b['arm' + suffix],
+      fore = b['wrist' + suffix]
+    arm.rotation.order = 'YXZ'
+    fore.rotation.y = 0
+    fore.rotation.z = 0
+    if (!kick && action > 0) {
+      const style = combo % 4
+      arm.rotation.y = s * action * [0.18, 0.48, -0.68, 0.81][style]
+      arm.rotation.z += s * action * [0.12, 0.22, 1.03, 0.56][style]
+      fore.rotation.z = s * action * [0.04, 0.18, -1.15, -0.63][style]
+      b.trunk.rotation.x += action * [0.14, 0.23, -0.12, -0.22][style]
+    }
+    if (kick && action > 0) b['thigh' + suffix].rotation.z = s * arc * (combo % 2 ? 0.48 : 0.17)
+    else b['thigh' + suffix].rotation.z = 0
     b['wrist' + suffix].rotation.x = drive
       ? -0.39
       : -0.15 - speed * 0.36 - (s !== side ? arc * 1.12 : arc * 0.31)

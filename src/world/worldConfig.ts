@@ -1,5 +1,5 @@
-export const ZONE_COLUMNS = 50
-export const ZONE_ROWS = 50
+export const ZONE_COLUMNS = 80
+export const ZONE_ROWS = 80
 export const ZONE_SIZE = 256
 export const WORLD_WIDTH = ZONE_COLUMNS * ZONE_SIZE
 export const WORLD_DEPTH = ZONE_ROWS * ZONE_SIZE
@@ -26,7 +26,7 @@ export type ZoneInfo = {
 }
 
 // The technical college occupies a contiguous 4x4-zone landmark district
-// at the center of the 5.12km x 5.12km world.
+// at the center of the 20.48km x 20.48km world.
 const cityRegions: {
   city: CityName
   x0: number

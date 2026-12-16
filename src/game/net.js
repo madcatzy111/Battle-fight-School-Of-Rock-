@@ -1,8 +1,45 @@
-import { validState } from './rules.js'
+import { cleanState } from './packet.js'
+function loopback(onData, notice) {
+  let id = '',
+    status = 'Local',
+    role = ''
+  const ws = new WebSocket('ws://127.0.0.1:9011')
+  ws.onclose = () => {
+    status = 'ออฟไลน์'
+    role = ''
+    notice('สิ้นสุดการเชื่อมต่อในเครื่อง')
+  }
+  ws.onmessage = (e) => {
+    const packet = JSON.parse(e.data)
+    if (packet.id) {
+      id = packet.id
+      role = packet.role
+      status = 'Local #' + id + ' ' + role
+    }
+    if (packet.notice) notice(packet.notice)
+    if (packet.msg) onData(packet.from, packet.msg)
+  }
+  return {
+    get status() {
+      return status
+    },
+    get id() {
+      return id
+    },
+    get role() {
+      return role
+    },
+    send(msg) {
+      if (ws.readyState === 1 && ws.bufferedAmount < 32768) ws.send(JSON.stringify(msg))
+    },
+  }
+}
 
 // One public discovery ID. The first browser holds the relay; clients re-elect on loss.
 export function lobby(onData, notice) {
-  const host = 'sor-madcatzy111-campus-03',
+  if (import.meta.env.VITE_LOCAL_RELAY === '1' && ['localhost', '127.0.0.1'].includes(location.hostname))
+    return loopback(onData, notice)
+  const host = 'sor-madcatzy111-campus-05',
     links = new Map()
   let peer,
     owner = false,
@@ -66,31 +103,9 @@ export function lobby(onData, notice) {
       last = performance.now()
       const from = owner ? c.peer : packet.from,
         m = packet.msg
-      if (typeof from !== 'string' || from === peer.id || from.length > 80 || !validState(m)) return
-      const safe = {
-        x: m.x,
-        z: m.z,
-        angle: m.angle,
-        name: m.name,
-        school: m.school,
-        hp: m.hp,
-        speed: m.speed,
-        attack: m.attack,
-        kick: !!m.kick,
-        crew: m.crew,
-        mode: m.mode,
-        team: m.team === 1 ? 1 : 0,
-        cap: !!m.cap,
-        bag: !!m.bag,
-        ride: m.ride === 1 ? 1 : m.ride === 2 ? 2 : 0,
-        stamp: Number.isSafeInteger(m.stamp) ? m.stamp : 0,
-        target: typeof m.target === 'string' ? m.target.slice(0, 80) : '',
-        flag: Number.isInteger(m.flag) ? m.flag : -1,
-        sale: typeof m.sale === 'string' ? m.sale.slice(0, 32) : '',
-        buy: typeof m.buy === 'string' ? m.buy.slice(0, 80) : '',
-        sold: typeof m.sold === 'string' ? m.sold.slice(0, 80) : '',
-        item: typeof m.item === 'string' ? m.item.slice(0, 32) : '',
-      }
+      if (typeof from !== 'string' || from === peer.id || from.length > 80) return
+      const safe = cleanState(m)
+      if (!safe) return
       if (owner) forward({ from, msg: safe }, from)
       onData(from, safe)
     })

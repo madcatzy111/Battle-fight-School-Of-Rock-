@@ -9,6 +9,9 @@ export const jobs = [
   'วาดรูป',
   'ขนส่งทางไกล',
   'เข้าเวรอู่',
+  'ขุดแร่',
+  'เก็บผลไม้',
+  'ปลูกผัก',
 ]
 export const loot = ['ไม้หน้าสาม', 'ขวด', 'เก้าอี้', 'ก้อนหิน']
 export const shop = [
@@ -38,7 +41,8 @@ export const foods = [
 ]
 export const minLevel = [1, 2, 3, 2, 3, 4, 1, 4]
 export const MAX_COMBAT_LEVEL = 20
-export const combatXpNeeded = (level) => level >= MAX_COMBAT_LEVEL ? 0 : Math.floor(65 + level * 28 + level * level * 3)
+export const combatXpNeeded = (level) =>
+  level >= MAX_COMBAT_LEVEL ? 0 : Math.floor(65 + level * 28 + level * level * 3)
 export function awardCombatXp(p, amount) {
   p.combatLevel = clamp(Math.floor(p.combatLevel || 1), 1, MAX_COMBAT_LEVEL)
   p.combatXp = Math.max(0, Math.floor(p.combatXp || 0))
@@ -136,7 +140,7 @@ export function validState(v) {
     v.school >= 0 &&
     v.school < 4 &&
     [v.x, v.z, v.angle, v.hp, v.speed, v.attack].every(Number.isFinite) &&
-    Math.max(Math.abs(v.x), Math.abs(v.z)) <= 15000 &&
+    Math.max(Math.abs(v.x), Math.abs(v.z)) <= 10240 &&
     v.hp >= 0 &&
     v.hp <= 500 &&
     typeof v.crew === 'string' &&

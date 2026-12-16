@@ -1,10 +1,10 @@
 export function readWorldGrid(db) {
   const source = db.world || {}
-  const columns = Number.isFinite(source.columns) ? source.columns : 50
-  const rows = Number.isFinite(source.rows) ? source.rows : 50
+  const columns = Number.isFinite(source.columns) ? source.columns : 80
+  const rows = Number.isFinite(source.rows) ? source.rows : 80
   const zoneSize = Number.isFinite(source.zoneSize) ? source.zoneSize : 256
-  const originX = Number.isFinite(source.originX) ? source.originX : -columns * zoneSize / 2
-  const originZ = Number.isFinite(source.originZ) ? source.originZ : -rows * zoneSize / 2
+  const originX = Number.isFinite(source.originX) ? source.originX : (-columns * zoneSize) / 2
+  const originZ = Number.isFinite(source.originZ) ? source.originZ : (-rows * zoneSize) / 2
   const road = source.roadGrid || {}
   return {
     columns,
@@ -38,6 +38,10 @@ export function roadCenterAt(world, value, axis = 'x') {
 }
 
 export function insideWorld(world, x, z, margin = 0) {
-  return x >= world.minX + margin && x <= world.maxX - margin &&
-    z >= world.minZ + margin && z <= world.maxZ - margin
+  return (
+    x >= world.minX + margin &&
+    x <= world.maxX - margin &&
+    z >= world.minZ + margin &&
+    z <= world.maxZ - margin
+  )
 }

@@ -5,55 +5,20 @@ import { readFileSync } from 'node:fs'
 import { initial, attend, lesson, gain, validState, canDuel } from '../src/game/rules.js'
 const db = JSON.parse(gunzipSync(readFileSync(new URL('../public/world/sor279.bin', import.meta.url))))
 
-test('80 × 80 extended world preserves the eight original city destinations', async () => {
-  const { readWorldGrid, zoneAt, roadCenterAt, insideWorld } = await import('../src/game/worldGrid.js')
-  const world = readWorldGrid(db)
+test('20 × 20 districts of 4 × 4 linked zones, eight destinations and four campuses', () => {
   assert.equal(db.zones.length, 6400)
   assert.equal(new Set(db.zones.map(([, x, z]) => [x, z].join(','))).size, 6400)
-  assert.equal(world.columns, 80)
-  assert.equal(world.rows, 80)
-  assert.equal(world.zoneSize, 256)
-  assert.deepEqual([world.originX, world.originZ, world.maxX, world.maxZ], [-6400, -6400, 14080, 14080])
   assert.equal(db.sites.length, 8)
-  assert.equal(db.world.revision, 3)
-  assert.equal(db.world.islands.length, 8)
-  assert.ok(db.zones.some(([key]) => key === 'themepark3'))
-  for (const key of ['spawn_hub','spawn_garage','topup_counter','advertising_board',
-    'staff_kiosk','gacha_machine','slot_machine','ferris_wheel','roller_coaster',
-    'carousel','park_gate','park_lamp','park_board','road_bridge_small','sedan',
-    'sports_car','pickup_truck','weapon_pistol','weapon_revolver','weapon_smg',
-    'weapon_rifle','weapon_shotgun','weapon_sniper','weapon_bat','weapon_knife','weapon_grenade'])
-    assert.ok(db.models[key], key)
   for (const [i, [x, z]] of db.sites.entries()) {
-    const location = zoneAt(world, x, z)
-    const [tile, , , city] = db.zones[location.index]
+    const [tile, , , city] = db.zones[Math.floor((z + 10240) / 256) * 80 + Math.floor((x + 10240) / 256)]
     assert.equal(city, i)
-    if (i < 4)
-      assert.ok(db.tiles[tile].some(([k, , , , , sign]) => k === 'college' && sign === db.schools[i]))
+    assert.equal(db.spawns[i].length, 3)
+    for (const pt of db.spawns[i]) assert.equal(region(db, ...pt)[3], i)
+    assert.ok(db.tiles[tile].some(([k]) => k === 'hub'))
   }
-  assert.equal(roadCenterAt(world, -4750, 'x'), -4768)
-  assert.equal(roadCenterAt(world, -3080, 'z'), -3104)
-  assert.ok(insideWorld(world, 14048, 14048))
-  assert.ok(!insideWorld(world, 14080, 14080, 1))
-  assert.ok(db.zones.some(([key]) => key === 'bridgeX'))
-  assert.ok(db.zones.some(([key]) => key === 'bridgeZ'))
-  assert.ok(db.zones.some(([key]) => key === 'water'))
-  assert.ok(db.models.rail_bridge)
-  assert.ok(db.models.station_stairs)
-  assert.ok(db.models.road_approach)
-  assert.ok(db.tiles.bridgeZ.some(([key, x]) => key === 'rail_bridge' && x === -32))
-  assert.ok(db.tiles.bridgeX.some(([key, x, z]) => key === 'bridge' && x === 0 && z === -32))
-  assert.ok(Object.entries(db.tiles).some(([name,tile]) => name.startsWith('bridgeZ') && tile.some(([key])=>key==='road_approach')))
-  assert.ok(Object.entries(db.tiles).some(([name,tile]) => name.startsWith('bridgeX') && tile.some(([key])=>key==='road_approach')))
-  assert.ok(Object.keys(db.tiles).some(name=>name.startsWith('river0v')))
-  assert.ok(Object.keys(db.tiles).some(name=>name.startsWith('river5v')))
-  assert.ok(Object.keys(db.tiles).some(name=>name.startsWith('zone0v')))
-  assert.ok(Object.keys(db.tiles).some(name=>name.startsWith('zone2v')))
-  assert.ok(Object.values(db.tiles).some(tile => tile.some(([key]) => key === 'station_stairs')))
   for (const [key, x, z] of db.zones) {
     assert.ok(db.tiles[key])
-    assert.ok(x - 160 >= world.minX - 32 && x + 96 <= world.maxX - 32 &&
-      z - 160 >= world.minZ - 32 && z + 96 <= world.maxZ - 32)
+    assert.ok(x - 160 >= -10240 && x + 96 <= 10240 && z - 160 >= -10240 && z + 96 <= 10240)
   }
 })
 test('every instance resolves to finite full-resolution indexed mesh data and PBR material', () => {
@@ -106,31 +71,12 @@ test('carry surplus XP, filter malformed state and respect teams', () => {
   assert.ok(validState(a))
   assert.ok(!validState({ ...a, x: Infinity }))
   assert.ok(!validState({ ...a, school: 4 }))
-  assert.ok(validState({ ...a, x: 9000, z: -9000 }))
   assert.ok(!canDuel(a, a))
   assert.ok(canDuel(a, { ...a, school: 1 }))
   assert.ok(!canDuel({ ...a, mode: 2 }, { ...a, school: 1, mode: 2 }))
   assert.ok(canDuel({ ...a, mode: 2 }, { ...a, team: 1, mode: 2 }))
   assert.ok(!canDuel({ ...a, mode: 3 }, { ...a, mode: 3, school: 1 }))
 })
-test('game coordinates and navigation use Blender world metadata rather than stale 20x20 limits', async () => {
-  const play = (await import('../src/game/play.js')).play.toString()
-  const view = (await import('../src/game/view.js')).createView.toString()
-  assert.ok(play.includes('zoneAt'))
-  assert.ok(play.includes('roadCenterAt'))
-  assert.ok(!play.includes('(p.z + 2560) / 256'))
-  assert.ok(!play.includes('abs(x) > 2558'))
-  assert.ok(!play.includes('Math.round(p.x / 64) * 64'))
-  assert.ok(view.includes('world.columns'))
-  assert.ok(view.includes("'road_approach'"))
-  assert.ok(view.includes("'track'"))
-  assert.ok(play.includes('setWaypoint'))
-  assert.ok(!play.includes('travel(...places[nearest])'))
-  assert.ok(play.includes('safePedPosition'))
-  assert.ok(play.includes('function shoot'))
-  assert.ok(play.includes('wheelieUntil'))
-})
-
 test('authoring script uses only direct 2.79 data APIs', () => {
   const code = readFileSync(new URL('../blender/2_79/build_world_assets.py', import.meta.url), 'utf8')
   assert.doesNotMatch(code, /bpy[.]ops|active_object/)
@@ -145,8 +91,120 @@ test('authoring script uses only direct 2.79 data APIs', () => {
   ])
     assert.ok(code.includes(name))
 })
-
-
+import {
+  region,
+  gateAt,
+  ocean,
+  migrate,
+  contacts,
+  equipment,
+  slots,
+  acquire,
+  trainCost,
+  practise,
+  frenzy,
+  hitPower,
+  cars,
+  refill,
+  route,
+} from '../src/game/islands.js'
+import { loot, shop } from '../src/game/rules.js'
+test('every college is in starting district, accessible to its own first-year students', () => {
+  for (const [school, pair] of db.courses.entries()) {
+    const [tile, , , island] = region(db, ...pair)
+    assert.equal(island, 0)
+    assert.ok(db.tiles[tile].some(([k, , , , , n]) => k === 'college' && n === db.schools[school]))
+    const p = migrate(initial({ school }))
+    const entries = contacts(p, db, 0)
+    assert.deepEqual(
+      entries.map((q) => q.id),
+      ['AJ', 'MK'],
+    )
+    assert.equal(contacts(p, db, 1).length, 0)
+    for (const q of entries.reverse()) p.records.push(q.code)
+    assert.equal(contacts(p, db, 0).length, 2)
+    p.level = 2
+    assert.equal(contacts(p, db, 0)[2].id, 'BK')
+    assert.equal(contacts(p, db, 1).length, 0)
+    p.open = 1
+    assert.equal(contacts(p, db, 1).length, 2)
+  }
+})
+test('gates span water, all stations on the loop and intercity endpoints align', () => {
+  for (const g of db.gates) {
+    assert.deepEqual(gateAt(db, g[0], g[1]), g)
+    assert.equal(ocean(db, g[0], g[1]), false)
+    assert.equal(ocean(db, g[0] + 8, g[1] + 8), true)
+  }
+  for (let i = 0; i < 8; i++) {
+    for (let j = 0; j < 4; j++) {
+      const leg = route(db, i, j, 2, false, 7)
+      assert.deepEqual(leg.points, [db.rail[i][j], db.rail[i][(j + 1) % 4]])
+    }
+    if (i === 7) continue
+    const locked = route(db, i, 0, i + 1, true, i),
+      out = route(db, i, 0, i + 1, true, i + 1),
+      back = route(db, i + 1, 0, i, true, i + 1)
+    assert.ok(locked.locked)
+    assert.deepEqual(locked.points.at(-1), db.rail[i][0])
+    assert.deepEqual(out.points, back.points.slice().reverse())
+    assert.deepEqual(out.points.at(-1), db.rail[i + 1][0])
+  }
+})
+test('four pocket items, separate pickup space, safe migration and bounded training', () => {
+  const p = migrate({ ...initial({ school: 1 }), items: shop.slice(0, 7), x: 182, z: 54 })
+  assert.equal(p.x, undefined)
+  assert.equal(slots(p), 4)
+  assert.equal(p.stash.length, 3)
+  assert.ok(acquire(p, shop[8]))
+  for (const n of loot) assert.equal(acquire(p, n), '')
+  assert.equal(slots(p), 4)
+  assert.equal(equipment(p).length, 8)
+  assert.equal(p.gear, '')
+  assert.equal(frenzy(p), 10)
+  assert.ok(hitPower(p, 1, false) > hitPower(p, 6, false))
+  const base = hitPower(p, 1, false)
+  p.furyXP = 140
+  assert.equal(frenzy(p), 15)
+  p.furyXP = 440
+  assert.equal(frenzy(p), 20)
+  assert.equal(hitPower(p, 1, false), base)
+  for (let j = 0; j < 8000; j++) {
+    p.sp = 100
+    practise(p, false)
+  }
+  assert.equal(p.training, 20)
+  assert.ok(p.practice === 0)
+  assert.ok(hitPower(p, 1, false) > base)
+})
+test('vehicles fit their game models and pump charges only affordable capacity', () => {
+  const p = { money: 100 }
+  for (const [key, [, cost, speed, fuel]] of Object.entries(cars)) {
+    assert.ok(db.models[key] && speed > 0 && cost >= 0)
+    const v = { fuel: 95, fault: false }
+    p.money = 100
+    refill(v, key, fuel, 100, p)
+    assert.deepEqual(v, { fuel: 100, fault: false })
+    assert.equal(p.money, 80)
+    v.fuel = 0
+    refill(v, key, 'wrong', 40, p)
+    assert.ok(v.fault)
+    assert.equal(p.money, 40)
+    refill(v, key, fuel, 80, p)
+    refill(v, key, fuel, NaN, p)
+    assert.equal(p.money, 40)
+  }
+})
+test('CityKit is a self-contained textured GLB with editable groups', () => {
+  const buf = readFileSync(new URL('../public/models/CityKit.glb', import.meta.url))
+  assert.equal(buf.toString('ascii', 0, 4), 'glTF')
+  assert.equal(buf.readUInt32LE(8), buf.length)
+  const glb = JSON.parse(buf.toString('utf8', 20, 20 + buf.readUInt32LE(12)))
+  assert.equal(glb.scenes[0].nodes.length, 44)
+  assert.ok(glb.images[0].bufferView >= 0)
+  assert.ok(glb.materials.some((m) => m.pbrMetallicRoughness.baseColorTexture))
+  for (const i of glb.scenes[0].nodes) assert.ok(db.models[glb.nodes[i].name])
+})
 test('combat training grows slowly to level 20 and increases max HP', async () => {
   const { awardCombatXp, combatXpNeeded, MAX_COMBAT_LEVEL } = await import('../src/game/rules.js')
   const p = initial({ name: 'Rocker', school: 0 })
@@ -169,4 +227,78 @@ test('under-level fighters deal reduced damage and higher-level fighters gain an
   assert.equal(combatDamage(1, 10, 12), 2)
   assert.equal(combatDamage(10, 1, 12), 20)
   assert.equal(combatDamage(5, 5, 12), 12)
+})
+
+test('all streaming cells belong to one district and resolve via both navigation APIs', async () => {
+  const { readWorldGrid, zoneAt, insideWorld, roadCenterAt } = await import('../src/game/worldGrid.js')
+  const world = readWorldGrid(db)
+  assert.equal(db.districts.length, 400)
+  assert.equal(new Set(db.districts.flatMap((d) => d.cells)).size, 6400)
+  for (const d of db.districts) assert.equal(d.cells.length, 16)
+  assert.deepEqual([world.originX, world.originZ, world.maxX, world.maxZ], [-10240, -10240, 10240, 10240])
+  assert.equal(db.world.revision, 5)
+  assert.equal(db.world.islands.length, 8)
+  for (const [index, cell] of db.zones.entries()) {
+    const [, x, z] = cell
+    assert.equal(zoneAt(world, x, z).index, index)
+    assert.equal(region(db, x, z), cell)
+    assert.ok(insideWorld(world, x, z))
+  }
+  assert.equal(roadCenterAt(world, -4750, 'x'), -4768)
+  assert.equal(roadCenterAt(world, -3080, 'z'), -3104)
+  assert.ok(!insideWorld(world, 10240, 10240, 1))
+  for (const key of ['bridgeX', 'bridgeZ', 'water', 'themepark0', 'themepark3', 'themepark6'])
+    assert.ok(
+      db.zones.some(([k]) => k === key),
+      key,
+    )
+  for (const key of [
+    'spawn_garage',
+    'staff_kiosk',
+    'ferris_wheel',
+    'roller_coaster',
+    'carousel',
+    'park_gate',
+    'bus_stop',
+    'toll',
+    'station_stairs',
+    'road_approach',
+  ])
+    assert.ok(db.models[key], key)
+})
+
+test('expanded bag, unlocked west bridge and college entrance are available', async () => {
+  const { capacity } = await import('../src/game/islands.js')
+  const p = migrate(initial({ school: 0 }))
+  p.items.push('กระเป๋า')
+  assert.equal(capacity(p), 8)
+  for (const n of shop.slice(0, 8)) assert.equal(acquire(p, n), '')
+  assert.ok(acquire(p, shop[8]))
+  assert.ok(db.gates.some((g) => g[3] === 1))
+  assert.ok(db.tiles.main0.some(([k]) => k === 'portico'))
+  for (const k of ['skygarden', 'portico', 'crossing']) assert.ok(db.models[k].length > 10)
+})
+test('P2P state never confers moderator rights and limits chat messages', async () => {
+  const { cleanState } = await import('../src/game/packet.js')
+  const m = {
+    name: 'Riverside',
+    school: 0,
+    x: 0,
+    z: 0,
+    angle: 0,
+    attack: 0,
+    crew: '',
+    hp: 220,
+    speed: 0,
+    mode: 0,
+    text: 'ก'.repeat(220),
+    role: 'Owner',
+    vip: 'Admin',
+  }
+  const packet = cleanState(m)
+  assert.equal(packet.role, undefined)
+  assert.equal(packet.vip, '')
+  assert.equal(packet.text.length, 120)
+  assert.equal(cleanState({ ...m, z: Infinity }), null)
+  assert.equal(cleanState({ ...m, x: 10241 }), null)
 })

@@ -1,0 +1,12 @@
+{
+  "private": true,
+  "name": "school-of-rock-local",
+  "type": "module",
+  "scripts": {
+    "start": "node relay.mjs",
+    "test": "node --test test.mjs"
+  },
+  "dependencies": {
+    "ws": "8.23.2"
+  }
+}

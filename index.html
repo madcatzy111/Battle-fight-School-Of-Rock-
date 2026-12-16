@@ -10,12 +10,18 @@
     <meta name="theme-color" content="#101924" />
   </head>
   <body>
+    <section id="loading">
+      <div>
+        RIVERSIDE CITY　 /　กำลังเตรียมพื้นที่ 3D
+        <div class="loadingline"></div>
+      </div>
+    </section>
     <canvas id="scene" aria-label="เมืองโรงเรียนช่างกล"></canvas>
     <section id="start">
       <div id="entry">
-        <div class="eyebrow"><i>⚡</i> THAI OPEN WORLD &nbsp; / &nbsp; 01</div>
+        <div class="eyebrow"><i>⚡</i> RIVERSIDE　/　05</div>
         <h1>BATTLE <em>FIGHT</em><strong>SCHOOL OF ROCK</strong></h1>
-        <p class="menu-subtitle">THAILAND OPEN WORLD RPG <span>•</span> 80 × 80 CITY MAP <span>•</span> ONLINE ADVENTURE</p>
+        <button id="signin" type="button">เข้าสู่ระบบ / สมัครในเครื่อง</button>
         <form id="enroll">
           <label for="nickname">ชื่อตัวละคร</label>
           <div class="input">
@@ -26,14 +32,18 @@
               สีผม <i></i>
             </button>
           </div>
+          <div id="features">
+            <button id="shoe" type="button">รองเท้า</button><button type="button" id="style">ทรงผม 1</button
+            ><button type="button" id="skin">สีผิว 1</button
+            ><button type="button" id="face">ใบหน้า 1</button>
+          </div>
           <label>เลือกสถาบัน</label>
           <div id="colleges"></div>
           <label id="netlabel"
-            ><input id="online" type="checkbox" /> ออนไลน์กับเพื่อน <small>P2P สาธารณะ</small></label
+            ><input id="online" type="checkbox" checked /> ออนไลน์กับเพื่อน
+            <small>P2P สาธารณะ</small></label
           >
-          <p id="privacy" hidden>
-            ใช้ PeerJS เชื่อมต่ออัตโนมัติ ผู้เล่นอื่นอาจเห็น IP ของคุณ ใช้ชื่อเล่นเท่านั้น
-          </p>
+          <p id="privacy">ใช้ PeerJS เชื่อมต่ออัตโนมัติ ผู้เล่นอื่นอาจเห็น IP ของคุณ ใช้ชื่อเล่นเท่านั้น</p>
           <button id="go" disabled>กำลังโหลดเมือง…</button>
         </form>
       </div>
@@ -41,8 +51,8 @@
     </section>
     <section id="hud" hidden>
       <button id="profile" class="pane">
+        <canvas id="portrait" width="96" height="96"></canvas>
         <div id="level">01</div>
-        <canvas id="portrait" width="96" height="96" aria-label="ภาพตัวละคร"></canvas>
         <div id="bars">
           <b id="user"></b>
           <div class="track"><div id="hp"></div></div>
@@ -52,6 +62,16 @@
       </button>
       <div id="area"><b id="place"></b><small id="status"></small></div>
       <div id="warning" aria-live="polite"></div>
+      <div id="recognition"></div>
+      <div id="rage"><i></i></div>
+      <button id="wheelBtn">อุปกรณ์</button><button id="hideBtn">กำบัง</button
+      ><button id="burstBtn" hidden>ปลดพลัง</button> <button id="chatBtn">แชท</button>
+      <div id="rain" hidden></div>
+      <div id="reticle" hidden></div>
+      <div id="impact" hidden></div>
+      <button id="shoot">พลัง</button>
+      <aside id="way"></aside>
+      <div id="marker"></div>
       <button id="mapbtn" class="pane">
         <canvas width="250" height="250" id="mini"></canvas><span id="clock"></span>
       </button>
@@ -65,11 +85,52 @@
       <div id="combo"></div>
       <button id="use"><kbd>E</kbd> <span></span></button>
       <div id="moves">
-        <button id="run">วิ่ง</button><button id="jump">โดด</button> <button id="shoot">ยิง</button><button id="kick">เตะ</button
+        <button id="run">วิ่ง</button><button id="jump">โดด</button> <button id="kick">เตะ</button
         ><button id="punch">ต่อย</button>
       </div>
-      <div id="keys">WASD เดิน　Shift วิ่ง　Space กระโดด　J / K คอมโบ　E โต้ตอบ　M แผนที่　Tab เมนู</div>
+      <div id="keys">
+        WASD เดิน　Shift วิ่ง　Space กระโดด　J / K คอมโบ　E โต้ตอบ　M แผนที่　Tab เมนู　F แชท　Q กระเป๋า　C
+        กำบัง　R พลัง
+      </div>
     </section>
+    <dialog id="chat">
+      <header>แชทสาธารณะ<button id="chatClose">ซ่อน</button></header>
+      <section id="log"></section>
+      <form id="talk">
+        <input
+          id="say"
+          maxlength="120"
+          aria-label="ข้อความ"
+          placeholder="ใช้ชื่อเล่นและไม่ส่งข้อมูลส่วนตัว"
+        /><button>ส่ง</button>
+      </form>
+    </dialog>
+    <dialog id="account">
+      <header>บัญชีทดสอบในเครื่อง <button id="accountClose">✕</button></header>
+      <form id="loginform">
+        <p>
+          บัญชีแรกเป็น Owner ของเบราว์เซอร์นี้ ข้อมูลไม่ข้ามเครื่องและไม่มีสิทธิ์ควบคุมผู้อื่นทางออนไลน์
+        </p>
+        <input id="accountName" placeholder="ชื่อบัญชี" autocomplete="username" maxlength="24" required />
+        <input
+          id="secret"
+          type="password"
+          maxlength="100"
+          placeholder="รหัสทดสอบ • ห้ามใช้รหัสจริง"
+          autocomplete="off"
+          required
+        />
+        <p id="accountError"></p>
+        <button class="action">เข้าสู่ระบบ</button> <button id="register">สมัครสมาชิก</button
+        ><button type="button" id="recover">ลืมรหัส</button>
+        <p id="recovery"></p>
+      </form>
+    </dialog>
+    <dialog id="wheel">
+      <h3>อุปกรณ์ที่พก</h3>
+      <div id="radial"></div>
+      <button id="exitWheel">ปิด</button>
+    </dialog>
     <dialog id="panel">
       <header><strong id="title"></strong><button id="close">✕</button></header>
       <nav id="tabs"></nav>

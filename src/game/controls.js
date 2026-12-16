@@ -20,11 +20,17 @@ export function bind($, g) {
     KeyM: () => g.menu(1),
     KeyV: g.camera,
     Tab: () => g.menu(0),
-    KeyF: g.crime,
+    KeyF: g.chat,
     KeyL: g.shoot,
+    KeyG: g.crime,
+    Escape: () => g.menu(0),
+    KeyQ: g.wheel,
+    KeyC: g.cover,
+    KeyR: g.rage,
   }
   window.addEventListener('keydown', (e) => {
-    if (panel.open) return
+    if (panel.open || $('chat').open || $('wheel').open || document.body.classList.contains('editing'))
+      return
     if (actions[e.code]) {
       e.preventDefault()
       if (!e.repeat) actions[e.code]()
@@ -32,20 +38,58 @@ export function bind($, g) {
     keys.add(e.code)
   })
   window.addEventListener('keyup', (e) => keys.delete(e.code))
+  $('chatBtn').onclick = g.chat
+  $('chatClose').onclick = () => $('chat').close()
+  $('chat').onclose = cancel
+  $('shoot').onclick = g.shoot
+  const wheel = $('wheel')
+  let choosing = false,
+    index = 0
+  screen.addEventListener('mousedown', (e) => {
+    if (e.button !== 1 || document.body.classList.contains('editing')) return
+    e.preventDefault()
+    choosing = true
+    g.wheel()
+    index = Math.max(
+      0,
+      [...$('radial').children].findIndex((b) => b.classList.contains('chosen')),
+    )
+  })
+  wheel.addEventListener(
+    'wheel',
+    (e) => {
+      const options = [...$('radial').children]
+      if (!choosing || !options.length) return
+      e.preventDefault()
+      index = (index + Math.sign(e.deltaY) + options.length) % options.length
+      options.forEach((b, i) => b.classList.toggle('chosen', index === i))
+    },
+    { passive: false },
+  )
+  window.addEventListener('mouseup', (e) => {
+    if (e.button === 1 && choosing) {
+      choosing = false
+      if (wheel.open) $('radial').children[index]?.click()
+    }
+  })
+  $('wheelBtn').onclick = g.wheel
+  $('hideBtn').onclick = g.cover
+  $('burstBtn').onclick = g.rage
+  $('exitWheel').onclick = () => $('wheel').close()
+  $('wheel').onclose = cancel
   $('menuBtn').onclick = () => g.menu(0)
   $('mapbtn').onclick = () => g.menu(1)
   $('profile').onclick = () => g.menu(0)
   $('close').onclick = () => panel.close()
   $('cameraBtn').onclick = g.camera
   $('use').onclick = g.use
-  for (const id of ['punch', 'kick', 'run', 'jump', 'shoot']) {
+  for (const id of ['punch', 'kick', 'run', 'jump']) {
     const btn = $(id)
     btn.onpointerdown = (e) => {
       e.preventDefault()
       btn.setPointerCapture(e.pointerId)
       if (id === 'run') keys.add('ShiftLeft')
       else if (id === 'jump') g.jump()
-      else if (id === 'shoot') g.shoot()
       else g.strike(id === 'kick')
     }
     btn.onlostpointercapture = () => {
@@ -75,6 +119,7 @@ export function bind($, g) {
     $('stick').style.transform = ''
   }
   screen.onpointerdown = (e) => {
+    if (document.body.classList.contains('editing')) return
     pointer = e.pointerId
     prev = e
     screen.setPointerCapture(pointer)
@@ -88,7 +133,8 @@ export function bind($, g) {
   screen.onwheel = (e) => g.zoom(e.deltaY * 0.006)
   screen.oncontextmenu = (e) => e.preventDefault()
   return () => {
-    if (panel.open) return [0, 0, false]
+    if (panel.open || $('chat').open || $('wheel').open || document.body.classList.contains('editing'))
+      return [0, 0, false]
     const has = (a, b) => +(keys.has(a) || keys.has(b))
     return [
       move.x + has('KeyD', 'ArrowRight') - has('KeyA', 'ArrowLeft'),

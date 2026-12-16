@@ -1,9 +1,12 @@
 import './game.css'
+import './islands.css'
+import { login } from './account.js'
 import { loadPack, createView, pose, uniforms } from './view.js'
 
 const $ = (id) => document.getElementById(id)
 const hair = ['#382332', '#134c79', '#9a452a', '#342144', '#142326']
-const key = 'sor-save-03'
+let account = null,
+  key = 'sor-save-03'
 let stored
 try {
   stored = JSON.parse(localStorage.getItem(key))
@@ -11,31 +14,41 @@ try {
 async function init() {
   const [db] = await Promise.all([loadPack(), document.fonts.ready])
   const view = createView($('scene'), db)
-  const state = { school: stored?.school || 0, hair: stored?.hair || 0 }
+  const state = {
+    shoe: stored?.shoe || 0,
+    skin: stored?.skin || 0,
+    face: stored?.face || 0,
+    style: stored?.style || 0,
+    school: stored?.school || 0,
+    hair: stored?.hair || 0,
+  }
   $('nickname').value = stored?.name || 'Rocker'
   let player,
     game,
     started = false,
     prev = performance.now()
-  const taxi = view.mesh('sedan'),
+  const taxi = view.mesh('taxi'),
     scooter = view.mesh('scooter'),
     train = view.mesh('train')
   view.scene.add(taxi, scooter, train)
   function dress() {
-    if (player) view.scene.remove(player.root)
-    player = view.human(uniforms[state.school], hair[state.hair])
+    if (player) {
+      view.scene.remove(player.root)
+      player.glow.dispose()
+    }
+    player = view.human(uniforms[state.school], hair[state.hair], state)
     $('hair').querySelector('i').style.background = hair[state.hair]
     ;[...$('colleges').children].forEach((b, i) => b.classList.toggle('selected', i === state.school))
-    const [x, z] = db.sites[state.school]
+    const [x, z] = db.sites[0]
     player.root.position.set(x, 0, z)
-    player.root.rotation.y = 0.31
-    scooter.position.set(x - 1.62, 0, z - 0.68)
+    player.root.rotation.y = 0.84
+    scooter.position.set(x - 1.31, 0, z + 1.7)
     scooter.rotation.y = 0.88
-    taxi.position.set(x - 9.4, 0, z - 2)
+    taxi.position.set(x - 9.4, 0, z + 4.7)
     train.position.set(x - 12, 7.83, z - 10)
-    train.visible = state.school !== 3
+    train.visible = true
     view.stream(x, z, true)
-    $('credit').textContent = '◆  ' + db.towns[state.school]
+    $('credit').textContent = '◆  ' + db.towns[0]
   }
   db.schools.forEach((school, i) => {
     const b = document.createElement('button')
@@ -51,7 +64,29 @@ async function init() {
     state.hair = (state.hair + 1) % hair.length
     dress()
   }
-  dress()
+  const choices = { shoe: ['รองเท้า', 4], skin: ['สีผิว', 5], face: ['ใบหน้า', 3], style: ['ทรงผม', 3] }
+  function update() {
+    for (const [k, [name, max]] of Object.entries(choices)) {
+      $(k).textContent = name + ' ' + (state[k] + 1)
+      $(k).onclick = () => {
+        state[k] = (state[k] + 1) % max
+        update()
+      }
+    }
+    dress()
+  }
+  function selectAccount(a) {
+    const sandbox = a.role !== 'Player' && !$('online').checked
+    key = (sandbox ? 'sor-studio-' : 'sor-user-') + a.id
+    account = a
+    stored = JSON.parse(localStorage.getItem(key) || 'null')
+    for (const k of ['school', 'hair', 'skin', 'style', 'face', 'shoe']) state[k] = stored?.[k] || 0
+    $('nickname').value = stored?.name || a.user.slice(0, 18)
+    $('go').textContent = stored ? 'เข้าเมืองต่อ' : 'เริ่มเล่น'
+    update()
+  }
+  login($, selectAccount)
+  update()
   function frame(ms) {
     const dt = Math.min(0.08, (ms - prev) / 1000),
       t = ms / 1000
@@ -59,15 +94,15 @@ async function init() {
     if (!started) {
       const { x, z } = player.root.position
       const portrait = innerWidth < innerHeight
-      const d = portrait ? 6.75 : 4.25,
-        theta = 0.48 + 0.09 * Math.sin(t * 0.21)
+      const d = portrait ? 7.8 : 3.95,
+        theta = 1.21 + 0.09 * Math.sin(t * 0.21)
       view.camera.position.set(x + d * Math.sin(theta), portrait ? 2.3 : 1.79, z + d * Math.cos(theta))
       view.camera.lookAt(x, portrait ? 0.36 : 1.09, z)
       view.camera.setViewOffset(
         innerWidth,
         innerHeight,
         portrait ? 0 : -innerWidth * 0.155,
-        portrait ? innerHeight * 0.047 : 0,
+        portrait ? innerHeight * 0.093 : 0,
         innerWidth,
         innerHeight,
       )
@@ -77,17 +112,19 @@ async function init() {
     requestAnimationFrame(frame)
   }
   frame(prev)
+  $('loading').hidden = true
   $('go').textContent = stored ? 'เข้าเมืองต่อ' : 'เริ่มเล่น'
   $('go').disabled = false
   $('online').onchange = () => {
     $('privacy').hidden = !$('online').checked
+    if (account && account.role !== 'Player') selectAccount(account)
   }
   let entering = false
   $('enroll').onsubmit = async (e) => {
     e.preventDefault()
     const name = $('nickname').value.trim()
     if (!name) return $('nickname').focus()
-    const save = name === stored?.name && state.school === stored.school ? stored : null
+    let save = name === stored?.name && state.school === stored.school ? stored : null
     if (stored && !save && !confirm('เริ่มตัวละครใหม่แทนเซฟเดิมบนเครื่องนี้?')) return
     if (entering) return
     entering = true
@@ -103,6 +140,7 @@ async function init() {
         train,
         $,
         key,
+        account,
         save,
         profile: { ...state, name },
         online: $('online').checked,
@@ -118,6 +156,7 @@ async function init() {
   }
 }
 init().catch((e) => {
+  $('loading').hidden = true
   console.error(e)
   $('go').textContent = 'โหลดไม่สำเร็จ · ลองใหม่'
   $('go').disabled = false
