@@ -7,9 +7,25 @@ const { sin, cos, PI } = Math,
   V = T.Vector3
 export const uniforms = ['#1b76d6', '#ce3a2a', '#008474', '#834bb0']
 export async function loadPack() {
-  const response = await fetch('./world/sor279.bin?v=82')
-  if (!response.ok) throw Error('โหลดแผนที่ไม่สำเร็จ ' + response.status)
-  return JSON.parse(new TextDecoder().decode(gunzipSync(new Uint8Array(await response.arrayBuffer()))))
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), 25000)
+  try {
+    const url = new URL('world/sor279.bin?v=82', document.baseURI)
+    const response = await fetch(url, { signal: controller.signal, cache: 'no-cache' })
+    if (!response.ok) throw Error('โหลดแผนที่ไม่สำเร็จ HTTP ' + response.status)
+    const bytes = new Uint8Array(await response.arrayBuffer())
+    if (!bytes.length) throw Error('ไฟล์แผนที่ว่างเปล่า')
+    const data = JSON.parse(new TextDecoder().decode(gunzipSync(bytes)))
+    if (!data?.zones || !data?.tiles || !data?.models || !data?.meshes) {
+      throw Error('ข้อมูลแผนที่ไม่ครบหรือเวอร์ชันไม่ตรงกัน')
+    }
+    return data
+  } catch (error) {
+    if (error?.name === 'AbortError') throw Error('โหลดแผนที่เกิน 25 วินาที กรุณาตรวจสอบอินเทอร์เน็ต')
+    throw error
+  } finally {
+    clearTimeout(timeout)
+  }
 }
 
 // Combine the exported Blender parts without tessellating or decimating in JS.

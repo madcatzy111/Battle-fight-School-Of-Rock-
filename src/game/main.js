@@ -11,8 +11,22 @@ let stored
 try {
   stored = JSON.parse(localStorage.getItem(key))
 } catch {}
+function setLoading(status, hint = '') {
+  const label = $('loadingStatus')
+  const detail = $('loadingHint')
+  if (label) label.textContent = status
+  if (detail) detail.textContent = hint
+}
 async function init() {
-  const [db] = await Promise.all([loadPack(), document.fonts.ready])
+  setLoading('RIVERSIDE CITY / กำลังโหลดข้อมูลเมือง', 'กำลังอ่านแผนที่ 80×80…')
+  const [db] = await Promise.all([
+    loadPack(),
+    Promise.race([
+      document.fonts.ready,
+      new Promise((resolve) => setTimeout(resolve, 5000)),
+    ]),
+  ])
+  setLoading('RIVERSIDE CITY / กำลังสร้างโลก 3D', 'กำลังเตรียมโมเดล แสง และกล้อง…')
   const view = createView($('scene'), db)
   const state = {
     shoe: stored?.shoe || 0,
@@ -200,8 +214,17 @@ async function init() {
   }
 }
 init().catch((e) => {
-  $('loading').hidden = true
-  console.error(e)
-  $('go').textContent = 'โหลดไม่สำเร็จ · ลองใหม่'
+  console.error('[BATTLE FIGHT] game boot failed:', e)
+  const loading = $('loading')
+  loading.hidden = false
+  loading.innerHTML = `
+    <div style="max-width: min(90vw, 520px); padding: 24px; text-align: center">
+      <strong style="display:block;font-size:1.25rem;margin-bottom:10px">เปิดโลกเกมไม่สำเร็จ</strong>
+      <p style="opacity:.85;line-height:1.6;margin:0 0 16px">ระบบโหลดแผนที่หรือกราฟิกเกิดข้อผิดพลาด กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่</p>
+      <small style="display:block;opacity:.65;margin-bottom:18px;overflow-wrap:anywhere">${String(e?.message || e).slice(0, 180)}</small>
+      <button type="button" id="reloadGame" style="padding:12px 22px;border:1px solid #e5b95f;border-radius:10px;background:#182638;color:#fff;font:inherit">ลองโหลดเกมอีกครั้ง</button>
+    </div>`
+  $('reloadGame').onclick = () => window.location.reload()
+  $('go').textContent = 'โหลดระบบเกมไม่สำเร็จ'
   $('go').disabled = true
 })
