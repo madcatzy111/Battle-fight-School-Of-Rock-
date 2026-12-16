@@ -116,8 +116,14 @@ export default function WorldScene({
             const nx = dx / length;
             const nz = dz / length;
             const speed = 5.8;
-            x = THREE.MathUtils.clamp(x + nx * speed * dt, -10238, 10238);
-            z = THREE.MathUtils.clamp(z + nz * speed * dt, -10238, 10238);
+            const nextX = THREE.MathUtils.clamp(x + nx * speed * dt, -10238, 10238);
+            const nextZ = THREE.MathUtils.clamp(z + nz * speed * dt, -10238, 10238);
+            const blocked = (px: number, pz: number) => runtime.blockers.some(
+              ([cx, cz, halfX, halfZ]: [number, number, number, number]) =>
+                Math.abs(cx - px) < halfX + 0.8 && Math.abs(cz - pz) < halfZ + 0.8,
+            );
+            if (!blocked(nextX, z)) x = nextX;
+            if (!blocked(x, nextZ)) z = nextZ;
             angle = Math.atan2(nx, -nz);
             actor.root.rotation.y = angle;
           }
