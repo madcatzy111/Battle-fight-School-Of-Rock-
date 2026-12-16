@@ -324,3 +324,17 @@ test('Blender city grid does not substitute the expressway mesh for ordinary str
   assert.doesNotMatch(code,/add\('road' if (?:ix|iz) else 'express'/)
   assert.doesNotMatch(code,/add\('express',x-32,z\)/)
 })
+
+test('legacy at-grade express placements render with the normal street mesh', () => {
+  const code = readFileSync(new URL('../src/game/view.js', import.meta.url), 'utf8')
+  assert.ok(code.includes("const meshKey = key === 'express' ? 'road' : key"))
+  assert.ok(code.includes('new T.InstancedMesh(get(meshKey), mat, 112)'))
+})
+test('police capture persists jail state after relocating and stops same-frame AI', () => {
+  const code = readFileSync(new URL('../src/game/play.js', import.meta.url), 'utf8')
+  const travel = code.indexOf("travel(x + 52, z + (locked ? -16 : 2))")
+  const jail = code.indexOf('p.jail = Date.now() + 60000', travel)
+  const save = code.indexOf('saveGame()', jail)
+  assert.ok(travel >= 0 && jail > travel && save > jail)
+  assert.ok(code.includes('if (jailed()) return\n    for (const a of foes)'))
+})
