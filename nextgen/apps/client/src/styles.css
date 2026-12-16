@@ -40,3 +40,9 @@ h1 { margin: 14px 0 18px; font-size: clamp(46px,7vw,82px); line-height: .98; let
 .footer { display: flex; justify-content: space-between; gap: 12px; padding: 20px 0 4px; border-top: 1px solid rgba(255,255,255,.1); font-size: 9px; }
 @media (max-width:760px) { .shell { padding-right: 18px; padding-left: 18px; } .auth-layout { grid-template-columns: 1fr; gap: 28px; min-height: auto; padding: 48px 0 32px; } .hero-copy { max-width: 580px; } h1 { font-size: clamp(44px,12vw,68px); } .auth-card { width: 100%; max-width: 520px; margin: 0 auto; } }
 @media (max-width:420px) { .brand-mark { width: 42px; height: 42px; } .brand-copy strong { font-size: 16px; } .version { padding: 7px 8px; font-size: 8px; } .subtitle { font-size: 8px; } .footer { flex-direction: column; } }
+
+.character-create-form { display: grid; gap: 8px; margin-top: 15px; text-align: left; }
+.character-create-form label { margin-top: 5px; color: #d9deea; font-size: 12px; font-weight: 700; }
+.character-create-form input,.character-create-form select { width: 100%; min-height: 46px; padding: 0 12px; color: #fff; border: 1px solid rgba(255,255,255,.15); border-radius: 9px; outline: none; background: #202634; }
+.character-create-form select option { color: #fff; background: #202634; }
+.character-create-form input:focus,.character-create-form select:focus { border-color: #e8797b; box-shadow: 0 0 0 3px rgba(232,121,123,.13); }
