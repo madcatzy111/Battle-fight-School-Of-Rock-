@@ -48,6 +48,7 @@ const labels = {
   thai_restaurant: 'ร้านอาหารไทย',
   clothing_store: 'ร้านเสื้อผ้า',
   auto_garage: 'อู่ซ่อมรถ',
+  weapon_store: 'ร้านอาวุธ',
   junction: 'แยก',
   sala: 'ศาลาริมน้ำ',
   clock: 'หอนาฬิกา',
