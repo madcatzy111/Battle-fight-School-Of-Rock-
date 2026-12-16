@@ -1,102 +1,197 @@
-const registry = 'sor-local-v4'
-const accounts = () => JSON.parse(localStorage.getItem(registry) || '[]')
-async function verify(password, salt) {
-  const raw = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, [
-    'deriveBits',
+const SUPABASE_URL = 'https://gvizccnudfrhasflgsst.supabase.co'
+const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_UR0xZSNr3GTf2Grn_s1lSA_v2XBH-Aq'
+
+let clientPromise
+let activeAccount = null
+let roleCache = []
+
+async function supabase() {
+  if (!clientPromise) {
+    clientPromise = import('https://esm.sh/@supabase/supabase-js@2').then(({ createClient }) =>
+      createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+        auth: {
+          persistSession: true,
+          autoRefreshToken: true,
+          detectSessionInUrl: true,
+          storage: window.localStorage,
+        },
+      }),
+    )
+  }
+  return clientPromise
+}
+
+async function accountFromSession(client, session) {
+  if (!session?.user) return null
+  const user = session.user
+  const [{ data: roleRow }, { data: profile }] = await Promise.all([
+    client.from('user_roles').select('role').eq('user_id', user.id).maybeSingle(),
+    client.from('player_profiles').select('display_name').eq('user_id', user.id).maybeSingle(),
   ])
-  const key = await crypto.subtle.deriveBits(
-    { name: 'PBKDF2', salt: new Uint8Array(salt), iterations: 600000, hash: 'SHA-256' },
-    raw,
-    256,
-  )
-  return [...new Uint8Array(key)].map((b) => b.toString(16).padStart(2, '0')).join('')
+  const label = profile?.display_name || user.user_metadata?.display_name || user.email?.split('@')[0] || 'Player'
+  activeAccount = {
+    id: user.id,
+    user: label.slice(0, 18),
+    email: user.email || '',
+    role: roleRow?.role || 'Player',
+  }
+  roleCache = []
+  return activeAccount
 }
+
 export function roles(active) {
-  if (active?.role !== 'Owner') return []
-  return accounts()
-    .filter((a) => a.id !== active.id)
-    .map((a) => ({ id: a.id, user: a.user, role: a.role }))
+  return active?.role === 'Owner' ? roleCache : []
 }
-export function promote(active, id) {
-  if (active?.role !== 'Owner') return
-  const list = accounts(),
-    record = list.find((a) => a.id === id)
-  if (record && record.role !== 'Owner') {
-    record.role = record.role === 'Admin' ? 'Player' : 'Admin'
-    localStorage.setItem(registry, JSON.stringify(list))
-  }
-}
-export function login($, onChange) {
-  const dialog = $('account'),
-    form = $('loginform'),
-    error = $('accountError')
-  $('signin').onclick = () => {
-    error.textContent = ''
-    dialog.showModal()
-  }
-  $('recover').onclick = async () => {
-    const user = $('accountName').value.trim().toLowerCase(),
-      list = accounts(),
-      a = list.find((a) => a.user === user)
-    const token = prompt('กรอกรหัสกู้คืนที่ได้รับในเมนูตัวละคร')
-    if (!token) return
-    if (!a?.recovery || (await verify(token, a.salt)) !== a.recovery) {
-      error.textContent = 'รหัสกู้คืนไม่ถูกต้อง'
-      return
-    }
-    const pw = $('secret').value
-    if (pw.length < 8) {
-      error.textContent = 'กรอกรหัสใหม่ในช่องรหัสผ่านอย่างน้อย 8 ตัว แล้วกดลืมรหัสอีกครั้ง'
-      return
-    }
-    a.hash = await verify(pw, a.salt)
-    delete a.recovery
-    localStorage.setItem(registry, JSON.stringify(list))
-    form.reset()
-    error.textContent = 'เปลี่ยนรหัสแล้ว • เข้าสู่ระบบอีกครั้ง'
-  }
-  $('accountClose').onclick = () => dialog.close()
-  form.onsubmit = async (event) => {
-    event.preventDefault()
-    if (form.dataset.busy) return
-    form.dataset.busy = '1'
-    try {
-      const user = $('accountName').value.trim().toLowerCase(),
-        pw = $('secret').value
-      if (user.length < 3 || pw.length < 8) throw Error('ชื่ออย่างน้อย 3 ตัว • รหัสทดสอบอย่างน้อย 8 ตัว')
-      let a = accounts().find((k) => k.user === user)
-      if (event.submitter?.id === 'register') {
-        if (a) throw Error('มีชื่อบัญชีนี้แล้ว')
-        const salt = Array.from(crypto.getRandomValues(new Uint8Array(16))),
-          hash = await verify(pw, salt)
-        const list = accounts()
-        if (list.some((k) => k.user === user)) throw Error('มีชื่อบัญชีนี้แล้ว')
-        a = { salt, hash, user, id: crypto.randomUUID(), role: list.length ? 'Player' : 'Owner' }
-        list.push(a)
-        localStorage.setItem(registry, JSON.stringify(list))
-      } else if (!a || (await verify(pw, a.salt)) !== a.hash) throw Error('ชื่อหรือรหัสทดสอบไม่ตรงกัน')
-      form.reset()
-      dialog.close()
-      $('signin').textContent = a.user + ' · ' + a.role
-      onChange({ role: a.role, id: a.id, user: a.user })
-    } catch (e) {
-      error.textContent = e.message
-    } finally {
-      delete form.dataset.busy
-    }
-  }
+
+export async function promote(active, id) {
+  if (active?.role !== 'Owner' || !id) return false
+  // Role changes are intentionally server-controlled; never grant staff privileges in the browser.
+  return false
 }
 
 export async function recovery(account) {
-  if (!account) return
-  const a = accounts().find((v) => v.id === account.id)
-  if (!a) return
-  const token = crypto.randomUUID()
-  const hash = await verify(token, a.salt)
-  const list = accounts(),
-    target = list.find((v) => v.id === account.id)
-  if (!target || target.hash !== a.hash) return
-  target.recovery = hash
-  localStorage.setItem(registry, JSON.stringify(list))
-  prompt('คัดลอกรหัสกู้คืนเก็บไว้ส่วนตัว • ใช้ครั้งเดียวในเบราว์เซอร์นี้', token)
+  if (!account?.email) return
+  const client = await supabase()
+  const { error } = await client.auth.resetPasswordForEmail(account.email, {
+    redirectTo: window.location.href,
+  })
+  if (error) throw error
+}
+
+export function login($, onChange) {
+  const dialog = $('account')
+  const form = $('loginform')
+  const error = $('accountError')
+  const submitLogin = $('loginSubmit')
+  const register = $('register')
+  const recover = $('recover')
+  const close = $('accountClose')
+  const signout = $('accountLogout')
+  let busy = false
+  let client
+  let lastId = ''
+
+  const message = (text, isError = false) => {
+    error.textContent = text
+    error.dataset.kind = isError ? 'error' : 'info'
+  }
+  const setBusy = (value) => {
+    busy = value
+    submitLogin.disabled = value
+    register.disabled = value
+    recover.disabled = value
+    submitLogin.textContent = value ? 'กำลังดำเนินการ…' : 'เข้าสู่ระบบ'
+  }
+  const syncSession = async (session) => {
+    if (!session?.user) {
+      lastId = ''
+      activeAccount = null
+      roleCache = []
+      $('signin').textContent = 'เข้าสู่ระบบ / สมัครสมาชิก'
+      signout.hidden = true
+      onChange(null)
+      return
+    }
+    if (lastId === session.user.id) return
+    lastId = session.user.id
+    const account = await accountFromSession(client, session)
+    $('signin').textContent = account.email
+    signout.hidden = false
+    onChange(account)
+  }
+
+  $('signin').onclick = async () => {
+    message('')
+    if (activeAccount) {
+      $('accountStatus').textContent = 'เข้าสู่ระบบแล้ว: ' + activeAccount.email
+    } else {
+      $('accountStatus').textContent = 'เข้าสู่ระบบหรือสร้างบัญชีใหม่ด้วยอีเมล'
+    }
+    if (!dialog.open) dialog.showModal()
+  }
+  close.onclick = () => dialog.close()
+  signout.onclick = async () => {
+    if (!client) return
+    setBusy(true)
+    const { error: signoutError } = await client.auth.signOut()
+    setBusy(false)
+    if (signoutError) return message(signoutError.message, true)
+    message('ออกจากระบบแล้ว')
+  }
+
+  recover.onclick = async () => {
+    const email = $('accountEmail').value.trim()
+    if (!email) return message('กรอกอีเมลก่อนขอรีเซ็ตรหัสผ่าน', true)
+    setBusy(true)
+    try {
+      const { error: resetError } = await client.auth.resetPasswordForEmail(email, {
+        redirectTo: window.location.href,
+      })
+      if (resetError) throw resetError
+      message('ส่งลิงก์ตั้งรหัสผ่านใหม่ไปที่อีเมลแล้ว')
+    } catch (e) {
+      message(e.message || 'ส่งอีเมลรีเซ็ตรหัสผ่านไม่สำเร็จ', true)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  form.onsubmit = async (event) => {
+    event.preventDefault()
+    if (busy || !client) return
+    const email = $('accountEmail').value.trim().toLowerCase()
+    const password = $('secret').value
+    const isRegister = event.submitter?.id === 'register'
+    if (!email || password.length < 8) {
+      message('กรอกอีเมลที่ถูกต้องและรหัสผ่านอย่างน้อย 8 ตัวอักษร', true)
+      return
+    }
+    setBusy(true)
+    message('')
+    try {
+      if (isRegister) {
+        const { data, error: signupError } = await client.auth.signUp({
+          email,
+          password,
+          options: {
+            data: { display_name: email.split('@')[0].slice(0, 32) },
+            emailRedirectTo: window.location.href,
+          },
+        })
+        if (signupError) throw signupError
+        if (data.session) {
+          await syncSession(data.session)
+          dialog.close()
+          form.reset()
+        } else {
+          message('สมัครสมาชิกแล้ว กรุณาเปิดอีเมลเพื่อยืนยันบัญชีก่อนเข้าสู่ระบบ')
+        }
+      } else {
+        const { data, error: loginError } = await client.auth.signInWithPassword({ email, password })
+        if (loginError) throw loginError
+        await syncSession(data.session)
+        dialog.close()
+        form.reset()
+      }
+    } catch (e) {
+      message(e.message || 'ดำเนินการไม่สำเร็จ กรุณาลองอีกครั้ง', true)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  ;(async () => {
+    try {
+      client = await supabase()
+      client.auth.onAuthStateChange((_event, session) => {
+        queueMicrotask(() => syncSession(session).catch((e) => message(e.message, true)))
+      })
+      const { data, error: sessionError } = await client.auth.getSession()
+      if (sessionError) throw sessionError
+      await syncSession(data.session)
+    } catch (e) {
+      message('เชื่อมต่อระบบบัญชีไม่สำเร็จ: ' + (e.message || 'ตรวจสอบอินเทอร์เน็ต'), true)
+      $('signin').disabled = true
+    }
+  })()
 }
