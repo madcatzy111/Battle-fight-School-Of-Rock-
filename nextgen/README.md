@@ -2,7 +2,7 @@
 
 พื้นที่พัฒนาใหม่ของ BATTLE FIGHT: SCHOOL OF ROCK
 
-> สถานะ: Client foundation + Supabase Login/Register/Character list (alpha). ยังไม่ใช่เกม 3D ที่พร้อมเล่น
+> สถานะ: Alpha — Supabase Login/Register, Character list/create, Character Studio preview, authenticated MMO WebSocket session. ยังไม่ใช่เกม 3D ที่พร้อมเล่น
 
 ## เปิด Client ใหม่ในเครื่อง
 
@@ -34,17 +34,23 @@ npm run build
 - กู้คืน session เดิมและ sign out
 - ส่งลิงก์รีเซ็ตรหัสผ่าน
 - แสดงรายการตัวละครจากตาราง `characters` ของผู้เล่นที่เข้าสู่ระบบ
+- สร้างตัวละครผ่าน Supabase Edge Function `game-control`
+- Character Studio ปรับเพศ ทรงผม สีผม สีผิว ชุด และสีชุด พร้อมโมเดล Preview 3D ชั่วคราว
+- บันทึกรูปลักษณ์ผ่าน Edge Function โดยตรวจสอบเจ้าของตัวละครและ whitelist ค่า
+- เชื่อม WebSocket ไปยัง Dedicated MMO Worker หลังผู้เล่นกดเข้าเมืองเท่านั้น
+- Worker ตรวจสอบ JWT และยืนยัน character_id ที่ผู้เล่นเลือก แทนการสุ่มเลือกตัวละครล่าสุด
+- Durable Object ส่งสถานะตัวละครเริ่มต้น และ heartbeat สำหรับ player session
 - หน้า Login ไม่รอโหลด 3D renderer หรือแผนที่
 - Session restore มี timeout เพื่อไม่ให้หน้าจอค้างแบบไม่สิ้นสุด
 - หากยังไม่ตั้งค่า Supabase จะแสดงวิธีตั้งค่าแทนการเกิดหน้าว่าง
 
 ## สิ่งที่ยังไม่เปิดใช้งาน
 
-- สร้างตัวละครใหม่และปรับแต่งรูปลักษณ์
-- เลือกตัวละครแล้วเข้า 3D world
-- โหลดแผนที่ 80×80 และ background chunk streaming
-- เชื่อม Dedicated MMO WebSocket จาก Client ใหม่นี้
-- Deploy Preview ของ Client ใหม่
+- โมเดลตัวละครจริงพร้อม rig/animation (Preview ปัจจุบันเป็น mannequin ชั่วคราว)
+- ฉาก 3D ที่เล่นได้และการควบคุมตัวละครในเมือง
+- โหลดแผนที่ 80×80 และ background chunk streaming ใน Next Generation
+- ซิงก์ input/movement และ gameplay loop จาก Client ใหม่
+- Deploy Preview ของ Client ใหม่ และทดสอบการเชื่อมต่อ Supabase/Worker จริง
 
 ## เป้าหมายโครงสร้าง
 
