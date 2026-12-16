@@ -408,12 +408,12 @@ def transit():
     trim('silver',0,.39,2.47,1.77,.13,.16)
     trim('black',0,.35,-2.47,1.78,.14,.16)
     trim('black',0,.72,2.34,.69,.29,.09)
-    for (const side of [-1,1]) {
+    for side in [-1,1]:
         trim('silver',side*.98,1.24,.55,.16,.12,.28)
-        for (const z of [-.62,.62]) trim('silver',side*.99,1.02,z,.035,.06,.19)
+        for z in [-.62,.62]:
+            trim('silver',side*.99,1.02,z,.035,.06,.19)
         trim('black',side*1.01,.42,0,.07,.16,2.82)
         trim('red',side*.72,.91,-2.43,.36,.18,.1)
-    }
     trim('pearl',0,.51,2.51,.56,.14,.045)
     trim('pearl',0,.51,-2.51,.56,.14,.045)
     vehicle_interior(1.34,2.35)
@@ -433,10 +433,9 @@ def transit():
     trim('black',0,.34,2.52,1.8,.15,.18)
     trim('black',0,.34,-2.52,1.8,.15,.18)
     trim('silver',0,.67,2.46,.78,.27,.08)
-    for (const side of [-1,1]) {
+    for side in [-1,1]:
         trim('steel',side*1.04,1.25,.52,.2,.13,.3)
         trim('black',side*.84,.86,-1.9,1.55,.13,.35)
-    }
     trim('pearl',0,.55,2.57,.55,.16,.045)
     trim('pearl',0,.55,-2.57,.55,.16,.045)
     vehicle_interior(1.2,2.08)
