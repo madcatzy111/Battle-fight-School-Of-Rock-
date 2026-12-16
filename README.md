@@ -26,7 +26,7 @@
 
 ## บัญชีผู้เล่นและตัวแก้ไข
 
-เกมรองรับบัญชีอีเมลและรหัสผ่านผ่าน Supabase Auth เมื่อกำหนด `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` และ `VITE_SUPABASE_OWNER_USER_ID` ใน environment ก่อน build (ดู `.env.example`). เปิด Email provider ใน Supabase Auth และเพิ่ม URL ของ GitHub Pages ในรายการ Redirect URLs. ผู้สร้างจะได้สิทธิ์ Owner เฉพาะเมื่อ Auth user ID ตรงกับ `VITE_SUPABASE_OWNER_USER_ID`; ห้ามกำหนด Owner จากชื่อเล่นหรือ metadata ที่ผู้เล่นแก้เอง
+เกมรองรับบัญชีอีเมลและรหัสผ่านผ่าน Supabase Auth เมื่อกำหนด `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` และ `VITE_SUPABASE_OWNER_USER_ID` ใน environment ก่อน build (ดู `.env.example`). เปิด Email provider ใน Supabase Auth และเพิ่ม URL ของ GitHub Pages ในรายการ Redirect URLs. วิธีตั้งค่า: สมัครบัญชีผู้สร้างและยืนยันอีเมลก่อน จากนั้นคัดลอก UUID ของบัญชีจาก Supabase Dashboard → Authentication → Users ไปใส่ใน `VITE_SUPABASE_OWNER_USER_ID`; ตั้งค่าทั้งสามตัวเป็น GitHub Actions Variables ของ repository เพื่อให้ workflow สร้างหน้าเกมด้วยค่าชุดเดียวกัน. ผู้สร้างจะได้สิทธิ์ Owner เฉพาะเมื่อ Auth user ID ตรงกับ UUID นี้; ห้ามกำหนด Owner จากชื่อเล่นหรือ metadata ที่ผู้เล่นแก้เอง และห้ามใส่ Service Role Key ลงในเว็บ
 
 หากยังไม่ตั้งค่า Supabase เกมจะใช้บัญชีทดสอบในเครื่องตามเดิม โดยข้อมูลบัญชีและเซฟอยู่ใน localStorage ของเบราว์เซอร์ การล้างข้อมูลเว็บไซต์ทำให้ข้อมูลในเครื่องหาย แม้ใช้บัญชีอีเมลแล้ว เซฟเกมยังเป็น local save ไม่ใช่ cloud save และการเชื่อมต่อผู้เล่นยังเป็น P2P/ตัวกลางทดสอบ ไม่ใช่ MMO server-authoritative
 
