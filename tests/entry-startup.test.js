@@ -49,15 +49,16 @@ test('world load failures preserve login and expose a map retry action', async (
   assert.match(source, /\$\('retryWorld'\)\.onclick = \(\) =>/)
 })
 
-test('the spawn area streams asynchronously and only then enables game entry', async () => {
+test('the spawn area streams in the background without blocking game entry', async () => {
   const source = await readFile(new URL('../src/game/main.js', import.meta.url), 'utf8')
-  const stream = source.indexOf('await view.stream(player.root.position.x, player.root.position.z, true)')
-  const ready = source.indexOf('worldReady = true', stream)
+  const ready = source.indexOf('worldReady = true')
+  const stream = source.indexOf('void view.stream(player.root.position.x, player.root.position.z, true)')
+  assert.notEqual(ready, -1)
   assert.notEqual(stream, -1)
-  assert.ok(ready > stream)
+  assert.ok(stream > ready, 'entry is enabled before background spawn streaming completes')
+  assert.doesNotMatch(source, /await view\.stream\(player\.root\.position\.x, player\.root\.position\.z, true\)/)
   assert.match(source, /requestAnimationFrame\(frame\)/)
 })
-
 test('Supabase startup has bounded waits and a recoverable account state', async () => {
   const source = await readFile(new URL('../src/game/account.js', import.meta.url), 'utf8')
   assert.match(source, /withTimeout\(supabase\(\), 12000/)
