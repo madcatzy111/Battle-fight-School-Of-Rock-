@@ -18,6 +18,18 @@ function setLoading(status, hint = '') {
   if (detail) detail.textContent = hint
 }
 async function init() {
+  // Bind account controls immediately; authentication must not wait for the 80×80 world pack.
+  $('go').disabled = true
+  $('go').textContent = 'กำลังตรวจสอบบัญชี…'
+  let applyAccount = null
+  let pendingAccount
+  login($, (nextAccount) => {
+    if (applyAccount) applyAccount(nextAccount)
+    else pendingAccount = nextAccount
+  })
+  // The full-screen splash sits above the entry UI (z-index: 40). Hide it now
+  // so Login/Register remain tappable while the large world pack loads.
+  $('loading').hidden = true
   setLoading('RIVERSIDE CITY / กำลังโหลดข้อมูลเมือง', 'กำลังอ่านแผนที่ 80×80…')
   // Fonts are decorative; do not block world loading while the browser fetches them.
   const db = await loadPack()
@@ -110,8 +122,9 @@ async function init() {
     update()
   }
   $('go').disabled = true
-  $('go').textContent = 'กำลังตรวจสอบบัญชี…'
-  login($, selectAccount)
+  applyAccount = selectAccount
+  if (pendingAccount !== undefined) selectAccount(pendingAccount)
+  $('go').textContent = account ? (stored ? 'เข้าเมืองต่อ' : 'เริ่มเล่น') : 'เข้าสู่ระบบก่อน'
   update()
   // Populate the spawn-area meshes before revealing the entry screen.
   // Without this first stream the camera renders an empty scene until Start is pressed.
