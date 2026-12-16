@@ -427,7 +427,7 @@ test('firearm users hold an aiming stance and receive recoil animation', () => {
 test('story waves use a timed boss camera intro and freeze combat during the shot', () => {
   const code = readFileSync(new URL('../src/game/play.js', import.meta.url), 'utf8')
   assert.ok(code.includes("intro = { until: t + (boss ? 3.4 : 1.55), target: introTarget }"))
-  assert.ok(code.includes('cam.lookAt(target.x, 1.25, target.z)'))
+  assert.ok(code.includes('cam.lookAt(target.x, targetY + 1.25, target.z)'))
   assert.ok(code.includes('if (intro) {'))
   assert.ok(code.includes("message.classList.add('story-intro')"))
 })
