@@ -107,7 +107,7 @@ function Building({ type, x, z, width, depth, height }: {
 function Zone({ gx, gz, detail }: {gx:number;gz:number;detail:'full'|'mid'}) {
  const [cx,cz]=zoneCenter(gx,gz), info=getZoneInfo(cx,cz)
  const groundColor=info.kind==='rural'?'#54764a':info.kind==='coastal'?'#a89b76':info.kind==='campus'?'#617b50':'#65704f'
- const cityBuildings=useMemo(()=>buildingsForZone(gx,gz,info.kind),[gx,gz,info.kind])
+ const cityBuildings=useMemo(()=>buildingsForZone(gx,gz,info.kind).slice(0,detail==='full'?16:6),[gx,gz,info.kind,detail])
  const props=useMemo(()=>{
   const result=[]
   const treeCount=detail==='full'?4:2
