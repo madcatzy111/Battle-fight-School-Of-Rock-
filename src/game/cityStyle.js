@@ -20,3 +20,13 @@ export function cityStyle(city, seed = 0) {
     lamp: palette.lamps[Math.abs(seed) % palette.lamps.length],
   }
 }
+
+// City-specific building massing; roads and natural features stay dimensionally stable.
+const CITY_MASSING = [[.94,1.12],[.88,1.35],[1.20,.82],[.92,1.48],[1.16,.76],[1.08,1.06],[.91,1.22],[1.12,.90]];
+export function buildingScale(city, seed=0, kind='building') {
+ if (['road','express','junction','canal','sea','riverwalk','tree','lamp'].includes(kind)) return [1,1,1];
+ const index=Number.isInteger(city)?((city%8)+8)%8:0;
+ const [width,height]=CITY_MASSING[index];
+ const v=(Math.abs(seed)%9)/40;
+ return [width+v,height+v*.65,width+v];
+}
