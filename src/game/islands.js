@@ -184,7 +184,7 @@ export function hitPower(p, enemyLevel, kick) {
   const bonus =
     (p.gear ? 3 + Math.min(10, p.mods[p.gear] || 0) * 1.25 : 0) +
     (p.gear === 'ดาวหาง R' ? 3 : p.gear === 'โนวา X' ? 2 : 0)
-  const gap = Math.max(0, enemyLevel - p.level - Math.floor(p.training / 5))
+  const gap = Math.max(0, enemyLevel - (p.combatLevel || p.level || 1) - Math.floor(p.training / 5))
   return Math.max(
     1,
     Math.round(((kick ? 10 : 8) + p.training * 0.48 + p.power * 0.6 + bonus) / (1 + gap * 1.24)),
