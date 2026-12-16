@@ -1539,11 +1539,11 @@ def infrastructure():
         trim('cream',s*5.42,4.82,0,.42,.64,240)
         line('steel',(s*5.42,5.18,-120),(s*5.42,5.18,120),.12)
     for z in [-96,-48,0,48,96]:
-        line('concrete',(0,0,z),(0,4.42,z),.52)
-        part('pad','concrete',0,.22,z,2.1,.44,2.1)
+        line('mortar',(0,0,z),(0,4.42,z),.52)
+        part('pad','mortar',0,.22,z,2.1,.44,2.1)
     # A separate 64 m rising ramp joins a short approach road to the deck.
     model('highway_ramp')
-    ramp_angle=-atan(4.5/64.0)
+    ramp_angle=-math.atan(4.5/64.0)
     part('slab','asphalt',0,2.25,0,10.8,.36,64,ramp_angle)
     for s in [-1,1]:
         line('steel',(s*5.35,.65,-32),(s*5.35,4.98,32),.12)
