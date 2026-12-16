@@ -45,6 +45,7 @@ export async function connectToMmo(
   let timeout: number | undefined;
   let initialPacket: MmoPacket | null = null;
   let intentionalClose = false;
+  let authenticated = false;
 
   const cleanup = () => {
     if (heartbeat !== undefined) window.clearInterval(heartbeat);
@@ -84,6 +85,7 @@ export async function connectToMmo(
         if (!settled) {
           settled = true;
           initialPacket = packet;
+          authenticated = true;
           cleanup();
           resolve(packet);
           onPacket(packet);
@@ -104,7 +106,7 @@ export async function connectToMmo(
       if (!settled) {
         settled = true;
         reject(new Error(event.reason || 'เซิร์ฟเวอร์ปิดการเชื่อมต่อก่อนยืนยันตัวละคร'));
-      } else if (!intentionalClose) {
+      } else if (authenticated && !intentionalClose) {
         onDisconnect(event.reason || 'การเชื่อมต่อกับเซิร์ฟเวอร์สิ้นสุดแล้ว');
       }
     });
