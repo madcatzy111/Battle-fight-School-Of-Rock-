@@ -25,6 +25,10 @@ export const cars = {
   sport: ['รุ้งไฟ RS', 8900, 46, '95'],
   runner: ['มรกต X', 9900, 43, '95'],
   patrol: ['คราม V8', 11800, 48, 'ดีเซล'],
+  police_car: ['รถตำรวจ', 12500, 42, '95'],
+  ambulance: ['รถพยาบาล', 14500, 38, 'ดีเซล'],
+  delivery_van: ['รถส่งพัสดุ', 5100, 29, 'ดีเซล'],
+  tow_truck: ['รถยกและรถลาก', 10800, 26, 'ดีเซล'],
 }
 export const exclusive = ['runner', 'patrol']
 export const tokens = ['ผลึกแสง', 'ไม้ฝึก', 'มีดพลังงาน', 'ดาบอรุณ', 'โนวา X', 'ดาวหาง R']
@@ -53,6 +57,12 @@ const WEAPON_MODELS = {
   'ผลึกแสง': 'weapon_crystal',
   ไม้ฝึก: 'weapon_bat',
   'มีดพลังงาน': 'weapon_knife',
+  'กระบองช่าง': 'weapon_bat',
+  'ค้อนช่างกล': 'weapon_hammer',
+  'สนับมือเหล็ก': 'weapon_knuckles',
+  'ดาบพลังงาน': 'weapon_energy_blade',
+  'โซ่ช่างกล': 'weapon_chain',
+  'ไม้คิว': 'weapon_staff',
   ดาบอรุณ: 'weapon_energy_blade',
   'โนวา X': 'weapon_energy_blade',
   'ดาวหาง R': 'weapon_energy_blade',

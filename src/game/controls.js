@@ -27,6 +27,7 @@ export function bind($, g) {
     KeyQ: g.wheel,
     KeyC: g.cover,
     KeyR: g.rage,
+    KeyB: g.ultimate,
   }
   window.addEventListener('keydown', (e) => {
     if (panel.open || $('chat').open || $('wheel').open || document.body.classList.contains('editing'))
@@ -75,6 +76,7 @@ export function bind($, g) {
   $('wheelBtn').onclick = g.wheel
   $('hideBtn').onclick = g.cover
   $('burstBtn').onclick = g.rage
+  $('specialBtn').onclick = g.ultimate
   $('exitWheel').onclick = () => $('wheel').close()
   $('wheel').onclose = cancel
   $('menuBtn').onclick = () => g.menu(0)
