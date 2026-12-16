@@ -2,6 +2,15 @@ const SUPABASE_URL = 'https://gvizccnudfrhasflgsst.supabase.co'
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_UR0xZSNr3GTf2Grn_s1lSA_v2XBH-Aq'
 
 let clientPromise
+function withTimeout(promise, ms, label) {
+  let timer
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(label)), ms)
+    }),
+  ]).finally(() => clearTimeout(timer))
+}
 let activeAccount = null
 let roleCache = []
 const saveQueues = new Map()
@@ -189,8 +198,12 @@ export function login($, onChange) {
       return
     }
     if (lastId === session.user.id) return
+    const account = await withTimeout(
+      accountFromSession(client, session),
+      15000,
+      'ตรวจสอบโปรไฟล์เกิน 15 วินาที กรุณาลองเข้าสู่ระบบอีกครั้ง',
+    )
     lastId = session.user.id
-    const account = await accountFromSession(client, session)
     $('signin').textContent = account.email
     $('accountStatus').textContent = 'เข้าสู่ระบบแล้ว: ' + account.email
     signout.hidden = false
@@ -234,7 +247,15 @@ export function login($, onChange) {
 
   form.onsubmit = async (event) => {
     event.preventDefault()
-    if (busy || !client) return
+    if (busy) return
+    if (!client) {
+      try {
+        client = await withTimeout(supabase(), 12000, 'เชื่อมต่อระบบบัญชีเกิน 12 วินาที กรุณาตรวจสอบอินเทอร์เน็ต')
+      } catch (e) {
+        message(e.message || 'ระบบบัญชียังไม่พร้อม กรุณาลองใหม่', true)
+        return
+      }
+    }
     const email = $('accountEmail').value.trim().toLowerCase()
     const password = $('secret').value
     const isRegister = event.submitter?.id === 'register'
@@ -285,7 +306,7 @@ export function login($, onChange) {
 
   ;(async () => {
     try {
-      client = await supabase()
+      client = await withTimeout(supabase(), 12000, 'โหลดระบบบัญชีเกิน 12 วินาที')
       client.auth.onAuthStateChange((event, session) => {
         if (event === 'PASSWORD_RECOVERY') {
           passwordRecovery = true
@@ -297,10 +318,17 @@ export function login($, onChange) {
         }
         queueMicrotask(() => syncSession(session).catch((e) => message(e.message, true)))
       })
-      const { data, error: sessionError } = await client.auth.getSession()
+      const { data, error: sessionError } = await withTimeout(
+        client.auth.getSession(),
+        10000,
+        'ตรวจสอบเซสชันเกิน 10 วินาที',
+      )
       if (sessionError) throw sessionError
       await syncSession(data.session)
     } catch (e) {
+      // Keep the entry controls usable when auth is slow; the sign-in form can retry.
+      if (!activeAccount) onChange(null)
+      $('accountStatus').textContent = 'ระบบบัญชีกำลังตอบสนองช้า สามารถลองเข้าสู่ระบบใหม่ได้'
       message('เชื่อมต่อระบบบัญชีไม่สำเร็จ: ' + (e.message || 'ตรวจสอบอินเทอร์เน็ต'), true)
     }
   })()
