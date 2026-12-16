@@ -21,6 +21,29 @@ test('20 × 20 districts of 4 × 4 linked zones, eight destinations and four cam
     assert.ok(x - 160 >= -10240 && x + 96 <= 10240 && z - 160 >= -10240 && z + 96 <= 10240)
   }
 })
+test('building footprints stay outside reserved road corridors after rotation', () => {
+  const roads = [-160, -96, -32, 32]
+  assert.equal(db.world.roadKeepoutHalfWidth, 5.25)
+  assert.ok(Number.isInteger(db.world.roadClearanceSkips))
+  for (const tileName of ['zone0v0', 'highway0']) {
+    assert.ok(db.tiles[tileName])
+    for (const [key, x, z, rotation, scale] of db.tiles[tileName]) {
+      const anchor = db.anchors[key]
+      if (!anchor) continue
+      const localX = anchor[1] * 0.5 * scale
+      const localZ = anchor[0] * 0.5 * scale
+      const c = Math.abs(Math.cos(rotation))
+      const q = Math.abs(Math.sin(rotation))
+      const halfX = c * localX + q * localZ
+      const halfZ = q * localX + c * localZ
+      for (const road of roads) {
+        assert.ok(Math.abs(x - road) >= halfX + 5.25 - 1e-6, key + ' overlaps a vertical road')
+        assert.ok(Math.abs(z - road) >= halfZ + 5.25 - 1e-6, key + ' overlaps a horizontal road')
+      }
+    }
+  }
+})
+
 test('all inventory weapons resolve to distinct Blender 3D game props', () => {
   const expected = {
     Colt: 'weapon_pistol',
@@ -64,7 +87,7 @@ test('Riverside has a grade-separated highway interchange and denser urban infil
   assert.ok(!interchange.some(([key]) => key === 'express'))
   assert.equal(db.tiles.zone0v0.filter(([key]) => key === 'urban_infill_shop').length, 4)
   assert.ok(db.models.urban_infill_shop)
-  assert.equal(db.world.revision, 6)
+  assert.equal(db.world.revision, 7)
 })
 
 test('every instance resolves to finite full-resolution indexed mesh data and PBR material', () => {
@@ -283,7 +306,7 @@ test('all streaming cells belong to one district and resolve via both navigation
   assert.equal(new Set(db.districts.flatMap((d) => d.cells)).size, 6400)
   for (const d of db.districts) assert.equal(d.cells.length, 16)
   assert.deepEqual([world.originX, world.originZ, world.maxX, world.maxZ], [-10240, -10240, 10240, 10240])
-  assert.equal(db.world.revision, 6)
+  assert.equal(db.world.revision, 7)
   assert.equal(db.world.islands.length, 8)
   for (const [index, cell] of db.zones.entries()) {
     const [, x, z] = cell
