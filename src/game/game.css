@@ -295,7 +295,6 @@ small,
 }
 #area,
 #warning,
-#use,
 #keys,
 #message,
 #combo {
@@ -416,7 +415,11 @@ small,
   right: 76px;
 }
 #use {
-  bottom: 76px;
+  bottom: 220px;
+  right: var(--pad);
+  left: auto;
+  translate: none;
+  max-width: 250px;
   background: #ffd373;
   color: #1a202b;
   padding: 7px 15px;
@@ -590,9 +593,10 @@ nav button {
     bottom: 16px;
   }
   #use {
-    bottom: 23px;
+    bottom: 205px;
+    right: 12px;
     font-size: 13px;
-    max-width: 42%;
+    max-width: 46%;
   }
 }
 @media (max-height: 590px) and (orientation: landscape) {
@@ -682,7 +686,8 @@ nav button {
   }
   #use {
     bottom: 191px;
-    max-width: 84%;
+    right: 12px;
+    max-width: 48%;
     white-space: nowrap;
   }
   #message {
