@@ -658,6 +658,7 @@ export function createView(canvas, db) {
     renderer,
     weather,
     dispose() {
+      streamGeneration++
       window.removeEventListener('resize', resize)
       window.removeEventListener('orientationchange', resize)
       window.visualViewport?.removeEventListener('resize', resize)
