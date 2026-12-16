@@ -794,3 +794,24 @@ body {
 #loading[hidden] {
   display: none !important;
 }
+
+
+/* Keep the entry/login feedback visible while the large city streams in the background. */
+#worldStatus {
+  color: #d5e0eb;
+  font-size: 12px;
+  line-height: 1.5;
+  min-height: 1.5em;
+  margin: 10px 0 0;
+  text-shadow: 0 1px 5px #07111f;
+}
+#retryWorld {
+  margin-top: 8px;
+  padding: 8px 13px;
+  border: 1px solid var(--amber);
+  color: #fff3d7;
+  background: #17263a;
+}
+#retryWorld[hidden] {
+  display: none !important;
+}
