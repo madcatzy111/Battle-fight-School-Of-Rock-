@@ -1,4 +1,5 @@
 import { readWorldGrid, zoneAt } from './worldGrid.js'
+import { cityStyle } from './cityStyle.js'
 import * as T from 'three'
 import { gunzipSync } from 'three/examples/jsm/libs/fflate.module.js'
 
@@ -449,11 +450,12 @@ export function createView(canvas, db) {
           }
           const bounds = pools[key].geometry.boundingSphere.clone().applyMatrix4(tr)
           const seed = Math.abs(Math.round(a * 331 + b * 73 + city * 53))
+          const district = cityStyle(city, seed)
           const hue = anchor?.length
             ? new T.Color().setHSL(
-                ([0.1, 0.47, 0.03, 0.55, 0.23, 0.51, 0.74, 0.62][city] + (seed % 7) * 0.032) % 1,
-                0.41,
-                0.78,
+                district.hue,
+                district.saturation,
+                district.lightness,
               )
             : key === 'tree'
               ? new T.Color().setHSL(0.19 + (seed % 17) / 180, 0.38, 0.79)
