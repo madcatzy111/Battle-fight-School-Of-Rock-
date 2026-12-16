@@ -7,7 +7,7 @@ const { sin, cos, PI } = Math,
   V = T.Vector3
 export const uniforms = ['#1b76d6', '#ce3a2a', '#008474', '#834bb0']
 export async function loadPack() {
-  const response = await fetch('./world/sor279.bin?v=80')
+  const response = await fetch('./world/sor279.bin?v=200')
   if (!response.ok) throw Error('โหลดแผนที่ไม่สำเร็จ ' + response.status)
   return JSON.parse(new TextDecoder().decode(gunzipSync(new Uint8Array(await response.arrayBuffer()))))
 }
@@ -191,7 +191,50 @@ export function createView(canvas, db) {
     if (!cache.has(id)) cache.set(id, geometry(db, key, shirt, hair, palette))
     return cache.get(id)
   }
+  function proceduralWeapon(key) {
+    const root = new T.Group()
+    const dark = new T.MeshStandardMaterial({ color: 0x222932, metalness: 0.72, roughness: 0.34 })
+    const steel = new T.MeshStandardMaterial({ color: 0x87939d, metalness: 0.86, roughness: 0.24 })
+    const polymer = new T.MeshStandardMaterial({ color: 0x171b20, roughness: 0.72 })
+    const box = (size, position, material) => {
+      const part = new T.Mesh(new T.BoxGeometry(...size), material)
+      part.position.set(...position)
+      part.castShadow = true
+      root.add(part)
+      return part
+    }
+    const barrel = (radius, length, position, material = steel) => {
+      const part = new T.Mesh(new T.CylinderGeometry(radius, radius, length, 12), material)
+      part.rotation.x = Math.PI / 2
+      part.position.set(...position)
+      part.castShadow = true
+      root.add(part)
+      return part
+    }
+    if (key === 'weapon_rpg') {
+      barrel(0.155, 1.42, [0, 0.02, 0], steel)
+      barrel(0.205, 0.16, [0, 0.02, 0.67], dark)
+      barrel(0.17, 0.12, [0, 0.02, -0.72], steel)
+      box([0.22, 0.28, 0.34], [0, -0.22, -0.28], polymer)
+      box([0.1, 0.34, 0.16], [0, -0.24, 0.2], dark)
+      box([0.28, 0.045, 0.16], [0, 0.2, -0.12], steel)
+    } else if (key === 'weapon_minigun') {
+      box([0.36, 0.38, 0.72], [0, 0, -0.12], dark)
+      box([0.22, 0.28, 0.35], [0, -0.29, -0.28], polymer)
+      for (let i = 0; i < 6; i++) {
+        const angle = (Math.PI * 2 * i) / 6
+        barrel(0.046, 1.02, [Math.cos(angle) * 0.13, Math.sin(angle) * 0.13, 0.58], steel)
+      }
+      barrel(0.24, 0.12, [0, 0, 0.68], dark)
+    } else {
+      box([0.22, 0.2, 0.82], [0, 0, 0], dark)
+      box([0.16, 0.32, 0.22], [0, -0.2, -0.2], polymer)
+      barrel(0.06, 0.62, [0, 0.02, 0.62], steel)
+    }
+    return root
+  }
   function mesh(key, shirt, hair, palette) {
+    if (key.startsWith('weapon_') && !db.models[key]) return proceduralWeapon(key)
     const ob = new T.Mesh(get(key, shirt, hair, palette), mat)
     ob.castShadow = ob.receiveShadow = true
     return ob
@@ -332,9 +375,9 @@ export function createView(canvas, db) {
       line.forEach(([a, b], j) => {
         if (Math.hypot(a - x, b - z) > 76) return
         const platform = mesh('platform'),
-          steps = mesh('stair')
+          steps = mesh('station_stairs')
         platform.position.set(a - 4, 0, b)
-        steps.position.set(a - 4, 0, b + 17.8)
+        steps.position.set(a - 4, 0, b)
         rails.add(platform, steps)
         nearby.push({ type: 'station', name: 'บันไดสถานี', city: i, stop: j, x: a - 4, z: b + 23.8 })
         const board = sign('S' + (j + 1) + ' • ' + db.towns[i], 'station')
