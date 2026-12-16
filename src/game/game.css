@@ -745,3 +745,34 @@ nav button {
   from { transform: scale(.72) translateY(8px); opacity:.35; }
   to { transform: scale(1) translateY(0); opacity:1; }
 }
+
+
+/* Mobile browser viewport and orientation sizing */
+html,
+body {
+  width: 100%;
+  height: 100%;
+  min-height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+#scene,
+#start,
+#hud,
+#loading {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  max-width: 100vw;
+  max-height: 100dvh;
+}
+#scene {
+  display: block;
+}
+@supports (padding: env(safe-area-inset-bottom)) {
+  #hud {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
