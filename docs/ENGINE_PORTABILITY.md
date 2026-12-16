@@ -26,14 +26,14 @@ The live browser game is a Three.js/WebGL runtime. Keep it playable while extrac
 
 | Bundle | Target |
 |---|---:|
-| Core runtime, UI, audio and shared shaders | 180-260 MB |
-| Riverside + shared city kit | 450-650 MB |
-| Other cities and rural regions | 450-700 MB |
-| Characters, NPCs, monsters and animations | 180-260 MB |
-| Vehicles, weapons and equipment | 120-180 MB |
-| Audio, radio and voice assets | 100-160 MB |
-| Optional high-resolution texture/4K packs | 200-300 MB |
-| **Total target** | **1.68-2.51 GB** |
+| Core runtime, UI, audio and shared shaders | 180-250 MB |
+| Riverside + shared city kit | 420-580 MB |
+| Other cities and rural regions | 380-560 MB |
+| Characters, NPCs, monsters and animations | 160-220 MB |
+| Vehicles, weapons and equipment | 110-160 MB |
+| Audio, radio and voice assets | 100-150 MB |
+| Optional high-resolution texture/4K packs | 150-250 MB |
+| **Total target** | **1.50-2.17 GB** |
 
 Use a small initial web download (target 150-250 MB), then stream zone packs and optional HD texture packs. Legacy devices should receive low-resolution textures, fewer particles, reduced shadows, capped draw distance and simplified post-processing. Do not force a 4K texture pack onto phones or old PCs.
 
