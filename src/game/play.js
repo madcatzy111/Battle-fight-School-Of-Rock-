@@ -1679,6 +1679,8 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       checkpoints,
       warned: false,
       passenger: null,
+      storage: { x: clamp(x + 22, -10220, 10220), z: clamp(z + 18, -10220, 10220) },
+      returnPoint: { x: clamp(pickup[0], -10220, 10220), z: clamp(pickup[1], -10220, 10220) },
     }
     if (career.mode === 'heist') clear(foes)
     panel.close()
@@ -1692,8 +1694,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     const career = CAREER_BY_ID[active.id]
     if (!career) return
     if (active.passenger) erase(active.passenger)
-    if (career.mode === 'woodcutting' || career.mode === 'farming' || career.mode === 'mining' ||
-        career.mode === 'fruit' || career.mode === 'planting' || career.mode === 'fishing')
+    if (career.mode !== 'woodcutting' && ['farming','mining','fruit','planting','fishing'].includes(career.mode))
       p.resources += Math.max(1, active.completedCycles)
     if (career.mode === 'craft') p.items.push('ภาพวาด')
     const reward = careerPayout(career, Math.max(1, active.completedCycles), 1)
@@ -1831,31 +1832,50 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
         // Kept as a transport contract; the route uses the same pickup/drop-off handshake.
       } else if (job.mode === 'heist') {
         // The heist stage machine above handles infiltration, combat and escape.
+      } else if (job.mode === 'woodcutting' && job.stage === 'storage') {
+        if (d < 4 && !ride) {
+          p.resources++
+          job.completedCycles++
+          if (job.completedCycles >= job.cycles) {
+            completeCareerJob()
+          } else {
+            job.stage = 'work'
+            job.x = clamp(job.returnPoint.x + (job.completedCycles % 2 ? 6 : -6), -10220, 10220)
+            job.z = clamp(job.returnPoint.z + (job.completedCycles % 2 ? -4 : 5), -10220, 10220)
+            notice('เก็บท่อนไม้เข้าคลังแล้ว • กลับไปตัดต้นถัดไป (' + job.completedCycles + '/' + job.cycles + ')')
+          }
+        }
       } else if (['woodcutting', 'farming', 'craft', 'mechanic', 'mining', 'fruit', 'planting', 'fishing'].includes(job.mode)) {
         if (d < 4 && !ride) {
           job.done += dt
           if (job.done >= job.duration) {
             job.done = 0
-            job.completedCycles++
-            if (['woodcutting', 'farming', 'mining', 'fruit', 'planting', 'fishing'].includes(job.mode))
-              p.resources++
-            if (job.completedCycles >= job.cycles) {
-              completeCareerJob()
+            if (job.mode === 'woodcutting') {
+              job.stage = 'storage'
+              job.x = job.storage.x
+              job.z = job.storage.z
+              notice('ตัดไม้เสร็จ • ถือท่อนไม้สองมือไปเก็บที่คลัง')
             } else {
-              const actions = {
-                woodcutting: 'ตัดไม้สำเร็จ • เก็บท่อนไม้แล้วกลับไปตัดต้นถัดไป',
-                farming: 'เก็บผลผลิต • ไปยังแปลงถัดไป',
-                mining: 'ขุดแร่ได้ • ย้ายไปจุดขุดถัดไป',
-                fruit: 'เก็บผลไม้ได้ • เลือกต้นถัดไป',
-                planting: 'ปลูกแปลงนี้แล้ว • ไปแปลงถัดไป',
-                fishing: 'ได้ปลาแล้ว • หย่อนเบ็ดรอบต่อไป',
-                mechanic: 'ซ่อมงานย่อยเสร็จ • รับคันถัดไป',
-                craft: 'สร้างชิ้นงานแล้ว • ทำขั้นตอนต่อไป',
+              job.completedCycles++
+              if (['farming', 'mining', 'fruit', 'planting', 'fishing'].includes(job.mode))
+                p.resources++
+              if (job.completedCycles >= job.cycles) {
+                completeCareerJob()
+              } else {
+                const actions = {
+                  farming: 'เก็บผลผลิต • ไปยังแปลงถัดไป',
+                  mining: 'ขุดแร่ได้ • ย้ายไปจุดขุดถัดไป',
+                  fruit: 'เก็บผลไม้ได้ • เลือกต้นถัดไป',
+                  planting: 'ปลูกแปลงนี้แล้ว • ไปแปลงถัดไป',
+                  fishing: 'ได้ปลาแล้ว • หย่อนเบ็ดรอบต่อไป',
+                  mechanic: 'ซ่อมงานย่อยเสร็จ • รับคันถัดไป',
+                  craft: 'สร้างชิ้นงานแล้ว • ทำขั้นตอนต่อไป',
+                }
+                notice(actions[job.mode] + ' (' + job.completedCycles + '/' + job.cycles + ')')
+                const shift = job.completedCycles % 2 ? 5 : -5
+                job.x = clamp(job.x + shift, -10220, 10220)
+                job.z = clamp(job.z + (job.completedCycles % 2 ? -4 : 6), -10220, 10220)
               }
-              notice(actions[job.mode] + ' (' + job.completedCycles + '/' + job.cycles + ')')
-              const shift = job.completedCycles % 2 ? 5 : -5
-              job.x = clamp(job.x + shift, -10220, 10220)
-              job.z = clamp(job.z + (job.completedCycles % 2 ? -4 : 6), -10220, 10220)
             }
           }
         }
