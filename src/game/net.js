@@ -1,159 +1,136 @@
-import { cleanState } from './packet.js'
-function loopback(onData, notice) {
-  let id = '',
-    status = 'Local',
-    role = ''
-  const ws = new WebSocket('ws://127.0.0.1:9011')
-  ws.onclose = () => {
-    status = 'ออฟไลน์'
-    role = ''
-    notice('สิ้นสุดการเชื่อมต่อในเครื่อง')
-  }
-  ws.onmessage = (e) => {
-    const packet = JSON.parse(e.data)
-    if (packet.id) {
-      id = packet.id
-      role = packet.role
-      status = 'Local #' + id + ' ' + role
-    }
-    if (packet.notice) notice(packet.notice)
-    if (packet.msg) onData(packet.from, packet.msg)
-  }
-  return {
-    get status() {
-      return status
-    },
-    get id() {
-      return id
-    },
-    get role() {
-      return role
-    },
-    send(msg) {
-      if (ws.readyState === 1 && ws.bufferedAmount < 32768) ws.send(JSON.stringify(msg))
-    },
-  }
-}
+import { accessToken } from './account.js'
 
-// One public discovery ID. The first browser holds the relay; clients re-elect on loss.
-export function lobby(onData, notice) {
-  if (import.meta.env.VITE_LOCAL_RELAY === '1' && ['localhost', '127.0.0.1'].includes(location.hostname))
-    return loopback(onData, notice)
-  const host = 'sor-madcatzy111-campus-05',
-    links = new Map()
-  let peer,
-    owner = false,
-    serial = 0,
-    retry,
-    status = 'กำลังเชื่อมต่อ',
-    attempts = 0
-  const forward = (packet, except) => {
-    for (const [id, link] of links)
-      if (id !== except && link.open && link.bufferSize < 12) {
-        try {
-          link.send(packet)
-        } catch {}
-      }
-  }
+export function lobby(onData, notice, getPosition = () => ({ x: 0, z: 0 })) {
+  let socket = null
+  let id = ''
+  let status = 'กำลังเชื่อมต่อเซิร์ฟเวอร์'
+  let attempts = 0
+  let retry = null
+  let refreshTimer = null
+  let closed = false
+  let authenticated = false
+
+  const endpoint = import.meta.env.VITE_MMO_SERVER_URL || 'https://battle-fight-mmo.madcatzy111.workers.dev'
   const api = {
-    get status() {
-      return status
+    get status() { return status },
+    get id() { return id },
+    send(state) {
+      if (!authenticated || socket?.readyState !== WebSocket.OPEN || socket.bufferedAmount > 32768) return
+      try { socket.send(JSON.stringify({ type: 'input', state })) } catch {}
     },
-    get id() {
-      return peer?.id || ''
-    },
-    send(msg) {
-      forward({ from: peer?.id, msg })
+    close() {
+      closed = true
+      clearTimeout(retry)
+      clearInterval(refreshTimer)
+      socket?.close(1000, 'Client closed')
     },
   }
-  function later() {
-    if (retry) return
-    status = 'ออฟไลน์ · เชื่อมใหม่'
-    if (++attempts > 5) {
-      status = 'ออฟไลน์'
-      notice('เชื่อม P2P ไม่สำเร็จ เล่นคนเดียวได้')
+
+  function scheduleReconnect(message) {
+    authenticated = false
+    id = ''
+    clearInterval(refreshTimer)
+    status = 'ออฟไลน์ · กำลังเชื่อมใหม่'
+    if (message) notice(message)
+    if (closed || retry || attempts >= 12) {
+      if (attempts >= 12) {
+        status = 'ออฟไลน์'
+        notice('เชื่อมต่อ MMO Server ไม่สำเร็จ กรุณาลองใหม่ภายหลัง')
+      }
       return
     }
-    retry = setTimeout(
-      () => {
-        retry = null
-        start(true)
-      },
-      2000 + Math.random() * 3500,
-    )
+    const delay = Math.min(15000, 1000 * (2 ** attempts)) + Math.random() * 350
+    attempts++
+    retry = setTimeout(() => {
+      retry = null
+      connect()
+    }, delay)
   }
-  function wire(c, token) {
-    if (token !== serial || links.size >= 7) {
-      c.close()
+
+  async function connect() {
+    if (closed) return
+    if (!endpoint) {
+      status = 'ยังไม่ได้ตั้งค่า MMO Server'
+      notice('เซิร์ฟเวอร์ออนไลน์ยังไม่พร้อมใช้งาน • ต้องตั้งค่า VITE_MMO_SERVER_URL')
       return
     }
-    let last = 0
-    c.on('open', () => {
-      if (token !== serial || links.size >= 7) {
-        c.close()
+    try {
+      const token = await accessToken()
+      if (!token) {
+        status = 'กรุณาเข้าสู่ระบบ'
+        notice('เข้าสู่ระบบก่อนเชื่อมต่อเมืองออนไลน์')
         return
       }
-      links.set(c.peer, c)
-      attempts = 0
-      status = 'P2P'
-    })
-    c.on('data', (packet) => {
-      if (token !== serial || !links.has(c.peer) || !packet || typeof packet !== 'object') return
-      if (owner && performance.now() - last < 24) return
-      last = performance.now()
-      const from = owner ? c.peer : packet.from,
-        m = packet.msg
-      if (typeof from !== 'string' || from === peer.id || from.length > 80) return
-      const safe = cleanState(m)
-      if (!safe) return
-      if (owner) forward({ from, msg: safe }, from)
-      onData(from, safe)
-    })
-    function closed() {
-      if (token !== serial) return
-      links.delete(c.peer)
-      if (!owner) later()
-    }
-    c.on('close', closed)
-    c.on('error', closed)
-    setTimeout(() => {
-      if (!c.open && token === serial && !owner) later()
-    }, 12000)
-  }
-  async function start(elect) {
-    const token = ++serial
-    links.clear()
-    peer?.destroy()
-    try {
-      const { Peer } = await import('peerjs')
-      const opts = import.meta.env.VITE_PEER_HOST
-        ? { host: import.meta.env.VITE_PEER_HOST, port: 9000, secure: false, config: { iceServers: [] } }
-        : {}
-      owner = elect
-      peer = elect ? new Peer(host, opts) : new Peer(opts)
-      peer.on('open', () => {
-        if (token !== serial) return
-        if (owner) {
-          status = 'P2P · โฮสต์'
+      const base = new URL(endpoint)
+      base.protocol = base.protocol === 'https:' ? 'wss:' : base.protocol === 'http:' ? 'ws:' : base.protocol
+      base.pathname = '/ws'
+      base.search = ''
+      const position = getPosition() || { x: 0, z: 0 }
+      const shard = Math.floor((Number(position.x) || 0) / 2048) + '_' + Math.floor((Number(position.z) || 0) / 2048)
+      base.searchParams.set('shard', shard)
+      status = 'กำลังเชื่อมต่อ MMO Server'
+      socket = new WebSocket(base.toString())
+      socket.addEventListener('open', () => {
+        socket.send(JSON.stringify({ type: 'auth', token, spawn: position }))
+      })
+      socket.addEventListener('message', (event) => {
+        let packet
+        try { packet = JSON.parse(event.data) } catch { return }
+        if (packet.type === 'auth_required') return
+        if (packet.type === 'auth_error') {
+          notice(packet.message || 'ยืนยันตัวตนไม่สำเร็จ')
+          socket.close(4003, 'Authentication failed')
+          return
+        }
+        if (packet.type === 'auth_ok') {
+          id = String(packet.id || '')
+          authenticated = !!id
           attempts = 0
-        } else wire(peer.connect(host, { serialization: 'json', reliable: true }), token)
+          status = 'MMO Server · ออนไลน์'
+          clearInterval(refreshTimer)
+          refreshTimer = setInterval(async () => {
+            if (socket?.readyState !== WebSocket.OPEN || !authenticated) return
+            try {
+              const nextToken = await accessToken()
+              if (nextToken) socket.send(JSON.stringify({ type: 'refresh', token: nextToken }))
+            } catch {}
+          }, 45000)
+          for (const player of packet.players || []) {
+            if (player?.id && player.state) onData(String(player.id), player.state)
+          }
+          notice('เชื่อมต่อเซิร์ฟเวอร์กลางแล้ว')
+          return
+        }
+        if (packet.type === 'self' && packet.state) {
+          onData('__self__', packet.state)
+          return
+        }
+        if ((packet.type === 'state' || packet.type === 'joined') && packet.from && packet.state) {
+          onData(String(packet.from), packet.state)
+          return
+        }
+        if (packet.type === 'left' && packet.from) {
+          onData(String(packet.from), null)
+          return
+        }
+        if (packet.type === 'combat') {
+          notice((packet.critical ? 'CRITICAL HIT! ' : 'HIT! ') + '-' + packet.damage + ' • COMBO ' + packet.chain)
+        }
       })
-      peer.on('connection', (c) => {
-        if (owner) wire(c, token)
-        else c.close()
+      socket.addEventListener('close', (event) => {
+        authenticated = false
+        clearInterval(refreshTimer)
+        if (closed || event.code === 1000) return
+        scheduleReconnect(event.code === 4003 ? 'การยืนยันบัญชีไม่ผ่าน' : '')
       })
-      peer.on('error', (e) => {
-        if (token !== serial) return
-        if (e.type === 'unavailable-id' && elect) start(false)
-        else if (!owner || !links.size) later()
+      socket.addEventListener('error', () => {
+        status = 'เครือข่าย MMO ขัดข้อง'
       })
-      peer.on('disconnected', () => {
-        if (token === serial) later()
-      })
-    } catch {
-      later()
+    } catch (error) {
+      scheduleReconnect(error?.message || 'เชื่อมต่อ MMO Server ไม่สำเร็จ')
     }
   }
-  start(true)
+
+  connect()
   return api
 }

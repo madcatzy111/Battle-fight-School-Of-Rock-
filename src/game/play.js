@@ -134,7 +134,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     noticeTimer = setTimeout(() => ($('message').hidden = true), 2850)
     if (panel.open) $('title').textContent = text
   }
-  const net = online ? lobby(receive, notice) : null
+  const net = online ? lobby(receive, notice, () => ({ x: p.x, z: p.z })) : null
   const liveCanvas = $('art'),
     brush = liveCanvas.getContext('2d')
   function artwork(fraction) {
@@ -775,6 +775,25 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     item,
   })
   function receive(id, m) {
+    if (id === '__self__') {
+      if (!m) return
+      const correction = Math.hypot((Number(m.x) || 0) - p.x, (Number(m.z) || 0) - p.z)
+      if (correction > 2.5) {
+        p.x = m.x
+        p.z = m.z
+      } else {
+        p.x += ((Number(m.x) || 0) - p.x) * 0.24
+        p.z += ((Number(m.z) || 0) - p.z) * 0.24
+      }
+      p.hp = Math.max(0, Math.min(p.maxHp || 220, Number(m.hp) || 0))
+      return
+    }
+    if (!m) {
+      const departed = peers.get(id)
+      if (departed) erase(departed)
+      peers.delete(id)
+      return
+    }
     let a = peers.get(id)
     if (a && a.signature !== [...m.look, m.outfit, m.hair, m.headset].join()) {
       erase(a)

@@ -121,6 +121,13 @@ export async function saveCharacter(account, snapshot, schools = []) {
   }
 }
 
+export async function accessToken() {
+  const client = await supabase()
+  const { data, error } = await client.auth.getSession()
+  if (error) throw error
+  return data.session?.access_token || ''
+}
+
 export async function gameControl(payload) {
   const client = await supabase()
   const { data, error } = await client.functions.invoke('game-control', { body: payload })
