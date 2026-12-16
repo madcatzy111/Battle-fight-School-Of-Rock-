@@ -18,3 +18,5 @@ Checked 17 December 2026 against GitHub main.
 7. Run unit, integration, load, mobile and deployment tests before publishing a production build.
 
 This document is a verified status and delivery checklist, not a claim that these features are implemented.
+## Source integration note
+The supplied V0.8.2 archive contains a more advanced relay with missions and Google identity verification than the older GitHub main. Avoid overwriting the newer archive with the earlier branch's relay. Merge the archive in a dedicated integration change and rerun tests before deployment.
