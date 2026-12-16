@@ -220,6 +220,33 @@ Deno.serve(async (req: Request) => {
         position: { x, y: 0, z, district: 'Riverside City' }, updated_at: now.toISOString(),
       }).eq('id', character.id).eq('user_id', user.id)
         .select('id,level,experience,currency,premium_currency,bank_balance').single())
+      const aliases = {
+        weapon_pistol: 'Colt', weapon_revolver: 'ลูกโม่', weapon_rifle: 'M4A1',
+        weapon_shotgun: 'Shotgun', weapon_smg: 'Uzi', weapon_rpg: 'RPG',
+        weapon_minigun: 'Minigun', weapon_sniper: 'Sniper', weapon_bat: 'ไม้เบสบอล',
+        weapon_grenade: 'ระเบิด', weapon_molotov: 'ระเบิดขวด', weapon_knuckles: 'สนับมือ',
+        weapon_crystal: 'ผลึกแสง', weapon_knife: 'มีดพลังงาน', weapon_energy_blade: 'ดาบอรุณ',
+      }
+      const savedItems = Array.isArray(snapshot.items) ? snapshot.items : []
+      const itemCounts = new Map<string, number>()
+      for (const item of savedItems) itemCounts.set(String(item), (itemCounts.get(String(item)) || 0) + 1)
+      const ownedVehicles = new Set(Array.isArray(snapshot.owned) ? snapshot.owned : [])
+      const grants = await must(admin.from('player_inventory').select('id,sku,quantity')
+        .eq('user_id', user.id).eq('source', 'admin_grant'))
+      for (const grant of grants) {
+        const isVehicle = ['school_bus','police_bike'].includes(grant.sku)
+        const itemName = aliases[grant.sku] || grant.sku
+        const available = isVehicle
+          ? (ownedVehicles.has(grant.sku) ? 1 : 0)
+          : Math.max(0, itemCounts.get(itemName) || 0)
+        const keep = Math.min(Number(grant.quantity), available)
+        if (keep <= 0) {
+          await must(admin.from('player_inventory').delete().eq('id', grant.id).eq('user_id', user.id))
+        } else {
+          if (keep !== Number(grant.quantity)) await must(admin.from('player_inventory').update({ quantity: keep }).eq('id', grant.id).eq('user_id', user.id))
+          if (!isVehicle) itemCounts.set(itemName, Math.max(0, available - keep))
+        }
+      }
       const cashDelta = cash - Number(character.currency)
       const bankDelta = bank - Number(character.bank_balance)
       if (cashDelta) await must(admin.from('economy_ledger').insert({
@@ -376,7 +403,7 @@ Deno.serve(async (req: Request) => {
 
     if (['grant_item','grant_weapon','grant_vehicle'].includes(action)) {
       const sku = String(body.sku || '').trim()
-      const quantity = Math.max(1, Math.min(100000, Math.floor(Number(body.quantity) || 1)))
+      const quantity = Math.max(1, Math.min(action === 'grant_vehicle' ? 1 : 100, Math.floor(Number(body.quantity) || 1)))
       if (!/^[a-z0-9_-]{2,80}$/i.test(sku)) return fail('รหัสไอเทมไม่ถูกต้อง')
       const character = await must(admin.from('characters').select('id').eq('user_id', targetId)
         .order('updated_at', { ascending: false }).limit(1).maybeSingle())
