@@ -350,9 +350,11 @@ export function createView(canvas, db) {
   const rails = new T.Group()
   scene.add(rails)
   let lastX = 1e8,
-    lastZ = 1e8
-  function stream(x, z, force = false) {
+    lastZ = 1e8,
+    streamGeneration = 0
+  async function stream(x, z, force = false) {
     if (!force && Math.hypot(lastX - x, lastZ - z) < 5) return
+    const generation = ++streamGeneration
     lastX = x
     lastZ = z
     roads.length = instances.length = blockers.length = nearby.length = 0
@@ -391,7 +393,13 @@ export function createView(canvas, db) {
       for (let i = Math.max(0, gx - 1); i <= Math.min(world.columns - 1, gx + 1); i++) {
         const [zone, cx, cz, city] = db.zones[j * world.columns + i]
         if (Math.abs(cx - x) > 289 || Math.abs(cz - z) > 289) continue
+        let processedTiles = 0
         for (const [key, dx, dz, r, s, sign, solid] of db.tiles[zone]) {
+          if (generation !== streamGeneration) return
+          if (++processedTiles % 64 === 0) {
+            await new Promise((resolve) => requestAnimationFrame(resolve))
+            if (generation !== streamGeneration) return
+          }
           const a = cx + dx,
             b = cz + dz,
             dist = Math.hypot(a - x, b - z)
