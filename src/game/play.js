@@ -33,6 +33,8 @@ import { uniforms, pose } from './view.js'
 import { bind } from './controls.js'
 import { lobby } from './net.js'
 import { sound } from './sound.js'
+import { advanceCombo, comboDamage, specialMove, ENEMY_ARCHETYPES } from './combat.js'
+import { CAREER_JOBS, CAREER_BY_ID, careerCategoryLabel, careerPayout } from './careers.js'
 import {
   attend,
   canDuel,
@@ -78,11 +80,17 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
   const hairTones = ['#382332', '#134c79', '#9a452a', '#342144', '#142326']
   const places = db.sites,
     home = () => db.spawns[Math.min(p.lastTown, p.open)][p.spawn || 0],
-    v = new Vector3()
+    v = new Vector3(),
+    cameraTarget = new Vector3(),
+    cameraLook = new Vector3()
   const distance = (o) => hypot(p.x - o.x, p.z - o.z)
   let theta = 1.248,
-    tilt = 0.188,
-    zoom = 5.85,
+    tilt = 0.23,
+    zoom = 7.1,
+    cameraMode = 0,
+    lastMoveName = '',
+    lastMoveRank = 'D',
+    specialUntil = 0,
     targetAngle = PI,
     angle = PI,
     mode = 0,
