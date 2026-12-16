@@ -434,21 +434,22 @@ export function createView(canvas, db) {
             }
           }
           if (!road && key !== 'skygarden' && dist > (small ? 51 : 66)) continue
+          const meshKey = key === 'express' ? 'road' : key
           const tr = new T.Matrix4()
             .makeRotationY(r)
             .scale(new V(s, s, s))
             .setPosition(a, 0, b)
-          if (['canal', 'road', 'express', 'junction'].includes(key)) roads.push([key, tr])
-          if (!pools[key]) {
-            const group = new T.InstancedMesh(get(key), mat, 112)
+          if (['canal', 'road', 'express', 'junction'].includes(key)) roads.push([meshKey, tr])
+          if (!pools[meshKey]) {
+            const group = new T.InstancedMesh(get(meshKey), mat, 112)
             group.frustumCulled = false
             group.castShadow = !road
             group.receiveShadow = true
             group.instanceMatrix.setUsage(T.DynamicDrawUsage)
-            pools[key] = group
+            pools[meshKey] = group
             scene.add(group)
           }
-          const bounds = pools[key].geometry.boundingSphere.clone().applyMatrix4(tr)
+          const bounds = pools[meshKey].geometry.boundingSphere.clone().applyMatrix4(tr)
           const seed = Math.abs(Math.round(a * 331 + b * 73 + city * 53))
           const district = cityStyle(city, seed)
           const hue = anchor?.length
@@ -460,7 +461,7 @@ export function createView(canvas, db) {
             : key === 'tree'
               ? new T.Color().setHSL(0.19 + (seed % 17) / 180, 0.38, 0.79)
               : null
-          instances.push({ key, tr, bounds, road, dist, hue })
+          instances.push({ key: meshKey, tr, bounds, road, dist, hue })
         }
       }
   }
