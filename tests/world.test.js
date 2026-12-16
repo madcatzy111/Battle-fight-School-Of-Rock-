@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { gunzipSync } from 'node:zlib'
 import { readFileSync } from 'node:fs'
-import { initial, attend, lesson, gain, validState, canDuel } from '../src/game/rules.js'
+import { initial, attend, lesson, gain, validState, canDuel, beginJail, isJailed, jailRemaining } from '../src/game/rules.js'
 const db = JSON.parse(gunzipSync(readFileSync(new URL('../public/world/sor279.bin', import.meta.url))))
 
 test('20 × 20 districts of 4 × 4 linked zones, eight destinations and four campuses', () => {
@@ -77,6 +77,57 @@ test('carry surplus XP, filter malformed state and respect teams', () => {
   assert.ok(canDuel({ ...a, mode: 2 }, { ...a, team: 1, mode: 2 }))
   assert.ok(!canDuel({ ...a, mode: 3 }, { ...a, mode: 3, school: 1 }))
 })
+test('firearm inventory items resolve to firearm meshes instead of bottle placeholders', () => {
+  const expected = {
+    Colt: 'weapon_pistol',
+    'Glock 17': 'weapon_pistol',
+    ลูกโม่: 'weapon_revolver',
+    M4A1: 'weapon_rifle',
+    M16: 'weapon_rifle',
+    Shotgun: 'weapon_shotgun',
+    'Combat Shotgun': 'weapon_shotgun',
+    Uzi: 'weapon_smg',
+    'Mini Uzi': 'weapon_smg',
+    RPG: 'weapon_rpg',
+    Minigun: 'weapon_minigun',
+    Sniper: 'weapon_sniper',
+  }
+  for (const [item, model] of Object.entries(expected)) assert.equal(prop(item), model)
+  for (const model of [
+    'weapon_pistol',
+    'weapon_revolver',
+    'weapon_rifle',
+    'weapon_shotgun',
+    'weapon_smg',
+    'weapon_sniper',
+  ]) assert.ok(db.models[model], 'missing packed firearm model: ' + model)
+  assert.equal(prop('ขวด'), 'bottle')
+  assert.notEqual(prop('Colt'), 'bottle')
+})
+
+test('arrest reliably enters and leaves a timed jail state', () => {
+  const p = { jail: 0, red: 4, hp: 25, maxHp: 220, sp: 12 }
+  assert.equal(beginJail(p, 10_000, 60_000), 70_000)
+  assert.deepEqual([p.red, p.hp, p.sp], [0, 220, 100])
+  assert.ok(isJailed(p, 69_999))
+  assert.equal(jailRemaining(p, 65_500), 4_500)
+  assert.equal(jailRemaining(p, 70_001), 0)
+  assert.ok(!isJailed(p, 70_000))
+})
+
+test('V20 generator fills rural plots and separates highway and station access', () => {
+  const generator = readFileSync(new URL('../blender/2_79/build_world_assets.py', import.meta.url), 'utf8')
+  const renderer = readFileSync(new URL('../src/game/view.js', import.meta.url), 'utf8')
+  assert.ok(generator.includes('elif not water and not open_square:'))
+  assert.ok(generator.includes("('rural_wood_house','บ้านสวน')"))
+  assert.ok(generator.includes("part('slab','asphalt',0,5.02,0,10,.193,54.03)"))
+  assert.ok(generator.includes("part('slab','asphalt',0,2.42,0,10.8,.34,27,-.18)"))
+  assert.ok(generator.includes("add('road_approach'"))
+  assert.ok(db.models.station_stairs)
+  assert.ok(renderer.includes("steps = mesh('station_stairs')"))
+  assert.ok(renderer.includes('steps.position.set(a - 4, 0, b)'))
+})
+
 test('authoring script uses only direct 2.79 data APIs', () => {
   const code = readFileSync(new URL('../blender/2_79/build_world_assets.py', import.meta.url), 'utf8')
   assert.doesNotMatch(code, /bpy[.]ops|active_object/)
@@ -107,6 +158,7 @@ import {
   cars,
   refill,
   route,
+  prop,
 } from '../src/game/islands.js'
 import { loot, shop } from '../src/game/rules.js'
 test('every college is in starting district, accessible to its own first-year students', () => {
