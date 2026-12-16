@@ -1185,6 +1185,13 @@ def city_service_props():
     trim('silver',0,.157,.205,.055,.035,.055)
     trim('black',0,.157,-.19,.052,.04,.055)
     part('bodywork','black',0,-.21,-.105,.12,.22,.16,.16)
+    # Slide serrations, front/rear sights, accessory rail and a defined trigger guard.
+    for i in range(5):
+        trim('black',-.087+i*.043,.153,-.035,.018,.025,.13)
+    trim('silver',0,.172,.17,.045,.035,.065)
+    trim('black',0,.17,-.18,.05,.035,.06)
+    trim('steel',0,-.035,.235,.075,.045,.12)
+    trim('black',0,-.075,-.205,.13,.035,.07)
     line('steel',(-.052,-.075,-.015),(-.052,-.155,.10),.025)
     line('steel',(-.052,-.155,.10),(.052,-.155,.10),.025)
     line('steel',(.052,-.155,.10),(.052,-.075,-.015),.025)
@@ -1197,6 +1204,13 @@ def city_service_props():
     line('steel',(-.07,-.06,-.02),(-.07,-.16,.12),.025)
     line('steel',(-.07,-.16,.12),(.07,-.16,.12),.025)
     line('steel',(.07,-.16,.12),(.07,-.06,-.02),.025)
+    # Cylinder face, ejector rod, hammer and grip panels.
+    for i in range(6):
+        a=pi*i/3
+        orb('black',.105*cos(a),-.01+.105*sin(a),.115,.026,.026,.026)
+    trim('silver',0,.17,-.035,.09,.045,.09)
+    line('steel',(0,.12,-.17),(0,.22,-.25),.035)
+    trim('black',0,-.13,-.12,.13,.12,.16)
     model('weapon_smg')
     part('bodywork','black',0,0,0,.18,.18,.72)
     part('bodywork','steel',0,.015,.23,.2,.2,.18)
@@ -1206,6 +1220,13 @@ def city_service_props():
     trim('steel',0,.12,.28,.08,.12,.22)
     part('bodywork','black',0,-.2,.12,.12,.25,.16,.12)
     trim('silver',0,.145,-.19,.12,.06,.07)
+    # Folding stock, handguard ribs, top rail and raised iron sights.
+    trim('black',0,-.035,-.49,.14,.18,.3)
+    for i in range(5):
+        trim('steel',0,.115,.16+i*.075,.22,.035,.035)
+    trim('steel',0,.145,.31,.045,.08,.07)
+    trim('steel',0,.145,.67,.045,.08,.07)
+    trim('black',0,-.21,.28,.19,.1,.22)
     model('weapon_rifle')
     part('bodywork','black',0,0,0,.19,.2,1.12)
     part('bodywork','steel',0,.025,.45,.17,.15,.38)
@@ -1217,6 +1238,13 @@ def city_service_props():
     part('bodywork','black',0,-.22,.12,.14,.3,.2,.1)
     trim('steel',0,.205,-.08,.16,.07,.11)
     trim('black',0,.205,.47,.14,.07,.11)
+    # Stock butt plate, optic, charging handle and textured handguard.
+    trim('black',0,-.015,-.57,.21,.24,.12)
+    trim('steel',0,.235,.08,.22,.1,.24)
+    trim('black',0,.29,.08,.13,.13,.16)
+    trim('silver',.12,.07,-.08,.06,.06,.16)
+    for i in range(6):
+        trim('steel',0,.135,.18+i*.085,.225,.025,.035)
     line('steel',(-.07,-.1,-.03),(-.07,-.19,.12),.026)
     line('steel',(-.07,-.19,.12),(.07,-.19,.12),.026)
     line('steel',(.07,-.19,.12),(.07,-.1,-.03),.026)
@@ -1228,6 +1256,12 @@ def city_service_props():
     part('bodywork','steel',0,-.075,.12,.12,.11,.68)
     part('bodywork','black',0,-.19,.22,.15,.29,.19,.12)
     trim('silver',0,.15,.55,.1,.055,.1)
+    # Pump grip grooves, shell carrier and a reinforced buttstock.
+    for i in range(6):
+        trim('steel',0,-.095,-.17+i*.085,.145,.035,.035)
+    trim('black',0,-.02,-.55,.2,.24,.16)
+    for i in range(4):
+        trim('warning',.115,-.16,-.19+i*.09,.035,.07,.045)
     model('weapon_sniper')
     part('bodywork','navy',0,0,0,.19,.19,1.4)
     trim('steel',0,.18,.1,.2,.14,.48)
@@ -1238,6 +1272,11 @@ def city_service_props():
     line('steel',(-.14,-.1,.1),(-.14,-.48,.36),.035)
     line('steel',(.14,-.1,.1),(.14,-.48,.36),.035)
     trim('silver',0,.3,.12,.12,.07,.6)
+    # Long-range optic, bolt handle, cheek rest and adjustable stock.
+    trim('black',0,.32,.13,.22,.16,.43)
+    trim('steel',0,.4,.13,.16,.07,.27)
+    trim('black',0,.23,-.43,.22,.19,.3)
+    line('steel',(.13,.08,-.13),(.23,.08,-.13),.035)
     model('weapon_rpg')
     part('bodywork','black',0,0,0,.31,.31,1.48)
     part('bodywork','steel',0,.02,.62,.36,.36,.31)
@@ -1246,6 +1285,12 @@ def city_service_props():
     trim('steel',0,.22,-.22,.27,.12,.22)
     line('steel',(-.23,.12,-.34),(-.23,.48,-.12),.045)
     line('steel',(.23,.12,-.34),(.23,.48,-.12),.045)
+    # Rear shoulder rest, foregrip, heat shield bands and carrying handle.
+    trim('black',0,-.22,-.55,.3,.2,.22)
+    trim('steel',0,.29,.05,.12,.08,.38)
+    for i in range(4):
+        trim('steel',0,.18,-.35+i*.22,.33,.035,.045)
+    trim('black',0,-.25,.3,.18,.32,.18)
     model('weapon_minigun')
     part('bodywork','black',0,0,0,.39,.39,.58)
     for i in range(6):
@@ -1256,6 +1301,10 @@ def city_service_props():
     trim('black',0,-.31,-.05,.19,.48,.22)
     trim('black',0,-.23,.34,.24,.26,.25)
     trim('silver',0,.32,.05,.19,.12,.24)
+    # Ammunition feed housing and reinforced front grip.
+    trim('steel',.25,-.08,.15,.15,.2,.34)
+    trim('black',-.25,-.08,.15,.15,.2,.34)
+    trim('black',0,-.42,.28,.17,.22,.22)
     model('weapon_bat')
     part('rod','wood',0,0,0,.12,.12,1.12)
     orb('woodlight',0,.02,.51,.16,.12,.21)
