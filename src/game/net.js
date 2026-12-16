@@ -6,8 +6,9 @@ export function lobby(onData, notice, getPosition = () => ({ x: 0, z: 0 })) {
   let status = 'กำลังเชื่อมต่อเซิร์ฟเวอร์'
   let attempts = 0
   let retry = null
+  let refreshTimer = null
   let closed = false
-  let authenticated = false\n  let refreshTimer = null
+  let authenticated = false
 
   const endpoint = import.meta.env.VITE_MMO_SERVER_URL
   const api = {
@@ -20,6 +21,7 @@ export function lobby(onData, notice, getPosition = () => ({ x: 0, z: 0 })) {
     close() {
       closed = true
       clearTimeout(retry)
+      clearInterval(refreshTimer)
       socket?.close(1000, 'Client closed')
     },
   }
@@ -27,6 +29,7 @@ export function lobby(onData, notice, getPosition = () => ({ x: 0, z: 0 })) {
   function scheduleReconnect(message) {
     authenticated = false
     id = ''
+    clearInterval(refreshTimer)
     status = 'ออฟไลน์ · กำลังเชื่อมใหม่'
     if (message) notice(message)
     if (closed || retry || attempts >= 12) {
@@ -66,9 +69,9 @@ export function lobby(onData, notice, getPosition = () => ({ x: 0, z: 0 })) {
       const shard = Math.floor((Number(position.x) || 0) / 2048) + '_' + Math.floor((Number(position.z) || 0) / 2048)
       base.searchParams.set('shard', shard)
       status = 'กำลังเชื่อมต่อ MMO Server'
-      socket = new WebSocket(base)
+      socket = new WebSocket(base.toString())
       socket.addEventListener('open', () => {
-        socket.send(JSON.stringify({ type: 'auth', token }))
+        socket.send(JSON.stringify({ type: 'auth', token, spawn: position }))
       })
       socket.addEventListener('message', (event) => {
         let packet
@@ -84,6 +87,14 @@ export function lobby(onData, notice, getPosition = () => ({ x: 0, z: 0 })) {
           authenticated = !!id
           attempts = 0
           status = 'MMO Server · ออนไลน์'
+          clearInterval(refreshTimer)
+          refreshTimer = setInterval(async () => {
+            if (socket?.readyState !== WebSocket.OPEN || !authenticated) return
+            try {
+              const nextToken = await accessToken()
+              if (nextToken) socket.send(JSON.stringify({ type: 'refresh', token: nextToken }))
+            } catch {}
+          }, 45000)
           for (const player of packet.players || []) {
             if (player?.id && player.state) onData(String(player.id), player.state)
           }
@@ -94,11 +105,7 @@ export function lobby(onData, notice, getPosition = () => ({ x: 0, z: 0 })) {
           onData('__self__', packet.state)
           return
         }
-        if (packet.type === 'state' && packet.from && packet.state) {
-          onData(String(packet.from), packet.state)
-          return
-        }
-        if (packet.type === 'joined' && packet.from && packet.state) {
+        if ((packet.type === 'state' || packet.type === 'joined') && packet.from && packet.state) {
           onData(String(packet.from), packet.state)
           return
         }
@@ -112,6 +119,7 @@ export function lobby(onData, notice, getPosition = () => ({ x: 0, z: 0 })) {
       })
       socket.addEventListener('close', (event) => {
         authenticated = false
+        clearInterval(refreshTimer)
         if (closed || event.code === 1000) return
         scheduleReconnect(event.code === 4003 ? 'การยืนยันบัญชีไม่ผ่าน' : '')
       })
