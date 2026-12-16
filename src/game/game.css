@@ -776,3 +776,21 @@ body {
     padding-bottom: env(safe-area-inset-bottom);
   }
 }
+
+
+/* Keep the entry UI above the decorative loading artwork at every boot stage. */
+#scene { z-index: 0; }
+#loading {
+  z-index: 1;
+  pointer-events: none;
+}
+#start {
+  z-index: 2;
+  pointer-events: auto;
+}
+#hud {
+  z-index: 3;
+}
+#loading[hidden] {
+  display: none !important;
+}
