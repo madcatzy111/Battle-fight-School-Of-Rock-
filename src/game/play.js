@@ -46,6 +46,9 @@ import {
   loot,
   shop,
   story,
+  beginJail,
+  isJailed,
+  jailRemaining,
 } from './rules.js'
 
 const { PI, sin, cos, hypot, atan2, floor, abs } = Math
@@ -174,7 +177,8 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
   const city = () => db.zones[zoneAt(world, p.x, p.z).index][3]
   const safe = (o = p) =>
     !mode && db.spawns.some((row) => row.some(([x, z]) => hypot(x - o.x, z - o.z) < 8))
-  const jailed = () => p.jail > Date.now()
+  const jailed = () => isJailed(p)
+  let wasJailed = jailed()
   let wheelieUntil = 0,
     toll = null,
     weatherChange = 90,
@@ -800,6 +804,8 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     alertPolice()
   }
   function fail(reason) {
+    const locked = reason.includes('จับ')
+    if (locked && jailed()) return
     clear(foes)
     clear(allies)
     quest = match = job = null
@@ -812,13 +818,14 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     covering = false
     comboTime = -50
     p.money = Math.max(0, p.money - 80)
-    const locked = reason.includes('จับ')
     waypoint = attraction = null
-    if (locked) {
-      p.jail = Date.now() + 60000
-      p.red = 0
-    }
-    const [x, z] = places[p.lastTown]
+    if (locked) beginJail(p)
+    const townIndex =
+      Number.isInteger(p.lastTown) && p.lastTown >= 0 && p.lastTown < places.length
+        ? p.lastTown
+        : 0
+    p.lastTown = townIndex
+    const [x, z] = places[townIndex] || places[0] || [0, 0]
     travel(x + 52, z + (locked ? -16 : 2))
     notice(reason + (locked ? ' • พักที่สถานี 60 วิ' : ' • ส่งโรงพยาบาล') + ' −฿80')
   }
@@ -1093,6 +1100,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       wave()
     }
     patrol(dt)
+    if (jailed()) return
     for (const a of foes) {
       if (safe() || (!quest && !match && distance(a) > 6)) {
         pose(a, t, 0)
@@ -1747,8 +1755,16 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
           : until > t
             ? 'พลัง ' + Math.ceil(until - t) + ' วิ'
             : '')
-    if (jailed()) $('way').textContent = 'สถานีตำรวจ • ' + Math.ceil((p.jail - Date.now()) / 1000) + ' วิ'
-    else if (!rooms.active && !ride && safe()) $('way').textContent = 'เขตปลอดภัย • ลานต้อนรับ'
+    if (jailed()) {
+      wasJailed = true
+      $('way').textContent = 'สถานีตำรวจ • ' + Math.ceil(jailRemaining(p) / 1000) + ' วิ'
+    } else if (wasJailed) {
+      wasJailed = false
+      p.jail = 0
+      saveGame()
+      $('way').textContent = ''
+      notice('ครบกำหนดแล้ว • พ้นโทษและกลับเข้าสู่เมือง')
+    } else if (!rooms.active && !ride && safe()) $('way').textContent = 'เขตปลอดภัย • ลานต้อนรับ'
     $('rain').hidden = !p.rain || rooms.active
     $('reticle').hidden = rooms.active || !isRanged(p.gear)
     $('sp').style.opacity = p.sp >= 99.9 ? 0.28 : 1
@@ -2527,7 +2543,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       } else {
         motion(dt)
         updateAI(until > t ? dt * 0.82 : dt)
-        progress(dt)
+        if (!jailed()) progress(dt)
       }
       if (net && t - lastNet > 0.095) {
         lastNet = t
