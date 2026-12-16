@@ -1,4 +1,4 @@
-import { Group, PointLight } from 'three'
+import { BoxGeometry, Group, Mesh, MeshPhysicalMaterial, PointLight } from 'three'
 import { clamp } from './rules.js'
 import { route, stationName } from './islands.js'
 import { pose } from './view.js'
@@ -101,6 +101,30 @@ export function spaces({ view, db, p, train, notice, getPlayer, menu, saveGame }
       }
     }
   }
+  function addSafetyGlass() {
+    const material = new MeshPhysicalMaterial({
+      color: 0x9bd9ec,
+      transparent: true,
+      opacity: 0.24,
+      roughness: 0.12,
+      metalness: 0.06,
+      transmission: 0.24,
+      depthWrite: false,
+    })
+    const panels = [
+      [0.12, 2.8, 8.25, -5.02, 1.4, 0],
+      [0.12, 2.8, 8.25, 5.02, 1.4, 0],
+      [9.8, 2.8, 0.12, 0, 1.4, -4.05],
+      [3.5, 2.8, 0.12, -3.18, 1.4, 4.05],
+      [3.5, 2.8, 0.12, 3.18, 1.4, 4.05],
+    ]
+    for (const [width, height, depth, x, y, z] of panels) {
+      const panel = new Mesh(new BoxGeometry(width, height, depth), material)
+      panel.position.set(x, y, z)
+      panel.renderOrder = 3
+      interior.add(panel)
+    }
+  }
   function enter(o) {
     door = o
     door.floor = 1
@@ -111,7 +135,8 @@ export function spaces({ view, db, p, train, notice, getPlayer, menu, saveGame }
     walk = 0
     interior.position.set(p.x, 145, p.z)
     furnish()
-    notice('เดินในอาคาร • E ใช้บริการ • กลับประตูเพื่อออก')
+    addSafetyGlass()
+    notice('เดินในอาคาร • E ใช้บริการ • ออกทางประตูกระจกด้านหน้า')
   }
   function exit() {
     door = null
@@ -237,9 +262,16 @@ export function spaces({ view, db, p, train, notice, getPlayer, menu, saveGame }
     const [dx, dz] = input
     const player = me()
     if (door) {
-      const nx = clamp(ox + (dx * Math.cos(yaw) + dz * Math.sin(yaw)) * dt * 3.23, -5.1, 5.1)
-      const nz = clamp(oz + (dz * Math.cos(yaw) - dx * Math.sin(yaw)) * dt * 3.23, -4.1, 4.42)
+      const nx = ox + (dx * Math.cos(yaw) + dz * Math.sin(yaw)) * dt * 3.23
+      const nz = oz + (dz * Math.cos(yaw) - dx * Math.sin(yaw)) * dt * 3.23
+      const insideSafeFloor =
+        nx >= -4.9 &&
+        nx <= 4.9 &&
+        nz >= -3.9 &&
+        nz <= 4.35 &&
+        (nz <= 3.72 || Math.abs(nx) <= 1.38)
       if (
+        insideSafeFloor &&
         !interior.children.some(
           (a) =>
             a.isMesh &&
