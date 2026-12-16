@@ -6,7 +6,7 @@ const { sin, cos, PI } = Math,
   V = T.Vector3
 export const uniforms = ['#1b76d6', '#ce3a2a', '#008474', '#834bb0']
 export async function loadPack() {
-  const response = await fetch('./world/sor279.bin?v=81')
+  const response = await fetch('./world/sor279.bin?v=82')
   if (!response.ok) throw Error('โหลดแผนที่ไม่สำเร็จ ' + response.status)
   return JSON.parse(new TextDecoder().decode(gunzipSync(new Uint8Array(await response.arrayBuffer()))))
 }
