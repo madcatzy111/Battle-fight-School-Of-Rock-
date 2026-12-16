@@ -6,7 +6,7 @@ const { sin, cos, PI } = Math,
   V = T.Vector3
 export const uniforms = ['#1b76d6', '#ce3a2a', '#008474', '#834bb0']
 export async function loadPack() {
-  const response = await fetch('./world/sor279.bin?v=80')
+  const response = await fetch('./world/sor279.bin?v=81')
   if (!response.ok) throw Error('โหลดแผนที่ไม่สำเร็จ ' + response.status)
   return JSON.parse(new TextDecoder().decode(gunzipSync(new Uint8Array(await response.arrayBuffer()))))
 }
@@ -203,12 +203,19 @@ export function createView(canvas, db) {
     function attach(name) {
       if (bones[name]) return bones[name]
       const [parent, ...xyz] = db.joints[name]
+      const outfit = look.palette || {}
       const palette = name.startsWith('shin')
         ? { rubber: shoes }
         : name === 'face'
           ? { skin, strand: hair || '#513432' }
-          : /^(wrist|arm|trunk)/.test(name)
-            ? { skin }
+          : /^(wrist|arm|trunk|thigh)/.test(name)
+            ? {
+                ...outfit,
+                skin,
+                shirt: outfit.shirt || color || '#2063a8',
+                denim: outfit.denim || '#27374c',
+                lining: outfit.lining || outfit.shirt || color || '#102946',
+              }
             : {}
       const ob = mesh(
         name,
@@ -363,6 +370,8 @@ export function createView(canvas, db) {
               'road',
               'road_approach',
               'express',
+              'highway_deck',
+              'highway_ramp_up',
               'junction',
               'square',
               'riverwalk',
@@ -372,9 +381,13 @@ export function createView(canvas, db) {
               'viaduct',
             ].includes(key)
           if (anchor || solid) {
-            const w = anchor ? anchor[1] * 0.5 : solid,
-              h = anchor ? anchor[0] * 0.5 : solid
-            blockers.push([a, b, w * s, h * s])
+            const localX = anchor ? anchor[1] * 0.5 : solid,
+              localZ = anchor ? anchor[0] * 0.5 : solid,
+              c = Math.abs(cos(r)),
+              q = Math.abs(sin(r)),
+              halfX = (c * localX + q * localZ) * s,
+              halfZ = (q * localX + c * localZ) * s
+            blockers.push([a, b, halfX, halfZ])
           }
           if (key === 'canal') nearby.push({ type: 'water', x: a, z: b })
           if (sign || key === 'cart') {
@@ -437,7 +450,8 @@ export function createView(canvas, db) {
             .makeRotationY(r)
             .scale(new V(s, s, s))
             .setPosition(a, 0, b)
-          if (['canal', 'road', 'express', 'junction'].includes(key)) roads.push([key, tr])
+          if (['canal', 'road', 'express', 'highway_deck', 'highway_ramp_up', 'junction'].includes(key))
+            roads.push([key, tr])
           if (!pools[key]) {
             const group = new T.InstancedMesh(get(key), mat, 112)
             group.frustumCulled = false
