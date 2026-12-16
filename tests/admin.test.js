@@ -32,6 +32,7 @@ test('player currency and level cannot be changed through the public character s
   assert.match(migration, /new\.premium_currency := 0/)
   assert.match(migration, /new\.currency := old\.currency/)
   assert.match(migration, /new\.level := old\.level/)
+  assert.match(read('supabase/migrations/20261217000200_protect_character_updated_at.sql'), /new\.updated_at := old\.updated_at/)
 })
 
 test('game progress saves go through the guarded Edge Function, not direct character updates', () => {
