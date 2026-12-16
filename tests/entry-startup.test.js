@@ -40,3 +40,11 @@ test('login screen is revealed before the large world pack finishes loading', as
   assert.ok(reveal > login, 'the splash must be hidden after account handlers are bound')
   assert.ok(world > reveal, 'the login screen must be revealed before world loading')
 })
+
+
+test('loading artwork cannot cover the login screen or intercept its taps', async () => {
+  const css = await readFile(new URL('../src/game/game.css', import.meta.url), 'utf8')
+  assert.match(css, /#loading\s*\{[^}]*z-index:\s*1;[^}]*pointer-events:\s*none;/s)
+  assert.match(css, /#start\s*\{[^}]*z-index:\s*2;/s)
+  assert.match(css, /#hud\s*\{[^}]*z-index:\s*3;/s)
+})
