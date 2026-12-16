@@ -4,6 +4,7 @@ const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_UR0xZSNr3GTf2Grn_s1lSA_v2XBH-Aq
 let clientPromise
 let activeAccount = null
 let roleCache = []
+const saveQueues = new Map()
 
 async function supabase() {
   if (!clientPromise) {
@@ -24,9 +25,16 @@ async function supabase() {
 async function accountFromSession(client, session) {
   if (!session?.user) return null
   const user = session.user
-  const [{ data: roleRow }, { data: profile }] = await Promise.all([
+  const [{ data: roleRow }, { data: profile }, { data: character }] = await Promise.all([
     client.from('user_roles').select('role').eq('user_id', user.id).maybeSingle(),
     client.from('player_profiles').select('display_name').eq('user_id', user.id).maybeSingle(),
+    client
+      .from('characters')
+      .select('id,character_name,institution,outfit,level,experience,currency,position,updated_at')
+      .eq('user_id', user.id)
+      .order('updated_at', { ascending: false })
+      .limit(1)
+      .maybeSingle(),
   ])
   const label = profile?.display_name || user.user_metadata?.display_name || user.email?.split('@')[0] || 'Player'
   activeAccount = {
@@ -34,6 +42,8 @@ async function accountFromSession(client, session) {
     user: label.slice(0, 18),
     email: user.email || '',
     role: roleRow?.role || 'Player',
+    characterId: character?.id || null,
+    cloudSave: character?.outfit && typeof character.outfit === 'object' ? character.outfit : null,
   }
   roleCache = []
   return activeAccount
@@ -47,6 +57,45 @@ export async function promote(active, id) {
   if (active?.role !== 'Owner' || !id) return false
   // Role changes are intentionally server-controlled; never grant staff privileges in the browser.
   return false
+}
+
+export async function saveCharacter(account, snapshot, schools = []) {
+  if (!account?.id || !snapshot) return
+  const previous = saveQueues.get(account.id) || Promise.resolve()
+  const task = previous.catch(() => {}).then(async () => {
+    const client = await supabase()
+    const payload = {
+      user_id: account.id,
+      character_name: String(snapshot.name || account.user || 'Player').slice(0, 32),
+      gender: 'male',
+      institution: String(schools[snapshot.school] || 'Riverside').slice(0, 80),
+      outfit: snapshot,
+      level: Math.max(1, Math.min(1000, Number(snapshot.level) || 1)),
+      experience: Math.max(0, Math.floor(Number(snapshot.xp) || 0)),
+      currency: Math.max(0, Math.floor(Number(snapshot.money) || 0)),
+      position: {
+        x: Number(snapshot.x) || 0,
+        y: 0,
+        z: Number(snapshot.z) || 0,
+        district: 'Riverside City',
+      },
+      updated_at: new Date().toISOString(),
+    }
+    const query = account.characterId
+      ? client.from('characters').update(payload).eq('id', account.characterId).eq('user_id', account.id)
+      : client.from('characters').insert(payload)
+    const { data, error } = await query.select('id').single()
+    if (error) throw error
+    account.characterId = data.id
+    account.cloudSave = snapshot
+    return data.id
+  })
+  saveQueues.set(account.id, task)
+  try {
+    return await task
+  } finally {
+    if (saveQueues.get(account.id) === task) saveQueues.delete(account.id)
+  }
 }
 
 export async function recovery(account) {
@@ -96,17 +145,16 @@ export function login($, onChange) {
     lastId = session.user.id
     const account = await accountFromSession(client, session)
     $('signin').textContent = account.email
+    $('accountStatus').textContent = 'เข้าสู่ระบบแล้ว: ' + account.email
     signout.hidden = false
     onChange(account)
   }
 
   $('signin').onclick = async () => {
     message('')
-    if (activeAccount) {
-      $('accountStatus').textContent = 'เข้าสู่ระบบแล้ว: ' + activeAccount.email
-    } else {
-      $('accountStatus').textContent = 'เข้าสู่ระบบหรือสร้างบัญชีใหม่ด้วยอีเมล'
-    }
+    $('accountStatus').textContent = activeAccount
+      ? 'เข้าสู่ระบบแล้ว: ' + activeAccount.email
+      : 'เข้าสู่ระบบหรือสร้างบัญชีใหม่ด้วยอีเมล'
     if (!dialog.open) dialog.showModal()
   }
   close.onclick = () => dialog.close()
@@ -191,7 +239,6 @@ export function login($, onChange) {
       await syncSession(data.session)
     } catch (e) {
       message('เชื่อมต่อระบบบัญชีไม่สำเร็จ: ' + (e.message || 'ตรวจสอบอินเทอร์เน็ต'), true)
-      $('signin').disabled = true
     }
   })()
 }
