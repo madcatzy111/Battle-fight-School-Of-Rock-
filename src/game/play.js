@@ -1131,15 +1131,50 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       }
     }
   }
+  function finishQuestWave() {
+    if (foes.length || !quest) return
+    if (quest.wave < 5) {
+      p.sp = 100
+      p.hp = clamp(p.hp + 33, 0, p.maxHp)
+      quest.wave++
+      wave()
+      return
+    }
+    const { q, town } = quest
+    if (!p.records.includes(q.code)) p.records.push(q.code)
+    quest = null
+    p.items.push('ตราสถาบัน')
+    collect(160, 420)
+    if (q.index === 2 && town === p.open && p.open < 7) {
+      p.open++
+      notice('เปิดเส้นทาง • ' + db.towns[p.open])
+    }
+    saveGame()
+    refreshGuides()
+  }
+  function defeatCombatTarget(targetActor) {
+    erase(targetActor)
+    if (targetActor.kind === 'police') {
+      guards.splice(guards.indexOf(targetActor), 1)
+      alertPolice()
+      return
+    }
+    const index = foes.indexOf(targetActor)
+    if (index >= 0) {
+      foes.splice(index, 1)
+      collect(16, 28)
+      finishQuestWave()
+    }
+  }
   function strike(kick) {
     if (jailed() || attraction) return
     if (!rooms.active && safe()) return notice('เขตปลอดภัย • ออกจากลานก่อนต่อสู้')
-    if (panel.open || p.sp < 5 || swim || t - lastHit < 0.42 || repair) return
+    if (panel.open || p.sp < 5 || swim || t - lastHit < 0.34 || repair) return
     if (rooms.active) {
       if (!rooms.inside?.name.includes('ยิม')) return
       lastHit = t
       didKick = kick
-      style = (style % 4) + 1
+      style = (style % 8) + 1
       audio.tone(kick ? 136 : 98, 0.095, 35)
       notice(practise(p, kick))
       return
@@ -1160,7 +1195,6 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     }
     lastHit = t
     didKick = kick
-    style = (style % 4) + 1
     action = 0.01
     p.sp -= 5
     audio.tone(ranged ? 227 + catalog.indexOf(p.gear) * 23 : kick ? 145 : 109, ranged ? 0.22 : 0.11, 46)
@@ -1169,11 +1203,12 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       ...guards,
       ...[...peers.values()].filter((n) => !safe(n) && !n.info.indoor && canDuel(netState(), n.info)),
     ]
+    const reach = ranged ? 11 : 2.65
     const near = (list) =>
       list
-        .filter((a) => a.hp > 0 && distance(a) < (ranged ? 11 : 2.65))
+        .filter((a) => a.hp > 0 && distance(a) < reach)
         .sort((a, b) => distance(a) - distance(b))[0]
-    const a = near(hostiles) || (!quest && !match && near(civilians))
+    const a = near(hostiles) || (!quest && !match && !job && near(civilians))
     if (ranged) {
       pulse.visible = mist.visible = true
       pulse.position.set(p.x, 1.3, p.z)
@@ -1194,46 +1229,79 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       return
     }
     if (t - comboTime > 3.6) combo = 0
-    combo++
+    const next = advanceCombo(
+      { chain: combo, lastAt: comboTime, rank: lastMoveRank, lastMove: lastMoveName, totalHits: 0 },
+      t,
+      { kick, weapon: p.gear, airborne: jumpY > 0.45 },
+    )
+    combo = next.chain
     comboTime = t
-    if (until <= t) fury = clamp(fury + 4 + (combo >= 5 ? 2 : 0))
+    lastMoveName = next.lastMove
+    lastMoveRank = next.rank
+    style = next.move.pose
+    if (until <= t) fury = clamp(fury + next.move.furyGain)
     if (a.kind === 'peer') {
       target = [...peers].find(([, n]) => a === n)[0]
       stamp++
       return
     }
     if (a.kind === 'police' && t - lastReport > 4) alertPolice()
-    a.hp -= hitPower(p, a.level || 1, kick)
-    a.stun = t + 0.19
-    a.root.rotation.z = 0.16
+    const damage = comboDamage(hitPower(p, a.level || 1, kick), next.move)
+    a.hp -= damage
+    a.stun = t + next.move.stun
+    a.root.rotation.z = Math.min(0.42, 0.16 + next.chain * 0.025)
+    $('impact').textContent = '-' + damage
+    if (next.chain >= 5) notice(next.rank + ' RANK • ' + next.lastMove + ' • -' + damage)
     if (a.hp > 0) return
-    erase(a)
-    if (a.kind === 'police') {
-      guards.splice(guards.indexOf(a), 1)
-      alertPolice()
-      return
+    defeatCombatTarget(a)
+  }
+  function ultimate() {
+    if (jailed() || attraction || rooms.active || ride || swim || safe())
+      return notice('ท่าไม้ตายใช้ได้ในพื้นที่ต่อสู้')
+    const move = specialMove(fury)
+    if (!move) return notice('สะสมเกจพลังอย่างน้อย 65% ก่อน')
+    const targets = [...foes, ...guards].filter((a) => a.hp > 0 && distance(a) <= move.radius)
+    if (!targets.length) return notice('ไม่มีศัตรูอยู่ในระยะ ' + move.radius + ' ม.')
+    fury = Math.max(0, fury - move.cost)
+    specialUntil = t + 0.62
+    lastHit = t
+    didKick = true
+    style = 8
+    action = 0.01
+    pulse.visible = mist.visible = true
+    pulse.position.set(p.x, 0.72, p.z)
+    mist.position.copy(pulse.position)
+    pulse.scale.setScalar(move.radius * 0.58)
+    mist.scale.setScalar(move.radius * 0.43)
+    audio.tone(move.cost >= 100 ? 72 : 112, 0.56, move.cost >= 100 ? 920 : 660)
+    const defeated = []
+    let totalDamage = 0
+    for (const enemy of targets) {
+      const damage = Math.max(1, Math.round(hitPower(p, enemy.level || 1, true) * move.multiplier))
+      enemy.hp -= damage
+      enemy.stun = t + move.stun
+      enemy.root.rotation.z = 0.34
+      totalDamage += damage
+      if (enemy.hp <= 0) defeated.push(enemy)
     }
-    foes.splice(foes.indexOf(a), 1)
-    collect(16, 28)
-    if (foes.length || !quest) return
-    if (quest.wave < 5) {
-      p.sp = 100
-      p.hp = clamp(p.hp + 33, 0, p.maxHp)
-      quest.wave++
-      wave()
-    } else {
-      const { q, town } = quest
-      if (!p.records.includes(q.code)) p.records.push(q.code)
-      quest = null
-      p.items.push('ตราสถาบัน')
-      collect(160, 420)
-      if (q.index === 2 && town === p.open && p.open < 7) {
-        p.open++
-        notice('เปิดเส้นทาง • ' + db.towns[p.open])
+    let kills = 0
+    for (const enemy of defeated) {
+      erase(enemy)
+      if (enemy.kind === 'police') {
+        guards.splice(guards.indexOf(enemy), 1)
+        alertPolice()
+      } else {
+        const index = foes.indexOf(enemy)
+        if (index >= 0) {
+          foes.splice(index, 1)
+          kills++
+        }
       }
-      saveGame()
-      refreshGuides()
     }
+    if (kills) collect(kills * 16, kills * 28)
+    finishQuestWave()
+    $('impact').textContent = move.name + '  -' + totalDamage
+    notice(move.name + ' • ' + targets.length + ' เป้าหมาย • ความเสียหาย ' + totalDamage)
   }
   function updateAI(dt) {
     if (jailed()) return
