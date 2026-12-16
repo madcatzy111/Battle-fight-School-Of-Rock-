@@ -49,8 +49,9 @@ export function buildingsForZone(gx, gz, kind='urban') {
   const count = kind==='campus' ? 8 : 16;
   const result = [];
   for (let i=0;i<count;i++) {
-    const lotX = LOT_OFFSETS[i%4];
-    const lotZ = LOT_OFFSETS[Math.floor(i/4)];
+    const lotIndex = kind==='campus' ? [0,3,5,6,9,10,12,15][i] : i;
+    const lotX = LOT_OFFSETS[lotIndex%4];
+    const lotZ = LOT_OFFSETS[Math.floor(lotIndex/4)];
     const type = types[(i + (seed%types.length)) % types.length];
     const [width,depth,height] = SIZE[type] || [18,16,8];
     result.push({
