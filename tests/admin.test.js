@@ -26,13 +26,13 @@ test('admin backend verifies Supabase identity and database role before privileg
 })
 
 test('player currency and level cannot be changed through the public character save path', () => {
-  const migration = read('supabase/migrations/20261217000100_admin_portal_game_economy_control.sql')
+  const migration = read('supabase/migrations/20261216200624_admin_portal_game_economy_control.sql')
   assert.match(migration, /enable row level security/i)
   assert.match(migration, /protect_character_economy/)
   assert.match(migration, /new\.premium_currency := 0/)
   assert.match(migration, /new\.currency := old\.currency/)
   assert.match(migration, /new\.level := old\.level/)
-  assert.match(read('supabase/migrations/20261217000200_protect_character_updated_at.sql'), /new\.updated_at := old\.updated_at/)
+  assert.match(read('supabase/migrations/20261216201448_protect_character_updated_at.sql'), /new\.updated_at := old\.updated_at/)
 })
 
 test('game progress saves go through the guarded Edge Function, not direct character updates', () => {
