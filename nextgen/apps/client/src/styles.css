@@ -66,3 +66,13 @@ h1 { margin: 14px 0 18px; font-size: clamp(46px,7vw,82px); line-height: .98; let
 .appearance-panel .primary-button { margin-top:8px; }
 @media(max-width:760px) { .studio-layout { grid-template-columns:1fr; } .avatar-stage,.avatar-stage canvas { min-height:320px; height:320px; } .appearance-panel { grid-template-columns:1fr 1fr; column-gap:10px; } .appearance-panel label { grid-column:1/-1; } .appearance-panel .choice-row,.appearance-panel .primary-button,.appearance-panel .small-note,.appearance-panel .notice { grid-column:1/-1; } }
 @media(max-width:420px) { .studio-heading { align-items:center; } .studio-heading h2 { font-size:21px; } .avatar-stage,.avatar-stage canvas { min-height:285px; height:285px; } }
+
+.game-session-panel { width:100%; }
+.game-session-panel h2 { margin:8px 0 5px; font-size:25px; }
+.connection-status { display:inline-flex; align-items:center; gap:8px; margin:14px 0; padding:7px 11px; color:#a7e4c0; border:1px solid rgba(91,205,143,.25); border-radius:999px; background:rgba(42,139,88,.12); font-size:10px; font-weight:900; letter-spacing:.12em; }
+.status-dot { width:7px; height:7px; border-radius:50%; background:#54d18a; box-shadow:0 0 12px rgba(84,209,138,.8); }
+.session-stats { display:grid; grid-template-columns:1fr 1fr; gap:9px; margin:8px 0 14px; }
+.session-stats div { display:grid; gap:6px; min-width:0; padding:12px; border:1px solid rgba(255,255,255,.1); border-radius:10px; background:rgba(255,255,255,.04); }
+.session-stats small { color:#9da9ba; font-size:9px; letter-spacing:.1em; }
+.session-stats strong { overflow-wrap:anywhere; color:#fff; font-size:15px; }
+.game-session-panel .small-note { margin:14px 0; }
