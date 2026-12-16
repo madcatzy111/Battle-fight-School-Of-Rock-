@@ -9,6 +9,7 @@ type Props = {
   initialState: AuthoritativePlayerState;
   appearance: CharacterAppearance;
   nearbyPlayers: number;
+  connected: boolean;
   onLeave: () => void;
   onLogout: () => void;
 };
@@ -17,7 +18,7 @@ type Direction = 'forward' | 'back' | 'left' | 'right';
 const SKIN_TONES = ['#f2c9a5', '#d9a078', '#b97850', '#8c563d', '#f5dfc5'];
 
 export default function WorldScene({
-  connection, initialState, appearance, nearbyPlayers, onLeave, onLogout,
+  connection, initialState, appearance, nearbyPlayers, connected, onLeave, onLogout,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const keysRef = useRef(new Set<string>());
@@ -207,7 +208,7 @@ export default function WorldScene({
     <section className="world-runtime">
       <canvas ref={canvasRef} className="world-canvas" aria-label="โลกเกม Battle Fight 3D" />
       <div className="world-top-hud">
-        <div className="world-brand"><strong>BATTLE FIGHT</strong><small>SCHOOL OF ROCK · 80×80</small></div>
+        <div className="world-brand"><strong>BATTLE FIGHT</strong><small>SCHOOL OF ROCK · 80×80 · {connected ? 'ONLINE' : 'OFFLINE'}</small></div>
         <div className="world-player-hud">
           <strong>{initialState.name}</strong>
           <span>HP {initialState.hp}/{initialState.maxHp}</span>
