@@ -4,11 +4,13 @@ export const side = 80,
 export const capacity = (p) => (p.items.includes('กระเป๋า') ? 8 : 4)
 export const isMarine = (k) => k === 'boat' || k === 'jetski'
 export const isSea = (key) => key === 'water' || key.startsWith('bridge')
-export const isBike = (key) => ['thai_motorbike', 'scooter', 'moped', 'racer', 'runner'].includes(key)
+export const isBike = (key) => ['thai_motorbike', 'police_bike', 'scooter', 'moped', 'racer', 'runner'].includes(key)
 export const cars = {
   thai_bus: ['รถเมล์', 6900, 20, 'ดีเซล'],
   thai_pickup: ['สองแถว', 3500, 23, 'ดีเซล'],
   thai_motorbike: ['วินมอเตอร์ไซค์', 730, 17, '91'],
+  police_bike: ['มอเตอร์ไซค์ตำรวจ', 2450, 35, '95'],
+  school_bus: ['รถรับส่งนักเรียน', 8400, 22, 'ดีเซล'],
   sports_car: ['ออโรรา', 9620, 45, '95'],
   pickup_truck: ['ไทเกอร์', 3820, 30, 'ดีเซล'],
   boat: ['เรือคลอง', 1200, 19, '95'],
