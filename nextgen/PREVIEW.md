@@ -1,35 +1,46 @@
-# NextGen isolated preview
+# NextGen preview
 
 This branch is intentionally separate from the production GitHub Pages site.
+
+## Supabase connection
+
+The project owner has explicitly selected the existing production Supabase project for NextGen:
+
+- Project: `Battlefightschoolofrock`
+- Project ref: `gvizccnudfrhasflgsst`
+- URL: `https://gvizccnudfrhasflgsst.supabase.co`
+
+This is a shared production database, not an isolated staging database. NextGen authentication, profiles and character data will use the same Supabase Auth and database as the existing game. Do not run destructive migrations, truncate data, or change production policies/functions without a separate review and explicit approval.
+
+The existing project is ACTIVE_HEALTHY. Its public schema includes `player_profiles`, `characters`, `player_sessions`, `user_roles`, inventory, economy, moderation and game-event tables, all with RLS enabled. The active `game-control` Edge Function is version 5 with JWT verification enabled. Its `save_character` action accepts a character snapshot and optional `character_id`.
+
+Before testing account or character writes, verify the NextGen client payloads against the deployed function. Use only the project's publishable key in browser builds; never expose the service-role key.
 
 ## Preview build
 
 The workflow `.github/workflows/nextgen-preview.yml` builds the React/Vite client and uploads `dist/` as a GitHub Actions artifact. It does **not** publish to the production Pages site.
 
-Before running the workflow, add these repository Actions secrets:
+Add these repository Actions secrets:
 
-- `NEXTGEN_SUPABASE_URL`: Supabase project URL for the test environment.
-- `NEXTGEN_SUPABASE_PUBLISHABLE_KEY`: publishable key for that test environment.
-- `NEXTGEN_MMO_SERVER_URL`: the isolated MMO staging Worker WebSocket URL, beginning with `wss://`.
+- `NEXTGEN_SUPABASE_URL`: `https://gvizccnudfrhasflgsst.supabase.co`
+- `NEXTGEN_SUPABASE_PUBLISHABLE_KEY`: the enabled publishable key for project `gvizccnudfrhasflgsst`
+- `NEXTGEN_MMO_SERVER_URL`: the isolated NextGen MMO Worker WebSocket URL, beginning with `wss://`
 
-Do not set `NEXTGEN_MMO_SERVER_URL` to the production `battle-fight-mmo` Worker until its protocol has been deliberately upgraded and verified. The current NextGen client requires explicit character-ID authentication and must use a compatible Worker.
+Do not point NextGen at the production `battle-fight-mmo` Worker until its protocol has been deliberately upgraded and verified. The current NextGen client requires explicit character-ID authentication and must use a compatible Worker.
 
 The 80×80 world pack is loaded from the existing production static asset URL. The game runtime and map are not reduced or replaced by this preview build.
 
-## Staging deployment gates
+## Isolated MMO preview Worker
 
 A separate Worker configuration is provided at `server/wrangler.nextgen.jsonc`. It uses the script name `battle-fight-mmo-nextgen` and a separate SQLite Durable Object migration; do not change the production `server/wrangler.jsonc`.
 
-To deploy after a dedicated test Supabase project is ready:
+Before deploying it:
 
-1. From the repository root, deploy with `npx wrangler deploy --config server/wrangler.nextgen.jsonc`.
-2. Set the staging-only secrets with `npx wrangler secret put SUPABASE_URL --config server/wrangler.nextgen.jsonc` and `npx wrangler secret put SUPABASE_PUBLISHABLE_KEY --config server/wrangler.nextgen.jsonc`.
-3. Update `ALLOWED_ORIGINS` in the staging config to the exact preview origin, then redeploy.
-4. Create a separate Worker and a separate Durable Object namespace for staging.
-2. Configure the staging Worker with the test Supabase project and the exact preview origin in `ALLOWED_ORIGINS`.
-3. Verify the `game-control` Edge Function actions and database schema in the test Supabase project.
-4. Add the three Actions secrets above and run the preview workflow.
-5. Test login, character selection, world spawn, movement, collision, reconnect and two-client presence on Android.
-6. Only after those checks pass should a production migration be considered.
+1. Configure the Worker with the selected Supabase project URL and publishable key, and set its server-side Supabase service-role secret securely through Wrangler. Never commit a service-role key.
+2. Set `ALLOWED_ORIGINS` to the exact preview origin.
+3. Deploy with `npx wrangler deploy --config server/wrangler.nextgen.jsonc`.
+4. Verify the Worker authentication and MMO protocol against the existing production Supabase project's deployed `game-control` function and schema.
+5. Add the three Actions secrets above and run the preview workflow.
+6. Test login, character selection, world spawn, movement, collision, reconnect and two-client presence on Android.
 
-No production Worker, production Edge Function or production Pages deployment is performed by this workflow.
+No production Worker or production Pages deployment is performed by this workflow. Because Supabase is shared with production, test only with controlled accounts and avoid destructive operations.
