@@ -374,6 +374,23 @@ def transit():
         for s in [-1,1]:
             part('pad','tube' if s==1 else 'neon',j*.564,.758,s*1.913,.532,.186,.193,0,.77*j*s)
             trim('silver',j*.93,.78,s*.474,.053,.041,.232)
+    # Exterior details: bumpers, grille, mirrors, handles, plates and wheel arches.
+    trim('silver',0,.425,2.365,1.76,.15,.18)
+    trim('black',0,.385,-2.365,1.72,.16,.17)
+    trim('black',0,.755,2.338,.72,.32,.085)
+    for j in range(5):
+        trim('silver',-.27+j*.135,.755,2.39,.026,.24,.035)
+    for side in [-1,1]:
+        trim('steel',side*1.03,1.31,.63,.19,.12,.31)
+        trim('black',side*1.05,1.28,.58,.12,.08,.16)
+        for z in [-.72,.55]:
+            trim('silver',side*.997,1.08,z,.035,.065,.23)
+        for z in [-1.28,1.28]:
+            trim('teal',side*.9,.69,z,.16,.54,.78)
+    trim('pearl',0,.56,2.465,.58,.18,.045)
+    trim('pearl',0,.56,-2.465,.58,.18,.045)
+    for side in [-1,1]:
+        line('steel',(side*.72,.27,-2.22),(side*.72,.27,-2.47),.065)
     vehicle_interior(1.42,2.45)
     model('sedan')
     wheels(False)
@@ -388,6 +405,17 @@ def transit():
         trim('red',side*.72,.91,-2.38,.38,.21,.11)
         trim('silver',side*1.002,.83,0,.045,.095,2.42)
         trim('black',side*.85,1.46,-.05,.26,.12,.36)
+    trim('silver',0,.39,2.47,1.77,.13,.16)
+    trim('black',0,.35,-2.47,1.78,.14,.16)
+    trim('black',0,.72,2.34,.69,.29,.09)
+    for (const side of [-1,1]) {
+        trim('silver',side*.98,1.24,.55,.16,.12,.28)
+        for (const z of [-.62,.62]) trim('silver',side*.99,1.02,z,.035,.06,.19)
+        trim('black',side*1.01,.42,0,.07,.16,2.82)
+        trim('red',side*.72,.91,-2.43,.36,.18,.1)
+    }
+    trim('pearl',0,.51,2.51,.56,.14,.045)
+    trim('pearl',0,.51,-2.51,.56,.14,.045)
     vehicle_interior(1.34,2.35)
     model('sports_car')
     wheels(False)
@@ -402,6 +430,15 @@ def transit():
         trim('red',side*.73,.74,-2.43,.35,.17,.08)
         trim('black',side*.98,.66,0,.065,.28,2.2)
         trim('silver',side*.99,1.06,.45,.08,.16,.3)
+    trim('black',0,.34,2.52,1.8,.15,.18)
+    trim('black',0,.34,-2.52,1.8,.15,.18)
+    trim('silver',0,.67,2.46,.78,.27,.08)
+    for (const side of [-1,1]) {
+        trim('steel',side*1.04,1.25,.52,.2,.13,.3)
+        trim('black',side*.84,.86,-1.9,1.55,.13,.35)
+    }
+    trim('pearl',0,.55,2.57,.55,.16,.045)
+    trim('pearl',0,.55,-2.57,.55,.16,.045)
     vehicle_interior(1.2,2.08)
     model('pickup_truck')
     wheels(False)
@@ -416,6 +453,13 @@ def transit():
         trim('silver',side*1.04,1.43,-.59,.19,.13,.32)
         trim('lamp',side*.73,1.03,2.43,.41,.24,.09)
         trim('red',side*.76,.91,-2.58,.34,.22,.09)
+        trim('steel',side*1.02,1.26,.4,.18,.13,.31)
+        trim('black',side*.91,.61,-.85,1.05,.18,.35)
+    # Open cargo bed, raised side rails and tailgate make this a pickup silhouette.
+    part('pad','black',0,1.02,-1.64,1.62,.14,1.18)
+    for side in [-1,1]:
+        trim('teal',side*.87,1.18,-1.62,.14,.42,1.3)
+    trim('teal',0,1.18,-2.23,1.86,.42,.14)
     vehicle_interior(1.42,1.9)
     model('train')
     part('pad','pearl',0,1.77,0,2.78,3.432,15.938)
