@@ -13,7 +13,9 @@
     { "tag": "v1-nextgen-isolated-rooms", "new_sqlite_classes": ["GameRoom"] }
   ],
   "vars": {
-    "ALLOWED_ORIGINS": "http://localhost:5173,http://127.0.0.1:5173"
+    "ALLOWED_ORIGINS": "http://localhost:5173,http://127.0.0.1:5173",
+    "SUPABASE_URL": "https://gvizccnudfrhasflgsst.supabase.co",
+    "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_UR0xZSNr3GTf2Grn_s1lSA_v2XBH-Aq"
   },
   "observability": { "enabled": true }
 }
