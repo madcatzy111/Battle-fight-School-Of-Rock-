@@ -2,7 +2,7 @@ import { createClient, type Session } from '@supabase/supabase-js'
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 
 const url = import.meta.env.VITE_SUPABASE_URL || 'https://gvizccnudfrhasflgsst.supabase.co'
-const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_UR0xZSNr3GTf2Grn_s1lSA_v2XBH-Aq'
+const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
 const client = key ? createClient(url, key, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
 }) : null
