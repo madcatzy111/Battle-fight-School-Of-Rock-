@@ -6,7 +6,7 @@ import {
   type CharacterAppearance,
 } from './characterService';
 
-type Props = { character: CharacterSummary; onBack: () => void; onSaved: () => void };
+type Props = { character: CharacterSummary; onBack: () => void; onSaved: () => void; onEnter: () => void };
 const SKIN = [
   { value: '#f2c9a5', label: 'ผิวขาว' }, { value: '#d9a078', label: 'ผิวสองสี' },
   { value: '#b97850', label: 'ผิวน้ำผึ้ง' }, { value: '#8c563d', label: 'ผิวเข้ม' },
@@ -69,7 +69,7 @@ function buildAvatar(appearance: CharacterAppearance): THREE.Group {
   return root;
 }
 
-export default function CharacterStudio({ character, onBack, onSaved }: Props) {
+export default function CharacterStudio({ character, onBack, onSaved, onEnter }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [appearance, setAppearance] = useState<CharacterAppearance>(() => getCharacterAppearance(character));
   const [saving, setSaving] = useState(false);
@@ -194,7 +194,8 @@ export default function CharacterStudio({ character, onBack, onSaved }: Props) {
           <select id="outfit-color" value={appearance.outfitColor} onChange={e=>update('outfitColor',e.target.value)}>
             {COLORS.map(x=><option key={x.value} value={x.value}>{x.label}</option>)}
           </select>
-          <button className="primary-button full-width" onClick={()=>void save()} disabled={saving}>{saving?'กำลังบันทึก…':'บันทึกรูปลักษณ์'}</button>
+          <button className="secondary-button full-width" onClick={()=>void save()} disabled={saving}>{saving?'กำลังบันทึก…':'บันทึกรูปลักษณ์'}</button>
+          <button className="primary-button full-width" onClick={onEnter} disabled={saving}>เข้าสู่เมือง / เชื่อมต่อ MMO</button>
           {notice && <p className="notice success" role="status">{notice}</p>}
           <p className="small-note">ตัวอย่างนี้เป็นโมเดล Preview ชั่วคราว การผูกเข้ากับโมเดลตัวละครจริงและ Animation Rig จะทำในขั้นตอน 3D World Runtime</p>
         </div>
