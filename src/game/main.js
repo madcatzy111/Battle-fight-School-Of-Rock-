@@ -88,7 +88,8 @@ async function init() {
     const sandbox = a.role !== 'Player' && !$('online').checked
     key = (sandbox ? 'sor-studio-' : 'sor-user-') + a.id
     try {
-      stored = JSON.parse(localStorage.getItem(key) || 'null')
+      stored = a.cloudSave || JSON.parse(localStorage.getItem(key) || 'null')
+      if (a.cloudSave) localStorage.setItem(key, JSON.stringify(a.cloudSave))
     } catch {
       stored = null
     }
