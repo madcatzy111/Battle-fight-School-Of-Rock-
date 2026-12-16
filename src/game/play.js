@@ -410,8 +410,9 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
             const itemName = aliases[sku] || sku
             if (payload.item_type === 'vehicle' && Object.hasOwn(cars, sku)) {
               if (!p.owned.includes(sku)) p.owned.push(sku)
-            } else if (itemName && !p.items.includes(itemName)) {
-              p.items.push(itemName)
+            } else if (itemName) {
+              const existing = p.items.filter((item) => item === itemName).length
+              for (let i = existing; i < Math.min(100, Number(payload.quantity) || 1); i++) p.items.push(itemName)
             }
             saveGame()
             notice('ได้รับไอเทมจากผู้ดูแล: ' + itemName)
