@@ -233,8 +233,8 @@ export function createView(canvas, db) {
     weather = createWeather(scene, camera, renderer, small)
   function resize() {
     // Match the actual visible layout viewport after Android browser chrome/orientation changes.
-    const w = Math.max(1, Math.round(document.documentElement.clientWidth || innerWidth))
-    const h = Math.max(1, Math.round(document.documentElement.clientHeight || innerHeight))
+    const w = Math.max(1, Math.round(canvas.clientWidth || document.documentElement.clientWidth || innerWidth))
+    const h = Math.max(1, Math.round(canvas.clientHeight || document.documentElement.clientHeight || innerHeight))
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, small ? 1.0 : 1.5))
     renderer.setSize(w, h, false)
     camera.aspect = w / h
