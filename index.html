@@ -10,7 +10,7 @@
     <meta name="theme-color" content="#101924" />
   </head>
   <body>
-    <section id="loading">
+    <section id="loading" hidden>
       <img id="loadingArtwork" src="./art/cover.webp" alt="" fetchpriority="high" />
       <div>
         <span id="loadingStatus">RIVERSIDE CITY　 /　กำลังเตรียมพื้นที่ 3D</span>
@@ -50,8 +50,10 @@
             <small>P2P สาธารณะ</small></label
           >
           <p id="privacy">ใช้ PeerJS เชื่อมต่ออัตโนมัติ ผู้เล่นอื่นอาจเห็น IP ของคุณ ใช้ชื่อเล่นเท่านั้น</p>
-          <button id="go" disabled>กำลังโหลดเมือง…</button>
+          <button id="go">เข้าสู่ระบบก่อน</button>
         </form>
+        <p id="worldStatus" aria-live="polite">หน้าเข้าสู่ระบบพร้อมใช้งาน — กำลังโหลดเมืองเบื้องหลัง…</p>
+        <button id="retryWorld" type="button" hidden>ลองโหลดแผนที่อีกครั้ง</button>
       </div>
       <div id="credit"></div>
     </section>
@@ -164,16 +166,11 @@
           const detail = document.getElementById('accountError');
           if (status) status.textContent = 'ระบบเกมโหลดไม่ครบ สามารถลองเข้าสู่ระบบหรือโหลดใหม่ได้';
           if (detail) detail.textContent = String(message || 'โหลดไฟล์เกมไม่สำเร็จ').slice(0, 220);
-          const retry = document.getElementById('bootRetry');
-          if (retry) retry.hidden = false;
-          else if (detail) {
-            const button = document.createElement('button');
-            button.id = 'bootRetry';
-            button.type = 'button';
-            button.textContent = 'โหลดเกมอีกครั้ง';
-            button.style.cssText = 'margin-top:8px;padding:9px 16px;border:1px solid #e5b95f;border-radius:8px;background:#182638;color:#fff;font:inherit';
-            button.addEventListener('click', () => location.reload());
-            detail.after(button);
+          const retry = document.getElementById('retryWorld');
+          if (retry) {
+            retry.hidden = false;
+            retry.textContent = 'โหลดเกมอีกครั้ง';
+            retry.onclick = () => location.reload();
           }
         }
         window.addEventListener('error', (event) => {
@@ -181,6 +178,31 @@
             showBootFailure(event.message || 'ไฟล์ JavaScript ของเกมโหลดไม่สำเร็จ');
           }
         }, true);
+      })();
+    </script>
+    <script>
+      // Show the account form immediately; the map and 3D renderer load separately.
+      (() => {
+        const dialog = document.getElementById('account');
+        if (!dialog || dialog.open) return;
+        try {
+          dialog.showModal();
+        } catch {
+          dialog.setAttribute('open', '');
+        }
+      })();
+    </script>
+    <script>
+      // Prevent a native form navigation if the game module has not finished binding yet.
+      (() => {
+        const form = document.getElementById('loginform');
+        if (!form) return;
+        form.addEventListener('submit', (event) => {
+          if (typeof form.onsubmit === 'function') return;
+          event.preventDefault();
+          const status = document.getElementById('accountStatus');
+          if (status) status.textContent = 'กำลังเริ่มระบบเข้าสู่ระบบ กรุณารอสักครู่แล้วลองอีกครั้ง';
+        });
       })();
     </script>
     <script type="module" src="./src/game/main.js"></script>
