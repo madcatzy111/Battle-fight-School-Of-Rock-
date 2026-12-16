@@ -17,7 +17,7 @@ type Direction = 'forward' | 'back' | 'left' | 'right';
 const SKIN_TONES = ['#f2c9a5', '#d9a078', '#b97850', '#8c563d', '#f5dfc5'];
 
 export default function WorldScene({
-  connection, initialState, appearance, nearbyPlayers, onPlayerState, onLeave, onLogout,
+  connection, initialState, appearance, nearbyPlayers, onLeave, onLogout,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const keysRef = useRef(new Set<string>());
@@ -208,7 +208,7 @@ export default function WorldScene({
           <span>ผู้เล่นใกล้เคียง {nearbyPlayers}</span>
         </div>
       </div>
-      <div className={'world-load-status' + (loadError ? ' has-error' : '')}>
+      <div className={'world-load-status' + (loadError ? ' has-error' : worldReady ? ' ready' : '')}>
         <span className="status-dot" />
         <span>{loadError || loadState}</span>
         {loadError && <button onClick={() => setRetry(value => value + 1)}>ลองอีกครั้ง</button>}
