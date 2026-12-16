@@ -31,12 +31,8 @@ async function init() {
   $('loading').hidden = true
   $('go').textContent = 'เข้าสู่ระบบก่อน'
   setLoading('RIVERSIDE CITY / กำลังโหลดข้อมูลเมือง', 'กำลังอ่านแผนที่ 80×80…')
-  // Load the heavy Three.js/world module only after account handlers are active.
-  // A slow 3D bundle must never prevent the login dialog from becoming interactive.
-  const { loadPack, createView, pose, uniforms } = await import('./view.js')
-  const db = await loadPack()
-  setLoading('RIVERSIDE CITY / กำลังสร้างโลก 3D', 'กำลังเตรียมโมเดล แสง และกล้อง…')
-  const view = createView($('scene'), db)
+  // Character controls are bound before loading Three.js or the world pack.
+  // They retain the player's choices while the large 3D scene is still loading.
   const state = {
     shoe: stored?.shoe || 0,
     skin: stored?.skin || 0,
@@ -46,15 +42,37 @@ async function init() {
     hair: stored?.hair || 0,
   }
   $('nickname').value = stored?.name || 'Rocker'
-  let player,
-    game,
+  let player, dress = () => {}
+  const choices = { shoe: ['รองเท้า', 4], skin: ['สีผิว', 5], face: ['ใบหน้า', 3], style: ['ทรงผม', 3] }
+  function update() {
+    for (const [k, [name, max]] of Object.entries(choices)) {
+      $(k).textContent = name + ' ' + (state[k] + 1)
+      $(k).onclick = () => {
+        state[k] = (state[k] + 1) % max
+        update()
+        if (player) dress()
+      }
+    }
+  }
+  $('hair').onclick = () => {
+    state.hair = (state.hair + 1) % hair.length
+    if (player) dress()
+    else $('hair').querySelector('i').style.background = hair[state.hair]
+  }
+  update()
+  // Load the heavy Three.js/world module only after account and character controls are active.
+  const { loadPack, createView, pose, uniforms } = await import('./view.js')
+  const db = await loadPack()
+  setLoading('RIVERSIDE CITY / กำลังสร้างโลก 3D', 'กำลังเตรียมโมเดล แสง และกล้อง…')
+  const view = createView($('scene'), db)
+  let game,
     started = false,
     prev = performance.now()
   const taxi = view.mesh('taxi'),
     scooter = view.mesh('scooter'),
     train = view.mesh('train')
   view.scene.add(taxi, scooter, train)
-  function dress() {
+  dress = function dress() {
     if (player) {
       view.scene.remove(player.root)
       player.glow.dispose()
@@ -82,21 +100,6 @@ async function init() {
     }
     $('colleges').append(b)
   })
-  $('hair').onclick = () => {
-    state.hair = (state.hair + 1) % hair.length
-    dress()
-  }
-  const choices = { shoe: ['รองเท้า', 4], skin: ['สีผิว', 5], face: ['ใบหน้า', 3], style: ['ทรงผม', 3] }
-  function update() {
-    for (const [k, [name, max]] of Object.entries(choices)) {
-      $(k).textContent = name + ' ' + (state[k] + 1)
-      $(k).onclick = () => {
-        state[k] = (state[k] + 1) % max
-        update()
-      }
-    }
-    dress()
-  }
   function selectAccount(a) {
     account = a
     if (!a) {
