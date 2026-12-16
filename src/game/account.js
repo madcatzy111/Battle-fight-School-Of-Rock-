@@ -89,35 +89,22 @@ export async function saveCharacter(account, snapshot, schools = []) {
   if (!account?.id || !snapshot) return
   const previous = saveQueues.get(account.id) || Promise.resolve()
   const task = previous.catch(() => {}).then(async () => {
-    const client = await supabase()
-    const payload = {
-      user_id: account.id,
-      character_name: (() => {
-        const name = String(snapshot.name || account.user || 'Player').slice(0, 32)
-        return name.length >= 2 ? name : 'Player'
-      })(),
-      gender: 'male',
+    const result = await gameControl({
+      action: 'save_character',
+      character_id: account.characterId,
       institution: String(schools[snapshot.school] || 'Riverside').slice(0, 80),
-      outfit: snapshot,
-      level: Math.max(1, Math.min(1000, Number(snapshot.level) || 1)),
-      experience: Math.max(0, Math.floor(Number(snapshot.xp) || 0)),
-      currency: Math.max(0, Math.floor(Number(snapshot.money) || 0)),
-      position: {
-        x: Number(snapshot.x) || 0,
-        y: 0,
-        z: Number(snapshot.z) || 0,
-        district: 'Riverside City',
-      },
-      updated_at: new Date().toISOString(),
+      snapshot,
+    })
+    account.characterId = result.id
+    account.cloudSave = {
+      ...snapshot,
+      level: result.level,
+      xp: result.xp,
+      money: result.money,
+      credits: result.credits,
+      bank: result.bank,
     }
-    const query = account.characterId
-      ? client.from('characters').update(payload).eq('id', account.characterId).eq('user_id', account.id)
-      : client.from('characters').insert(payload)
-    const { data, error } = await query.select('id').single()
-    if (error) throw error
-    account.characterId = data.id
-    account.cloudSave = snapshot
-    return data.id
+    return result.id
   })
   saveQueues.set(account.id, task)
   try {
