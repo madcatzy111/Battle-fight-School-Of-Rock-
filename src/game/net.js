@@ -7,7 +7,7 @@ export function lobby(onData, notice, getPosition = () => ({ x: 0, z: 0 })) {
   let attempts = 0
   let retry = null
   let closed = false
-  let authenticated = false
+  let authenticated = false\n  let refreshTimer = null
 
   const endpoint = import.meta.env.VITE_MMO_SERVER_URL
   const api = {
