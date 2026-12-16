@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 import { isSupabaseConfigured } from './lib/supabase';
 import { requestPasswordReset, restoreSession, signIn, signOut, signUp, subscribeToAuth } from './features/auth/authService';
-import { listCharacters, type CharacterSummary } from './features/character/characterService';
+import { createCharacter, listCharacters, type CharacterSummary } from './features/character/characterService';
 
 type Screen = 'login' | 'register' | 'characters';
 type Notice = { text: string; kind: 'info' | 'error' | 'success' };
@@ -23,6 +23,8 @@ export default function App() {
   const [characters, setCharacters] = useState<CharacterSummary[]>([]);
   const [characterLoading, setCharacterLoading] = useState(false);
   const [selectedCharacter, setSelectedCharacter] = useState<string | null>(null);
+  const [newCharacterName, setNewCharacterName] = useState('');
+  const [newCharacterInstitution, setNewCharacterInstitution] = useState('Riverside');
   const user: User | null = session?.user ?? null;
 
   const loadCharacters = useCallback(async (currentUser: User) => {
@@ -117,6 +119,21 @@ export default function App() {
     finally { setBusy(false); }
   };
 
+  const submitNewCharacter = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (busy || !user) return;
+    setBusy(true);
+    setNotice(null);
+    try {
+      await createCharacter(newCharacterName, newCharacterInstitution);
+      setNewCharacterName('');
+      await loadCharacters(user);
+      setNotice({ text: 'สร้างตัวละครเรียบร้อยแล้ว', kind: 'success' });
+    } catch (error) {
+      setNotice({ text: friendlyError(error), kind: 'error' });
+    } finally { setBusy(false); }
+  };
+
   const selectCharacter = (characterId: string) => {
     setSelectedCharacter(characterId);
     setNotice({ text: 'เลือกตัวละครแล้ว ขั้นตอนถัดไปจะเชื่อมต่อ World Runtime โดยไม่โหลดโลกในหน้า Login', kind: 'success' });
@@ -151,7 +168,22 @@ export default function App() {
                   <span className="character-avatar">BF</span><span className="character-info"><strong>{character.character_name}</strong><small>{character.institution || 'ยังไม่ได้เลือกสถาบัน'} · Level {character.level}</small></span><span className="character-arrow">›</span>
                 </button>
               ))}</div>
-            ) : <div className="empty-state"><strong>ยังไม่มีตัวละคร</strong><p>บัญชีนี้เข้าสู่ระบบแล้ว ขั้นตอนสร้างตัวละครจะเปิดในเฟสถัดไป</p></div>}
+            ) : <div className="empty-state">
+              <strong>สร้างตัวละครแรกของคุณ</strong>
+              <p>ตั้งชื่อตัวละครและเลือกสถาบันก่อนเข้าสู่โลกเกม</p>
+              <form className="character-create-form" onSubmit={submitNewCharacter}>
+                <label htmlFor="character-name">ชื่อตัวละคร</label>
+                <input id="character-name" value={newCharacterName} onChange={(event) => setNewCharacterName(event.target.value)} minLength={2} maxLength={24} placeholder="ชื่อในเกม" required />
+                <label htmlFor="character-institution">สถาบันเริ่มต้น</label>
+                <select id="character-institution" value={newCharacterInstitution} onChange={(event) => setNewCharacterInstitution(event.target.value)}>
+                  <option value="Riverside">Riverside</option>
+                  <option value="Western City">Western City</option>
+                  <option value="Chinatown">Chinatown</option>
+                  <option value="Boyaland">Boyaland</option>
+                </select>
+                <button className="primary-button" type="submit" disabled={busy}>{busy ? 'กำลังสร้างตัวละคร…' : 'สร้างตัวละคร'}</button>
+              </form>
+            </div>}
             {selectedCharacter && <p className="selected-note">เลือกตัวละครแล้ว · พร้อมเชื่อมต่อเกมในขั้นตอนถัดไป</p>}
             <button className="secondary-button full-width" onClick={() => void loadCharacters(user)} disabled={characterLoading}>โหลดรายชื่อใหม่</button>
             <button className="text-button" onClick={() => void logout()} disabled={busy}>ออกจากระบบ</button>
