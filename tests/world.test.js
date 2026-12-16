@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { gunzipSync } from 'node:zlib'
 import { readFileSync } from 'node:fs'
-import { initial, attend, lesson, gain, validState, canDuel } from '../src/game/rules.js'
+import { initial, attend, lesson, gain, validState, canDuel, awardCombatXp, combatXpNeeded, monsterArchetypes, monsterForWave } from '../src/game/rules.js'
 const db = JSON.parse(gunzipSync(readFileSync(new URL('../public/world/sor279.bin', import.meta.url))))
 
 test('20 × 20 districts of 4 × 4 linked zones, eight destinations and four campuses', () => {
@@ -381,4 +381,29 @@ test('railway stairs are shortened and player landing coordinates match the mode
   assert.ok(visits.includes('const STAIR_LANDING_OFFSET = 18.5'))
   assert.ok(visits.includes('oz = STAIR_LANDING_OFFSET + 0.2'))
   assert.ok(visits.includes('oz > STAIR_LANDING_OFFSET + 1.5'))
+})
+
+test('MMO street monsters have distinct identities and story-specific boss leaders', () => {
+  assert.equal(monsterArchetypes.length,6)
+  assert.ok(['คนบ้า','ไอ้หนุ่มหมัดเมา','ขี้เมาข้างถนน','คนเก็บขวด','แก๊งเด็กทรงเอ'].every(name =>
+    monsterArchetypes.some(monster => monster.name === name)
+  ))
+  assert.notEqual(monsterForWave(5,0,0).bossName,monsterForWave(5,1,0).bossName)
+  assert.equal(monsterForWave(5,0,3).id,'gang-boss')
+  assert.ok(monsterArchetypes.every(monster => monster.hpScale > 0 && monster.damageScale > 0 && monster.rewardXp > 0))
+})
+test('combat XP levels up independently and raises maximum health', () => {
+  const player = initial({})
+  const before = player.maxHp
+  const gained = awardCombatXp(player,combatXpNeeded(1))
+  assert.equal(gained,1)
+  assert.equal(player.combatLevel,2)
+  assert.ok(player.maxHp > before)
+})
+test('world combat spawns archetypes and awards scaled combat XP on defeat', () => {
+  const code = readFileSync(new URL('../src/game/play.js', import.meta.url), 'utf8')
+  assert.ok(code.includes('function spawnMonster(archetype, x, z, level, boss = false)'))
+  assert.ok(code.includes('enemy.rewardXp = Math.round'))
+  assert.ok(code.includes('awardCombatXp(p, a.rewardXp || 20)'))
+  assert.ok(code.includes('monsterForWave(j, quest.town, quest.q.index)'))
 })
