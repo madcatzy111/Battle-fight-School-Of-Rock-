@@ -238,7 +238,10 @@ async function init() {
 init().catch((e) => {
   console.error('[BATTLE FIGHT] game boot failed:', e)
   const loading = $('loading')
+  $('start').hidden = true
   loading.hidden = false
+  loading.style.zIndex = '50'
+  loading.style.pointerEvents = 'auto'
   loading.innerHTML = `
     <div style="max-width: min(90vw, 520px); padding: 24px; text-align: center">
       <strong style="display:block;font-size:1.25rem;margin-bottom:10px">เปิดโลกเกมไม่สำเร็จ</strong>
