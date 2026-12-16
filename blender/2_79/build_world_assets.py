@@ -1731,7 +1731,11 @@ def tile(name,town,center=False,rural=False,variation=0,river=False,highway_acce
                 add('utility',x-26.41,z-21,0,1,'',.22)
                 add('lamp',x-25.87,z-8,0,1,'ซอย  {}'.format(11+iz+ix*4),.18)
             if center and ix==-1 and iz==0:
-                add('college',x+17,z,pi/2,1,LABELS[town%4])
+                # Keep the campus facade behind the reserved street edge.
+                # The previous x+17 anchor intersected the west road keepout
+                # after its 90-degree rotation; x+12 clears it while retaining
+                # the existing portico/crossing layout.
+                add('college',x+12,z,pi/2,1,LABELS[town%4])
                 add('portico',x+25.36,z,pi/2,1,'วิทยาลัยเทคนิค ริเวอร์ไซด์' if town==0 else LABELS[town%4])
                 add('crossing',x+32,z,pi/2)
                 add('skygarden',x-15,z-10,pi/2,.83+town*.043)
