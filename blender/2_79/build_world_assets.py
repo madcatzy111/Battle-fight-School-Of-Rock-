@@ -1231,6 +1231,24 @@ def city_service_props():
     part('rod','teal',0,.18,.62,.12,.12,1.12)
     part('rod','purple',0,.18,.62,.055,.055,1.18)
 
+    model('weapon_hammer')
+    part('rod','wood',0,-.12,-.18,.105,.105,.82)
+    part('bodywork','steel',0,.34,.28,.62,.42,.31)
+    trim('silver',0,.34,.47,.62,.07,.09)
+    trim('black',0,-.44,-.18,.14,.1,.16)
+
+    model('weapon_chain')
+    for j in range(10):
+        z = -.45 + j*.105
+        orb('steel',0,.02,z,.082,.082,.092)
+        orb('silver',.015,.02,z+.04,.056,.056,.058)
+    trim('black',0,-.13,-.48,.16,.19,.16)
+
+    model('weapon_staff')
+    part('rod','wood',0,0,0,.085,.085,1.68)
+    for z in [-.73,.72]:
+        trim('silver',0,0,z,.15,.08,.15)
+    orb('gold',0,.05,.83,.13,.13,.13)
 
 
 TOWNS = ['Riverside City','Western City','Chinatown City','Riverside Airport','Green Bay','Arther View','Milonaland','Fishing Jerry']
