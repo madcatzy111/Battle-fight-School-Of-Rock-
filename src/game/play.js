@@ -33,7 +33,7 @@ import { uniforms, pose } from './view.js'
 import { bind } from './controls.js'
 import { lobby } from './net.js'
 import { sound } from './sound.js'
-import { advanceCombo, comboDamage, criticalDamage, isCriticalCombo, specialMove, ENEMY_ARCHETYPES } from './combat.js'
+import { advanceCombo, comboDamage, criticalDamage, isCriticalCombo, specialMove, WEAPON_PROFILES, ENEMY_ARCHETYPES } from './combat.js'
 import { CAREER_JOBS, CAREER_BY_ID, careerCategoryLabel, careerPayout } from './careers.js'
 import {
   attend,
@@ -1221,7 +1221,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       ...guards,
       ...[...peers.values()].filter((n) => !safe(n) && !n.info.indoor && canDuel(netState(), n.info)),
     ]
-    const reach = ranged ? 11 : 2.65
+    const reach = WEAPON_PROFILES[p.gear]?.reach || (ranged ? 11 : 2.65)
     const near = (list) =>
       list
         .filter((a) => a.hp > 0 && distance(a) < reach)
