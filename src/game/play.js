@@ -807,9 +807,13 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
         [0, 2.8],
         [0, -2.8],
       ]) {
-        if (!blocked(p.x + dx, p.z + dz)) {
-          p.x += dx
-          p.z += dz
+        const nextX = p.x + dx, nextZ = p.z + dz
+        if (
+          !(roadHeightAt(p.x, p.z) > 0.8 && roadHeightAt(nextX, nextZ) < 0.2) &&
+          !blocked(nextX, nextZ)
+        ) {
+          p.x = nextX
+          p.z = nextZ
           break
         }
       }
