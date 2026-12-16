@@ -1749,7 +1749,7 @@ def tile(name,town,center=False,rural=False,variation=0,river=False):
                 add('tree',x+24,z-12.16,0,.94,'',.71)
                 add('dojo',x+18,z-19,pi/2,1,'ยิม • IRON')
                 add('mart',x+18,z+19,pi/2,1,'7-ELEVEN')
-            elif not water and not open_square and (not rural or ix in (-1,0,1)):
+            elif not water and not open_square:
                 start=(variation*3+town*3+ix*5+iz*2)%len(market)
                 if center:
                     start={(-1,-1):2,(-1,1):6,(0,1):10,(0,-1):8,(-2,0):10}.get((ix,iz),start)
@@ -1767,6 +1767,11 @@ def tile(name,town,center=False,rural=False,variation=0,river=False):
                 if not rural:
                     add(['hall','garage','inn','loft','arcade','tower','dojo','depot'][town],x-16,z-9,-pi/2,1,'ครัวบ้านเรา')
                     add('loft' if town%2 else 'mini',x-16,z+11,-pi/2,1,'แฟชั่น')
+                else:
+                    # Fill the remaining rural lots with two additional small homes or shops.
+                    for j in range(2):
+                        k,sign=rural_market[(start+4+j)%len(rural_market)]
+                        add(k,x-16,z+(-9 if j==0 else 11),-pi/2,.86,sign)
             elif water:
                 for j in range(-1,2):
                     add(['hall','mini','inn'][j+1],x+20,z+j*15,-pi/2,.9,['ร้านทอง','แฟชั่น','ครัวบ้านเรา'][j+1])
