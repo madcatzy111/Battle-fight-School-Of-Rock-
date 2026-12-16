@@ -1,4 +1,5 @@
 import { DurableObject } from 'cloudflare:workers'
+import { clampMovement, calculatePvpDamage, canPvpDuel, isValidPvpHit } from './simulation.mjs'
 
 const MAX_PLAYERS = 32
 const WORLD_LIMIT = 10240
@@ -175,18 +176,9 @@ export class GameRoom extends DurableObject {
     const wantedX = finite(input.x, p.x)
     const wantedZ = finite(input.z, p.z)
     if (Math.abs(wantedX) <= WORLD_LIMIT && Math.abs(wantedZ) <= WORLD_LIMIT) {
-      const dx = wantedX - p.x
-      const dz = wantedZ - p.z
-      const maxStep = maxSpeed * elapsed + 0.28
-      const step = Math.hypot(dx, dz)
-      if (step <= maxStep) {
-        p.x = wantedX
-        p.z = wantedZ
-      } else if (step > 0) {
-        const scale = maxStep / step
-        p.x += dx * scale
-        p.z += dz * scale
-      }
+      const safePosition = clampMovement(p, { x: wantedX, z: wantedZ }, elapsed, maxSpeed)
+      p.x = safePosition.x
+      p.z = safePosition.z
     }
     p.angle = finite(input.angle, p.angle)
     Object.assign(p, safeAppearance(input, p))
@@ -205,17 +197,11 @@ export class GameRoom extends DurableObject {
       })
       const targetAttachment = targetSocket?.deserializeAttachment()
       const target = targetAttachment?.player
-      if (target && target.userId !== p.userId && !p.indoor && !target.indoor &&
-          p.mode !== 3 && p.mode === target.mode &&
-          (p.mode === 1 || (p.mode === 2 ? p.team !== target.team : p.school !== target.school && (!p.crew || p.crew !== target.crew)))) {
-        const range = p.ranged ? 11 : 3.7
-        const d = distance(p, target)
-        const facing = Math.atan2(target.x - p.x, target.z - p.z)
-        if (d <= range && angleDifference(p.angle, facing) <= 1.25 && now - p.lastAttackAt >= 360) {
+      if (target && canPvpDuel(p, target)) {
+        if (isValidPvpHit(p, target, now)) {
           p.chain = now - p.lastAttackAt > 3600 ? 1 : p.chain + 1
-          const multiplier = Math.min(2.6, 1 + p.chain * 0.105)
-          const critical = p.chain >= 5 && p.chain % 5 === 0
-          const damage = Math.max(1, Math.round((p.ranged ? 9 : 6) * multiplier * (critical ? 1.42 : 1)))
+          const result = calculatePvpDamage(p.chain, p.ranged)
+          const { damage, critical } = result
           target.hp = Math.max(0, target.hp - damage)
           targetSocket.serializeAttachment({ ...targetAttachment, player: target })
           targetSocket.send(JSON.stringify({ type: 'self', state: publicState(target), damage, critical, attacker: p.id }))
