@@ -431,3 +431,26 @@ test('story waves use a timed boss camera intro and freeze combat during the sho
   assert.ok(code.includes('if (intro) {'))
   assert.ok(code.includes("message.classList.add('story-intro')"))
 })
+
+test('elevated highways have dedicated ramps, approaches and matching drive height', () => {
+  assert.ok(db.models.highway_deck)
+  assert.ok(db.models.highway_ramp)
+  const highwayTiles = Object.values(db.tiles).filter(tile => tile.some(([key]) => key === 'highway_deck'))
+  assert.ok(highwayTiles.length >= 6)
+  const generator = readFileSync(new URL('../blender/2_79/build_world_assets.py', import.meta.url), 'utf8')
+  assert.ok(generator.includes("add('highway_deck',12,124)"))
+  assert.ok(generator.includes("add('highway_ramp',120,92)"))
+  assert.ok(generator.includes("add('road_approach',120,51)"))
+  const play = readFileSync(new URL('../src/game/play.js', import.meta.url), 'utf8')
+  assert.ok(play.includes('function roadHeightAt(x, z)'))
+  assert.ok(play.includes('return 6.0'))
+  assert.ok(play.includes('roadHeightAt(p.x, p.z)'))
+  const view = readFileSync(new URL('../src/game/view.js', import.meta.url), 'utf8')
+  assert.ok(view.includes("'highway_deck'"))
+  assert.ok(view.includes("'highway_ramp'"))
+})
+test('generated world includes dedicated realistic firearm model keys', () => {
+  for (const key of ['weapon_pistol','weapon_revolver','weapon_rifle','weapon_shotgun','weapon_smg','weapon_sniper','weapon_rpg','weapon_minigun']) {
+    assert.ok(db.models[key], `missing generated firearm model: ${key}`)
+  }
+})
