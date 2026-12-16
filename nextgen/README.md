@@ -11,7 +11,8 @@
 3. ตั้งค่าตัวแปร:
    - `VITE_SUPABASE_URL` = URL โปรเจกต์ Supabase
    - `VITE_SUPABASE_PUBLISHABLE_KEY` = Publishable/anon key เท่านั้น
-   - `VITE_MMO_SERVER_URL` = URL ของ Cloudflare Worker สำหรับเฟส Multiplayer
+   - `VITE_MMO_SERVER_URL` = URL WSS ของ Cloudflare Worker
+   - `VITE_WORLD_PACK_URL` = URL world pack เดิม (ค่าเริ่มต้นชี้ไปยัง GitHub Pages asset root)
 4. ติดตั้งและเปิดโปรเจกต์:
 
 ```bash
@@ -38,6 +39,8 @@ npm run build
 - Character Studio ปรับเพศ ทรงผม สีผม สีผิว ชุด และสีชุด พร้อมโมเดล Preview 3D ชั่วคราว
 - บันทึกรูปลักษณ์ผ่าน Edge Function โดยตรวจสอบเจ้าของตัวละครและ whitelist ค่า
 - เชื่อม WebSocket ไปยัง Dedicated MMO Worker หลังผู้เล่นกดเข้าเมืองเท่านั้น
+- ใช้ 80×80 world pack และ `createView` renderer เดิมร่วมกับระบบ stream รอบจุดเกิด ไม่สร้างแผนที่จำลองทับของเดิม
+- เริ่ม render ตัวละครและเติมพื้นที่ spawn district แบบ asynchronous; พื้นที่อื่นโหลดเมื่อผู้เล่นเดินออกห่าง
 - Worker ตรวจสอบ JWT และยืนยัน character_id ที่ผู้เล่นเลือก แทนการสุ่มเลือกตัวละครล่าสุด
 - Durable Object ส่งสถานะตัวละครเริ่มต้น และ heartbeat สำหรับ player session
 - หน้า Login ไม่รอโหลด 3D renderer หรือแผนที่
@@ -47,8 +50,8 @@ npm run build
 ## สิ่งที่ยังไม่เปิดใช้งาน
 
 - โมเดลตัวละครจริงพร้อม rig/animation (Preview ปัจจุบันเป็น mannequin ชั่วคราว)
-- ฉาก 3D ที่เล่นได้และการควบคุมตัวละครในเมือง
-- โหลดแผนที่ 80×80 และ background chunk streaming ใน Next Generation
+- เชื่อมต่อและทดสอบฉาก 3D บน GitHub Pages/Android จริง (ยังไม่ทดสอบ live)
+- การปรับปรุง chunk scheduler และการสตรีมพื้นที่ไกลเพิ่มเติม
 - ซิงก์ input/movement และ gameplay loop จาก Client ใหม่
 - Deploy Preview ของ Client ใหม่ และทดสอบการเชื่อมต่อ Supabase/Worker จริง
 
