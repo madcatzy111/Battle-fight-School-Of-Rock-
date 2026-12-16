@@ -217,6 +217,7 @@ async function init() {
     } catch (error) {
       console.error(error)
       entering = false
+      $('go').disabled = false
       $('go').textContent = 'เข้าเมืองไม่สำเร็จ · ลองอีกครั้ง'
     }
   }
