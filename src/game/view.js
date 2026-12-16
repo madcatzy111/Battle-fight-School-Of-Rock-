@@ -588,11 +588,44 @@ export function pose(
   jump = 0,
   swim = false,
   drive = false,
+  workType = '',
 ) {
   const b = actor.bones,
     pace = t * 8.8,
     arc = sin(hit * PI),
     side = combo % 2 ? 1 : -1
+  if (workType) {
+    const cycle = t * 5.2
+    b.trunk.position.y = 0.81 + 0.025 * sin(cycle)
+    b.trunk.rotation.set(0.08, 0, 0)
+    b.armL.rotation.set(0.12, 0, -0.14)
+    b.armR.rotation.set(0.12, 0, 0.14)
+    b.wristL.rotation.set(0, 0, 0)
+    b.wristR.rotation.set(0, 0, 0)
+    if (workType === 'woodcutting' || workType === 'mining' || workType === 'mechanic') {
+      const swing = Math.max(0, sin(cycle)) * 1.18
+      b.armR.rotation.x = -0.9 - swing
+      b.wristR.rotation.x = -0.55
+      b.trunk.rotation.x = 0.16 + swing * 0.16
+    } else if (workType === 'farming' || workType === 'planting' || workType === 'fruit') {
+      b.trunk.rotation.x = 0.46 + 0.12 * sin(cycle)
+      b.armL.rotation.x = -0.48 + 0.18 * sin(cycle)
+      b.armR.rotation.x = -0.62 - 0.2 * sin(cycle + 1)
+    } else if (workType === 'fishing') {
+      b.armL.rotation.x = -0.45 + 0.08 * sin(cycle)
+      b.armR.rotation.x = -0.85 + 0.12 * sin(cycle * 0.45)
+    } else if (workType === 'craft' || workType === 'crafting') {
+      b.armL.rotation.x = -0.5
+      b.armR.rotation.x = -0.55 + 0.14 * sin(cycle * 1.5)
+    } else if (workType === 'carry') {
+      b.armL.rotation.x = -0.62
+      b.armR.rotation.x = -0.62
+      b.armL.rotation.z = -0.22
+      b.armR.rotation.z = 0.22
+      b.trunk.rotation.x = -0.08
+    }
+    return
+  }
   b.trunk.position.y = 0.81 + Math.abs(sin(pace)) * 0.049 * speed + sin(t * 2.3) * 0.01 + (drive ? 0.12 : 0)
   b.trunk.rotation.set(
     swim ? 1.14 : drive ? 0.16 : 0.075 * speed - 0.09 * arc,
@@ -625,11 +658,11 @@ export function pose(
     fore.rotation.y = 0
     fore.rotation.z = 0
     if (!kick && action > 0) {
-      const style = combo % 4
-      arm.rotation.y = s * action * [0.18, 0.48, -0.68, 0.81][style]
-      arm.rotation.z += s * action * [0.12, 0.22, 1.03, 0.56][style]
-      fore.rotation.z = s * action * [0.04, 0.18, -1.15, -0.63][style]
-      b.trunk.rotation.x += action * [0.14, 0.23, -0.12, -0.22][style]
+      const style = (combo - 1) % 8
+      arm.rotation.y = s * action * [0.18, 0.48, -0.68, 0.81, -0.34, 0.92, -0.88, 1.14][style]
+      arm.rotation.z += s * action * [0.12, 0.22, 1.03, 0.56, -0.42, 0.92, -0.86, 1.24][style]
+      fore.rotation.z = s * action * [0.04, 0.18, -1.15, -0.63, 0.72, -0.24, -1.32, 0.94][style]
+      b.trunk.rotation.x += action * [0.14, 0.23, -0.12, -0.22, 0.2, -0.16, 0.31, -0.36][style]
     }
     if (kick && action > 0) b['thigh' + suffix].rotation.z = s * arc * (combo % 2 ? 0.48 : 0.17)
     else b['thigh' + suffix].rotation.z = 0
