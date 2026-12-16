@@ -18,18 +18,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Install Blender 2.79b runtime libraries
+      - name: Verify committed 80x80 world pack
         run: |
-          sudo apt-get update
-          sudo apt-get install -y libglu1-mesa libxi6 libxrender1 libxfixes3 libx11-6 libxxf86vm1 libsm6 libice6 libxext6 libxrandr2 libxcursor1 libxinerama1 libasound2
-      - name: Download Blender 2.79b
-        run: |
-          curl -L --fail --retry 3 -o /tmp/blender-2.79b.tar.bz2 https://download.blender.org/release/Blender2.79/blender-2.79b-linux-glibc219-x86_64.tar.bz2
-          tar -xjf /tmp/blender-2.79b.tar.bz2 -C /tmp
-      - name: Generate the 80x80 world with Blender 2.79b
-        run: |
-          /tmp/blender-2.79b-linux-glibc219-x86_64/blender -b --factory-startup --python-exit-code 1 -P blender/2_79/build_world_assets.py
-          ls -lh blender/2_79/output/SchoolOfRock279.blend public/world/sor279.bin
+          test -s public/world/sor279.bin
+          ls -lh public/world/sor279.bin
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
