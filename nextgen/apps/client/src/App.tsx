@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 import { isSupabaseConfigured } from './lib/supabase';
 import { requestPasswordReset, restoreSession, signIn, signOut, signUp, subscribeToAuth } from './features/auth/authService';
 import { createCharacter, listCharacters, type CharacterSummary } from './features/character/characterService';
 import CharacterStudio from './features/character/CharacterStudio';
+import { connectToMmo, type AuthoritativePlayerState, type MmoConnection } from './features/mmo/mmoClient';
 
-type Screen = 'login' | 'register' | 'characters' | 'studio';
+type Screen = 'login' | 'register' | 'characters' | 'studio' | 'game';
 type Notice = { text: string; kind: 'info' | 'error' | 'success' };
 function friendlyError(error: unknown): string {
   if (error instanceof Error) return error.message;
@@ -26,6 +27,10 @@ export default function App() {
   const [selectedCharacter, setSelectedCharacter] = useState<string | null>(null);
   const [newCharacterName, setNewCharacterName] = useState('');
   const [newCharacterInstitution, setNewCharacterInstitution] = useState('Riverside');
+  const [mmoStatus, setMmoStatus] = useState<'idle' | 'connecting' | 'connected' | 'disconnected'>('idle');
+  const [playerState, setPlayerState] = useState<AuthoritativePlayerState | null>(null);
+  const [nearbyPlayers, setNearbyPlayers] = useState(0);
+  const mmoConnectionRef = useRef<MmoConnection | null>(null);
   const user: User | null = session?.user ?? null;
 
   const loadCharacters = useCallback(async (currentUser: User) => {
@@ -135,6 +140,39 @@ export default function App() {
     } finally { setBusy(false); }
   };
 
+  useEffect(() => () => { mmoConnectionRef.current?.close(); }, []);
+
+  const enterWorld = async () => {
+    if (!selectedCharacter || busy || mmoStatus === 'connecting') return;
+    mmoConnectionRef.current?.close();
+    mmoConnectionRef.current = null;
+    setBusy(true); setMmoStatus('connecting'); setNotice(null); setPlayerState(null);
+    try {
+      const result = await connectToMmo(selectedCharacter, (packet) => {
+        if (packet.type === 'auth_ok' || packet.type === 'self' || packet.type === 'state') {
+          if (packet.state) setPlayerState(packet.state);
+        }
+        if (packet.type === 'auth_ok' && Array.isArray(packet.players)) setNearbyPlayers(packet.players.length);
+        if (packet.type === 'joined') setNearbyPlayers(count => count + 1);
+        if (packet.type === 'left') setNearbyPlayers(count => Math.max(0, count - 1));
+      }, (reason) => {
+        mmoConnectionRef.current = null;
+        setMmoStatus('disconnected');
+        setNotice({ text: 'การเชื่อมต่อเกมสิ้นสุด: ' + reason, kind: 'error' });
+      });
+      mmoConnectionRef.current = result.connection;
+      setMmoStatus('connected'); setScreen('game');
+    } catch (error) {
+      setMmoStatus('disconnected');
+      setNotice({ text: friendlyError(error), kind: 'error' });
+    } finally { setBusy(false); }
+  };
+
+  const leaveWorld = () => {
+    mmoConnectionRef.current?.close(); mmoConnectionRef.current = null;
+    setMmoStatus('idle'); setPlayerState(null); setNearbyPlayers(0); setScreen('studio');
+  };
+
   const selectCharacter = (characterId: string) => {
     setSelectedCharacter(characterId);
     setScreen('studio');
@@ -163,8 +201,26 @@ export default function App() {
             <code>VITE_SUPABASE_URL</code><code>VITE_SUPABASE_PUBLISHABLE_KEY</code>
             <p className="small-note">ใช้ Publishable Key เท่านั้น ห้ามใส่ Service Role Key ในหน้าเว็บ</p>
           </> : user && screen === 'studio' && characters.some(character => character.id === selectedCharacter) ? <>
-            <CharacterStudio character={characters.find(character => character.id === selectedCharacter)!} onBack={() => setScreen('characters')} onSaved={() => { void loadCharacters(user); }} />
+            <CharacterStudio character={characters.find(character => character.id === selectedCharacter)!} onBack={() => setScreen('characters')} onSaved={() => { void loadCharacters(user); }} onEnter={() => void enterWorld()} />
             <button className="text-button" onClick={() => void logout()} disabled={busy}>ออกจากระบบ</button>
+          </> : user && screen === 'game' ? <>
+            <div className="game-session-panel">
+              <span className="kicker">AUTHORITATIVE MMO SESSION</span>
+              <h2>เชื่อมต่อโลกเกมแล้ว</h2>
+              <p className="muted">ยืนยันบัญชีและตัวละครกับเซิร์ฟเวอร์เรียบร้อย</p>
+              <div className="connection-status"><span className="status-dot" /> ONLINE · WSS</div>
+              <div className="session-stats">
+                <div><small>PLAYER</small><strong>{playerState?.name || 'กำลังรับข้อมูล…'}</strong></div>
+                <div><small>HP</small><strong>{playerState ? playerState.hp + ' / ' + playerState.maxHp : '—'}</strong></div>
+                <div><small>POSITION X</small><strong>{playerState ? Math.round(playerState.x) : '—'}</strong></div>
+                <div><small>POSITION Z</small><strong>{playerState ? Math.round(playerState.z) : '—'}</strong></div>
+                <div><small>NEARBY PLAYERS</small><strong>{nearbyPlayers}</strong></div>
+                <div><small>SERVER AUTHORITY</small><strong>ACTIVE</strong></div>
+              </div>
+              <p className="small-note">ตอนนี้ยืนยันการเชื่อมต่อ Dedicated MMO และสถานะตัวละครแล้ว ส่วนฉาก 3D และการสตรีม Chunk แผนที่ 80×80 จะเชื่อมในเฟส World Runtime ถัดไป หน้านี้ยังไม่ใช่ฉากเล่นเกม</p>
+              <button className="secondary-button full-width" onClick={leaveWorld}>ออกจากเซสชันกลับไปหน้าตัวละคร</button>
+              <button className="text-button" onClick={() => void logout()} disabled={busy}>ออกจากระบบ</button>
+            </div>
           </> : user && screen === 'characters' ? <>
             <span className="kicker">PLAYER ACCOUNT</span><h2>เลือกตัวละคร</h2><p className="muted">{user.email}</p>
             {characterLoading ? <div className="inline-loading"><span className="spinner" /> กำลังโหลดรายชื่อตัวละคร…</div> : characters.length ? (
