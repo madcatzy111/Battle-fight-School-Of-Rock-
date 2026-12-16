@@ -63,7 +63,7 @@ export default function WorldScene({
         setLoadError('');
         setWorldReady(false);
         setLoadState('กำลังอ่านข้อมูลโลกและเตรียมจุดเกิด…');
-        const worldUrl = import.meta.env.VITE_WORLD_PACK_URL || 'world/sor279.bin?v=84';
+        const worldUrl = import.meta.env.VITE_WORLD_PACK_URL || '/Battle-fight-School-Of-Rock/world/sor279.bin?v=84';
         const db = await loadPack(worldUrl);
         if (!active) return;
 
