@@ -21,7 +21,7 @@
       <div id="entry">
         <div class="eyebrow"><i>⚡</i> RIVERSIDE　/　05</div>
         <h1>BATTLE <em>FIGHT</em><strong>SCHOOL OF ROCK</strong></h1>
-        <button id="signin" type="button">เข้าสู่ระบบ / สมัครในเครื่อง</button>
+        <button id="signin" type="button">เข้าสู่ระบบ / สมัครสมาชิก</button>
         <form id="enroll">
           <label for="nickname">ชื่อตัวละคร</label>
           <div class="input">
@@ -106,24 +106,31 @@
       </form>
     </dialog>
     <dialog id="account">
-      <header>บัญชีทดสอบในเครื่อง <button id="accountClose">✕</button></header>
+      <header>บัญชีผู้เล่นออนไลน์ <button id="accountClose" type="button">✕</button></header>
       <form id="loginform">
-        <p>
-          บัญชีแรกเป็น Owner ของเบราว์เซอร์นี้ ข้อมูลไม่ข้ามเครื่องและไม่มีสิทธิ์ควบคุมผู้อื่นทางออนไลน์
-        </p>
-        <input id="accountName" placeholder="ชื่อบัญชี" autocomplete="username" maxlength="24" required />
+        <p id="accountStatus">เข้าสู่ระบบหรือสมัครสมาชิกด้วยอีเมล</p>
+        <input
+          id="accountEmail"
+          type="email"
+          placeholder="อีเมล"
+          autocomplete="email"
+          maxlength="254"
+          required
+        />
         <input
           id="secret"
           type="password"
+          minlength="8"
           maxlength="100"
-          placeholder="รหัสทดสอบ • ห้ามใช้รหัสจริง"
-          autocomplete="off"
+          placeholder="รหัสผ่านอย่างน้อย 8 ตัวอักษร"
+          autocomplete="current-password"
           required
         />
-        <p id="accountError"></p>
-        <button class="action">เข้าสู่ระบบ</button> <button id="register">สมัครสมาชิก</button
-        ><button type="button" id="recover">ลืมรหัส</button>
-        <p id="recovery"></p>
+        <p id="accountError" aria-live="polite"></p>
+        <button class="action" id="loginSubmit" type="submit">เข้าสู่ระบบ</button>
+        <button id="register" type="submit">สมัครสมาชิก</button>
+        <button type="button" id="recover">ลืมรหัสผ่าน</button>
+        <button type="button" id="accountLogout" hidden>ออกจากระบบ</button>
       </form>
     </dialog>
     <dialog id="wheel">
