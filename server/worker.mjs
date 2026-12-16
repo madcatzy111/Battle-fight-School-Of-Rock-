@@ -151,7 +151,7 @@ export class GameRoom extends DurableObject {
           headers: { apikey: this.env.SUPABASE_PUBLISHABLE_KEY, authorization: 'Bearer ' + packet.token },
         })
         const savedRows = savedResponse.ok ? await savedResponse.json().catch(() => []) : []
-        const player = initialPlayer(user, savedRows?.[0], String(++this.sequence))
+        const player = initialPlayer(user, savedRows?.[0], crypto.randomUUID())
         player.sessionId = presence.session_id || ''
         attachment.authenticated = true
         attachment.token = packet.token
