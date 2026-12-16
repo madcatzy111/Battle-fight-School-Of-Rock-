@@ -359,7 +359,7 @@ export function createView(canvas, db) {
           const a = cx + dx,
             b = cz + dz,
             dist = Math.hypot(a - x, b - z)
-          if (dist > 118) continue
+          if (dist > 118 && key !== 'highway_deck' && key !== 'highway_ramp') continue
           const anchor = db.anchors[key],
             road = [
               'road',
@@ -372,6 +372,8 @@ export function createView(canvas, db) {
               'canal',
               'sea',
               'viaduct',
+              'highway_deck',
+              'highway_ramp',
             ].includes(key)
           if (anchor || solid) {
             const w = anchor ? anchor[1] * 0.5 : solid,
@@ -440,7 +442,7 @@ export function createView(canvas, db) {
             .makeRotationY(r)
             .scale(new V(s, s, s))
             .setPosition(a, 0, b)
-          if (['canal', 'road', 'express', 'junction'].includes(key)) roads.push([meshKey, tr])
+          if (['canal', 'road', 'express', 'junction', 'highway_deck', 'highway_ramp', 'road_approach'].includes(key)) roads.push([meshKey, tr])
           if (!pools[meshKey]) {
             const group = new T.InstancedMesh(get(meshKey), mat, 112)
             group.frustumCulled = false
