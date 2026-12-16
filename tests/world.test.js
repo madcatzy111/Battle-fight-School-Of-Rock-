@@ -371,3 +371,14 @@ test('email auth remains optional and only configured owner UUID receives Owner'
   assert.ok(code.includes('signInWithPassword({ email: user, password: pw })'))
   assert.ok(code.includes('resetPasswordForEmail'))
 })
+
+test('railway stairs are shortened and player landing coordinates match the model', () => {
+  const view = readFileSync(new URL('../src/game/view.js', import.meta.url), 'utf8')
+  const visits = readFileSync(new URL('../src/game/visits.js', import.meta.url), 'utf8')
+  assert.ok(view.includes('steps.position.set(a - 4, 0, b + 13.8)'))
+  assert.ok(view.includes('steps.scale.set(1, 1, 0.78)'))
+  assert.ok(view.includes("z: b + 18.5"))
+  assert.ok(visits.includes('const STAIR_LANDING_OFFSET = 18.5'))
+  assert.ok(visits.includes('oz = STAIR_LANDING_OFFSET + 0.2'))
+  assert.ok(visits.includes('oz > STAIR_LANDING_OFFSET + 1.5'))
+})
