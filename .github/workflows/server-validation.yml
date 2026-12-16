@@ -1,0 +1,32 @@
+name: Authoritative Server Validation
+
+on:
+  push:
+    branches: [next-generation]
+    paths:
+      - 'server/**'
+      - '.github/workflows/server-validation.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'server/**'
+      - '.github/workflows/server-validation.yml'
+  workflow_dispatch:
+
+jobs:
+  validate-server:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check Worker syntax
+        run: node --check worker.mjs
+      - name: Install test dependencies
+        run: npm ci
+      - name: Run authoritative simulation and relay tests
+        run: npm test
