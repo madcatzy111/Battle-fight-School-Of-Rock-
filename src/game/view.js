@@ -10,12 +10,22 @@ export async function loadPack() {
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), 25000)
   try {
-    const url = new URL('world/sor279.bin?v=82', document.baseURI)
-    const response = await fetch(url, { signal: controller.signal, cache: 'no-cache' })
+    const url = new URL('world/sor279.bin?v=83', document.baseURI)
+    const response = await fetch(url, { signal: controller.signal, cache: 'force-cache' })
     if (!response.ok) throw Error('โหลดแผนที่ไม่สำเร็จ HTTP ' + response.status)
-    const bytes = new Uint8Array(await response.arrayBuffer())
-    if (!bytes.length) throw Error('ไฟล์แผนที่ว่างเปล่า')
-    const data = JSON.parse(new TextDecoder().decode(gunzipSync(bytes)))
+    const bytes = await response.arrayBuffer()
+    if (!bytes.byteLength) throw Error('ไฟล์แผนที่ว่างเปล่า')
+
+    // Decompress asynchronously where supported so mobile browsers can keep painting.
+    let jsonText
+    if (typeof DecompressionStream === 'function') {
+      const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
+      jsonText = await new Response(stream).text()
+    } else {
+      jsonText = new TextDecoder().decode(gunzipSync(new Uint8Array(bytes)))
+    }
+
+    const data = JSON.parse(jsonText)
     if (!data?.zones || !data?.tiles || !data?.models || !data?.meshes) {
       throw Error('ข้อมูลแผนที่ไม่ครบหรือเวอร์ชันไม่ตรงกัน')
     }
@@ -196,7 +206,8 @@ export function createView(canvas, db) {
   function resize() {
     const w = innerWidth,
       h = innerHeight
-    renderer.setPixelRatio(Math.min(devicePixelRatio, small ? 1.3 : 1.65))
+    // Cap mobile fill-rate; high-DPI phones otherwise render several million extra pixels.
+    renderer.setPixelRatio(Math.min(devicePixelRatio, small ? 1.0 : 1.5))
     renderer.setSize(w, h, false)
     camera.aspect = w / h
     camera.updateProjectionMatrix()
