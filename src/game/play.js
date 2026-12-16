@@ -84,6 +84,19 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     home = () => db.spawns[Math.min(p.lastTown, p.open)][p.spawn || 0],
     v = new Vector3()
   const distance = (o) => hypot(p.x - o.x, p.z - o.z)
+  const highwayCities = new Set([0, 1, 2, 3, 6, 7])
+  function roadHeightAt(x, z) {
+    for (let i = 0; i < places.length; i++) {
+      if (!highwayCities.has(i)) continue
+      const [sx, sz] = places[i]
+      const deckZ = sz + 88
+      if (abs(z - deckZ) < 5.55 && abs(x - sx) < 120) return 4.5
+      const rampX = sx + 108
+      if (abs(x - rampX) < 5.35 && z >= sz + 24 && z <= sz + 88)
+        return clamp(((z - (sz + 24)) / 64) * 4.5, 0, 4.5)
+    }
+    return 0
+  }
   let theta = 1.248,
     tilt = 0.188,
     zoom = 5.85,
@@ -771,8 +784,16 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       p.money -= 10
       notice('สะพานข้ามเกาะ −฿10')
     }
-    if (!blocked(p.x + dx, p.z)) p.x += dx
-    if (!blocked(p.x, p.z + dz)) p.z += dz
+    const nextX = p.x + dx
+    if (
+      !(roadHeightAt(p.x, p.z) > 0.8 && roadHeightAt(nextX, p.z) < 0.2) &&
+      !blocked(nextX, p.z)
+    ) p.x = nextX
+    const nextZ = p.z + dz
+    if (
+      !(roadHeightAt(p.x, p.z) > 0.8 && roadHeightAt(p.x, nextZ) < 0.2) &&
+      !blocked(p.x, nextZ)
+    ) p.z = nextZ
   }
   function drive(id) {
     scooter.rotation.x = 0
@@ -1355,14 +1376,15 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       const target = intro.target
       player.root.rotation.y = atan2(target.x - p.x, target.z - p.z)
       target.root.rotation.y = atan2(p.x - target.x, p.z - target.z)
-      cam.position.lerp(v.set(target.x + 3.4, 2.8, target.z + 4.2), Math.min(1, dt * 3.2))
-      cam.lookAt(target.x, 1.25, target.z)
+      const targetY = roadHeightAt(target.x, target.z)
+      cam.position.lerp(v.set(target.x + 3.4, targetY + 2.8, target.z + 4.2), Math.min(1, dt * 3.2))
+      cam.lookAt(target.x, targetY + 1.25, target.z)
       return
     }
     const [right, down, run] = jailed() || attraction ? [0, 0, false] : input(),
       mag = hypot(right, down),
       k = Math.max(1, mag)
-    swim = water(p.x, p.z) && !jumpY && !ride
+    swim = water(p.x, p.z) && roadHeightAt(p.x, p.z) < 0.6 && !jumpY && !ride
     const sprint = run && p.sp > 1
     speed = mag ? Math.min(1, mag) * (sprint ? 1 : 0.72) : 0
     if (mag || ride) covering = false
@@ -1383,7 +1405,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       const steps = Math.ceil((abs(velocity) * dt) / 0.35)
       for (let i = 0; i < steps; i++)
         move((sin(angle) * velocity * dt) / steps, (cos(angle) * velocity * dt) / steps)
-      ob.position.set(p.x, isMarine(current()) ? -0.65 : 0, p.z)
+      ob.position.set(p.x, isMarine(current()) ? -0.65 : roadHeightAt(p.x, p.z), p.z)
       if (ride === 1) scooter.rotation.x = t < wheelieUntil ? -0.32 : 0
       ob.rotation.y = angle
     } else if (!repair && mag && t - lastHit > 0.19) {
@@ -1419,7 +1441,8 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     p.food = clamp(p.food - 0.036 * dt)
     p.water = clamp(p.water - 0.057 * dt)
     p.rest = clamp(p.rest - 0.024 * dt)
-    player.root.position.set(p.x, jumpY - (swim ? 0.98 : 0), p.z)
+    const roadY = roadHeightAt(p.x, p.z)
+    player.root.position.set(p.x, roadY + jumpY - (swim ? 0.98 : 0), p.z)
     player.root.rotation.y = angle
     player.root.visible = ride !== 2
     action = clamp((t - lastHit) / 0.36, 0, 1)
@@ -1432,10 +1455,10 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     const radius = zoom * (ride ? (current() === 'thai_bus' ? 2.1 : 1.27) : 1)
     cam.position.set(
       p.x + sin(theta) * cos(tilt) * radius,
-      0.89 + sin(tilt) * radius,
+      roadY + 0.89 + sin(tilt) * radius,
       p.z + cos(theta) * cos(tilt) * radius,
     )
-    cam.lookAt(p.x, (current() === 'thai_bus' && ride ? 1.67 : 1.17) + jumpY * 0.27, p.z)
+    cam.lookAt(p.x, roadY + (current() === 'thai_bus' && ride ? 1.67 : 1.17) + jumpY * 0.27, p.z)
     if (attraction) {
       const { o, start } = attraction,
         phase = (t - start) * 0.52
