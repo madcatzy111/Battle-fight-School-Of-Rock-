@@ -166,7 +166,7 @@ export const monsterArchetypes = [
     id:'bottle-collector', name:'คนเก็บขวด', bossName:'เจ้าพ่อรถเข็น',
     color:'#607b58', skin:2, face:0, style:1, shoe:2, scale:.94,
     hpScale:.94, damageScale:.88, rewardXp:18, rewardCash:18,
-    look:{skin:2,face:0,style:1,shoe:2}
+    look:{skin:2,face:0,style:1,shoe:2,bag:true}
   },
   {
     id:'madman', name:'คนบ้า', bossName:'คนบ้าคลั่งแห่งตลาดเก่า',
@@ -194,7 +194,7 @@ export const monsterArchetypes = [
   }
 ]
 export function monsterForWave(wave, town=0, storyIndex=0) {
-  if (wave >= 5) return monsterArchetypes[5]
+  if (wave >= 5) return storyIndex >= 3 ? monsterArchetypes[5] : monsterArchetypes[(Math.max(0,town) + Math.max(0,storyIndex)) % 5]
   const index = (Math.max(1,wave)-1 + Math.max(0,town)*2 + Math.max(0,storyIndex)) % 5
   return monsterArchetypes[index]
 }
