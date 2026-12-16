@@ -1214,6 +1214,12 @@ def city_service_props():
     orb('teal',0,.52,0,.14,.22,.14)
     line('gold',(0,.72,0),(0,.95,0),.055)
 
+    model('weapon_energy_blade')
+    trim('black',0,0,-.24,.16,.18,.48)
+    orb('gold',0,.09,.02,.22,.12,.16)
+    part('rod','teal',0,.18,.62,.12,.12,1.12)
+    part('rod','purple',0,.18,.62,.055,.055,1.18)
+
 
 
 TOWNS = ['Riverside City','Western City','Chinatown City','Riverside Airport','Green Bay','Arther View','Milonaland','Fishing Jerry']
