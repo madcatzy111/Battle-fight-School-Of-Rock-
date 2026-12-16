@@ -96,14 +96,14 @@ export async function saveCharacter(account, snapshot, schools = []) {
       snapshot,
     })
     account.characterId = result.id
-    account.cloudSave = {
-      ...snapshot,
+    Object.assign(snapshot, {
       level: result.level,
       xp: result.xp,
       money: result.money,
       credits: result.credits,
       bank: result.bank,
-    }
+    })
+    account.cloudSave = { ...snapshot }
     return result.id
   })
   saveQueues.set(account.id, task)
