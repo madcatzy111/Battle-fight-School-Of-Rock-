@@ -1,18 +1,37 @@
-import { Group, PointLight } from 'three'
+import { BoxGeometry, Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, PointLight } from 'three'
 import { clamp } from './rules.js'
 import { route, stationName } from './islands.js'
 import { pose } from './view.js'
 
+const STAIR_LANDING_OFFSET = 18.5
+
 export function spaces({ view, db, p, train, notice, getPlayer, menu, saveGame }) {
   const interior = new Group(),
     cabin = new Group(),
-    light = new PointLight(0xffeed3, 34, 15)
+    light = new PointLight(0xffeed3, 34, 15),
+    safetyDoor = new Group(),
+    glassMaterial = new MeshPhysicalMaterial({ color: 0x83bdc8, transparent: true, opacity: 0.38, roughness: 0.12, metalness: 0.18 }),
+    frameMaterial = new MeshStandardMaterial({ color: 0x59676b, metalness: 0.72, roughness: 0.3 })
+  for (const side of [-1, 1]) {
+    const pane = new Mesh(new BoxGeometry(0.91, 2.65, 0.07), glassMaterial)
+    pane.position.set(side * 0.47, 1.36, 4.78)
+    safetyDoor.add(pane)
+    const frame = new Mesh(new BoxGeometry(0.045, 2.78, 0.1), frameMaterial)
+    frame.position.set(side * 0.96, 1.4, 4.78)
+    safetyDoor.add(frame)
+  }
+  const lintel = new Mesh(new BoxGeometry(1.98, 0.06, 0.1), frameMaterial)
+  lintel.position.set(0, 2.78, 4.78)
+  safetyDoor.add(lintel)
+  const threshold = new Mesh(new BoxGeometry(1.98, 0.07, 0.22), frameMaterial)
+  threshold.position.set(0, 0.04, 4.78)
+  safetyDoor.add(threshold)
   const scene = view.scene,
     cam = view.camera
   scene.add(interior, cabin)
   cabin.add(view.mesh('carriage'))
   cabin.visible = false
-  const st = db.rail.flatMap((line, i) => line.map(([x, z], j) => ({ x: x - 4, z: z + 23.8, i, j })))
+  const st = db.rail.flatMap((line, i) => line.map(([x, z], j) => ({ x: x - 4, z: z + STAIR_LANDING_OFFSET, i, j })))
   let door = null,
     journey = null,
     yaw = 0,
@@ -40,7 +59,7 @@ export function spaces({ view, db, p, train, notice, getPlayer, menu, saveGame }
     sign.position.set(0, 3, -4.51)
     interior.add(sign)
     light.position.set(0, 3.55, 0)
-    interior.add(light)
+    interior.add(light, safetyDoor)
     if (door.private && door.floor === 2) {
       part('dining', 0, -1.91)
       part('cooler', -4.39, -3.65)
@@ -105,7 +124,7 @@ export function spaces({ view, db, p, train, notice, getPlayer, menu, saveGame }
     door = o
     door.floor = 1
     ox = 0
-    oz = 3.4
+    oz = 2.9
     vertical = 0
     yaw = 0
     walk = 0
@@ -132,7 +151,7 @@ export function spaces({ view, db, p, train, notice, getPlayer, menu, saveGame }
     height = 0
     walk = 0
     ox = 0
-    oz = 24
+    oz = STAIR_LANDING_OFFSET + 0.2
     vertical = 0
     yaw = 0
     p.x = q.x
@@ -169,13 +188,13 @@ export function spaces({ view, db, p, train, notice, getPlayer, menu, saveGame }
     walk = 1
     height = 7.87
     p.x = station.x
-    p.z = station.z - 23.8
+    p.z = station.z - STAIR_LANDING_OFFSET
     notice('ลงสถานีแล้ว • เดินกลับบันไดหรือกด E')
   }
   function insideCommand() {
     if (door) {
       if (sleep) return { label: 'กำลังพัก', run() {} }
-      if (oz >= 3.93 && Math.abs(ox) < 1.5) return { label: 'ออกจากอาคาร', run: exit }
+      if (oz >= 3.25 && Math.abs(ox) < 1.5) return { label: 'ออกจากอาคาร • E', run: exit }
       return { label: door.private ? 'พักผ่อน / ตกแต่ง' : door.name, run: () => menu(10) }
     }
     if (!station) return null
@@ -239,16 +258,18 @@ export function spaces({ view, db, p, train, notice, getPlayer, menu, saveGame }
     if (door) {
       const nx = clamp(ox + (dx * Math.cos(yaw) + dz * Math.sin(yaw)) * dt * 3.23, -5.1, 5.1)
       const nz = clamp(oz + (dz * Math.cos(yaw) - dx * Math.sin(yaw)) * dt * 3.23, -4.1, 4.42)
-      if (
-        !interior.children.some(
-          (a) =>
-            a.isMesh &&
-            a.position.y === 0 &&
-            a.position.z !== 0 &&
-            Math.abs(nx - a.position.x) < 1.22 &&
-            Math.abs(nz - a.position.z) < 0.8,
-        )
-      ) {
+      const atSafetyGlass = Math.abs(nx) < 1.15 && nz > 3.2
+      const blockedByFurniture = interior.children.some(
+        (a) =>
+          a.isMesh &&
+          a.position.y === 0 &&
+          a.position.z !== 0 &&
+          Math.abs(nx - a.position.x) < 1.22 &&
+          Math.abs(nz - a.position.z) < 0.8,
+      )
+      // The glass door is a visible boundary; use E at the threshold to exit
+      // instead of allowing the player to walk through an unguarded opening.
+      if (!atSafetyGlass && !blockedByFurniture) {
         ox = nx
         oz = nz
       }
@@ -303,7 +324,7 @@ export function spaces({ view, db, p, train, notice, getPlayer, menu, saveGame }
           if (trip.segment === trip.plan.points.length) {
             trip.wait = trip.target === trip.plan.station || trip.express ? 12 : 5
             const { town: i, station: j } = trip.plan
-            station = { i, j, prev: station.i, x: p.x - 4, z: p.z + 23.8 }
+            station = { i, j, prev: station.i, x: p.x - 4, z: p.z + STAIR_LANDING_OFFSET }
             p.lastTown = i
             notice(stationName(db, i, j) + ' • E ลงรถหรือรอไปต่อ')
           }
@@ -319,17 +340,17 @@ export function spaces({ view, db, p, train, notice, getPlayer, menu, saveGame }
     } else {
       oz = clamp(oz + dz * dt * 4.8, -10.5, 25.6)
       ox = clamp(ox + dx * dt * 2, -0.9, 0.9)
-      height = clamp((23.85 - oz) / 12, 0, 1) * 7.87
-      p.z = station.z - 23.8 + oz
+      height = clamp((STAIR_LANDING_OFFSET + 0.05 - oz) / 12, 0, 1) * 7.87
+      p.z = station.z - STAIR_LANDING_OFFSET + oz
       p.x = station.x + ox
-      if (oz > 25.3) {
+      if (oz > STAIR_LANDING_OFFSET + 1.5) {
         exit()
         return
       }
       cam.position.set(p.x, 1.65 + height, p.z)
       cam.rotation.set(vertical, yaw, 0, 'YXZ')
       train.visible = true
-      train.position.set(station.x + 4, 7.83, station.z - 23.8)
+      train.position.set(station.x + 4, 7.83, station.z - STAIR_LANDING_OFFSET)
     }
   }
   return {

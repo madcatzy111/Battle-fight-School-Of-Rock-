@@ -35,6 +35,10 @@ import { lobby } from './net.js'
 import { sound } from './sound.js'
 import {
   attend,
+  awardCombatXp,
+  combatXpNeeded,
+  monsterArchetypes,
+  monsterForWave,
   canDuel,
   clamp,
   courses,
@@ -80,6 +84,19 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     home = () => db.spawns[Math.min(p.lastTown, p.open)][p.spawn || 0],
     v = new Vector3()
   const distance = (o) => hypot(p.x - o.x, p.z - o.z)
+  const highwayCities = new Set([0, 1, 2, 3, 6, 7])
+  function roadHeightAt(x, z) {
+    for (let i = 0; i < places.length; i++) {
+      if (!highwayCities.has(i)) continue
+      const [sx, sz] = places[i]
+      const deckZ = sz + 88
+      if (abs(z - deckZ) < 5.55 && abs(x - sx) < 120) return 6.18
+      const rampX = sx + 108
+      if (abs(x - rampX) < 5.35 && z >= sz + 24 && z <= sz + 88)
+        return 0.18 + clamp(((z - (sz + 24)) / 64) * 6.0, 0, 6.0)
+    }
+    return 0
+  }
   let theta = 1.248,
     tilt = 0.188,
     zoom = 5.85,
@@ -107,7 +124,8 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     drops = [],
     quest,
     job,
-    match
+    match,
+    intro
   let wanted = 0,
     station,
     topic = 0,
@@ -247,6 +265,22 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     $('targets').append(tag)
     tag.style.setProperty('--c', color)
     return { ...av, name, kind, x, z, tag, hp, max: hp, hit: -10, spawnX: x, spawnZ: z }
+  }
+  function spawnMonster(archetype, x, z, level, boss = false) {
+    const hp = Math.round((88 + level * 17) * archetype.hpScale * (boss ? 1.55 : 1))
+    const name = boss ? archetype.bossName : archetype.name
+    const enemy = actor(name, archetype.color, x, z, 'enemy', hp, { ...archetype.look })
+    enemy.level = level
+    enemy.name += ' Lv.' + level
+    enemy.archetype = archetype.id
+    enemy.damageMultiplier = archetype.damageScale * (boss ? 1.12 : 1)
+    enemy.rewardXp = Math.round(archetype.rewardXp * (1 + level * 0.2) * (boss ? 2.2 : 1))
+    enemy.rewardCash = Math.round(archetype.rewardCash * (1 + level * 0.16) * (boss ? 2.4 : 1))
+    enemy.root.scale.multiplyScalar(archetype.scale * (boss ? 1.08 : 1))
+    enemy.cap.visible = boss || !!archetype.cap
+    enemy.bag.visible = !!archetype.look.bag
+    foes.push(enemy)
+    return enemy
   }
   function erase(a) {
     if (!a) return
@@ -449,23 +483,16 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       civilians.push(n)
     }
     for (let j = 0; j < 4; j++) {
-      const group = (i + j + Math.abs(floor(z / 55))) % 6,
-        lv = i + 1 + (group % 3)
-      const a = actor(
-        [rivals[0], rivals[1], rivals[2], rivals[3], 'ไบค์เกอร์', 'แก๊งท่าเรือ'][group],
-        ['#83303b', '#3b466b', '#356846', '#272531', '#613427', '#724da0'][group],
-        x + (j % 2) * 3 - 2,
-        z + (j % 2 ? 1 : -1) * (14 + j * 5),
-        'enemy',
-        115 + lv * 18,
-      )
-      if (!safePedPosition(a)) {
-        erase(a)
-        continue
+      const group = (i + j + Math.abs(floor(z / 55))) % 5
+      const archetype = monsterArchetypes[group]
+      const lv = Math.max(1, i + 1 + (group % 3))
+      const xPos = x + (j % 2) * 3 - 2
+      const zPos = z + (j % 2 ? 1 : -1) * (14 + j * 5)
+      const enemy = spawnMonster(archetype, xPos, zPos, lv)
+      if (!safePedPosition(enemy)) {
+        foes.splice(foes.indexOf(enemy), 1)
+        erase(enemy)
       }
-      a.level = lv
-      a.name += ' Lv.' + lv
-      foes.push(a)
     }
     for (const [i, name] of loot.entries()) {
       const mesh = addModel(prop(name)),
@@ -757,8 +784,16 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       p.money -= 10
       notice('สะพานข้ามเกาะ −฿10')
     }
-    if (!blocked(p.x + dx, p.z)) p.x += dx
-    if (!blocked(p.x, p.z + dz)) p.z += dz
+    const nextX = p.x + dx
+    if (
+      !(roadHeightAt(p.x, p.z) > 0.8 && roadHeightAt(nextX, p.z) < 0.2) &&
+      !blocked(nextX, p.z)
+    ) p.x = nextX
+    const nextZ = p.z + dz
+    if (
+      !(roadHeightAt(p.x, p.z) > 0.8 && roadHeightAt(p.x, nextZ) < 0.2) &&
+      !blocked(p.x, nextZ)
+    ) p.z = nextZ
   }
   function drive(id) {
     scooter.rotation.x = 0
@@ -772,9 +807,13 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
         [0, 2.8],
         [0, -2.8],
       ]) {
-        if (!blocked(p.x + dx, p.z + dz)) {
-          p.x += dx
-          p.z += dz
+        const nextX = p.x + dx, nextZ = p.z + dz
+        if (
+          !(roadHeightAt(p.x, p.z) > 0.8 && roadHeightAt(nextX, nextZ) < 0.2) &&
+          !blocked(nextX, nextZ)
+        ) {
+          p.x = nextX
+          p.z = nextZ
           break
         }
       }
@@ -814,12 +853,16 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     p.money = Math.max(0, p.money - 80)
     const locked = reason.includes('จับ')
     waypoint = attraction = null
-    if (locked) {
-      p.jail = Date.now() + 60000
-      p.red = 0
-    }
     const [x, z] = places[p.lastTown]
     travel(x + 52, z + (locked ? -16 : 2))
+    if (locked) {
+      // Apply the jail lock after relocation so no transition/population update can
+      // overwrite the captured state; persist it immediately rather than waiting
+      // for the periodic autosave.
+      p.jail = Date.now() + 60000
+      p.red = 0
+      saveGame()
+    }
     notice(reason + (locked ? ' • พักที่สถานี 60 วิ' : ' • ส่งโรงพยาบาล') + ' −฿80')
   }
   function hurt(n) {
@@ -832,25 +875,35 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
   }
   function wave() {
     const j = quest.wave
-    const n = j === 5 ? 1 : 1 + floor(j / 2)
-    for (let k = 0; k < n; k++) {
-      const f = actor(
-        rivals[j - 1],
-        j === 5 ? '#2d2232' : '#a4343b',
-        p.x + (k - (n - 1) * 0.5) * 2.1,
-        p.z - 5 - k,
-        'enemy',
-        j === 5 ? 305 : 90 + 8 * j,
-      )
-      f.level = 1 + quest.town + Math.floor(quest.q.index / 2)
-      f.name += ' Lv.' + f.level
-      if (j === 5) {
-        f.root.scale.setScalar(1.24)
-        f.cap.visible = true
+    const boss = j === 5
+    const archetype = monsterForWave(j, quest.town, quest.q.index)
+    const level = Math.max(1, 1 + quest.town + Math.floor(quest.q.index / 2) + Math.floor((j - 1) / 2))
+    const count = boss ? 1 : 1 + floor(j / 2)
+    for (let k = 0; k < count; k++) {
+      const x = p.x + (k - (count - 1) * 0.5) * 2.1
+      const z = p.z - 5 - k
+      const enemy = spawnMonster(archetype, x, z, level, boss)
+      if (!safePedPosition(enemy)) {
+        foes.splice(foes.indexOf(enemy), 1)
+        erase(enemy)
       }
-      foes.push(f)
     }
-    notice(j === 5 ? 'LAST BOSS' : 'WAVE ' + j + ' / 4')
+    const chapter = 'บทที่ ' + j + ' • ' + (boss ? archetype.bossName : archetype.name)
+    const title = (boss ? 'BOSS INTRO • ' : 'STORY WAVE ' + j + '/4 • ') + chapter + ' • Lv.' + level
+    notice(title)
+    const introTarget = foes[foes.length - 1]
+    if (introTarget) {
+      intro = { until: t + (boss ? 3.4 : 1.55), target: introTarget }
+      const message = $('message')
+      message.textContent = title + '\n' + quest.name
+      message.hidden = false
+      message.classList.add('story-intro')
+      clearTimeout(noticeTimer)
+      noticeTimer = setTimeout(() => {
+        message.classList.remove('story-intro')
+        message.hidden = true
+      }, boss ? 3500 : 1750)
+    }
   }
   function accept(guide) {
     if (
@@ -1054,9 +1107,18 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       return
     }
     if (a.kind === 'police' && t - lastReport > 4) alertPolice()
-    a.hp -= hitPower(p, a.level || 1, kick)
-    a.stun = t + 0.19
-    a.root.rotation.z = 0.16
+    const finisher = combo % 5 === 0
+    const chainMultiplier = Math.min(1.65, 1 + (combo - 1) * 0.09)
+    const damage = Math.round(hitPower(p, a.level || 1, kick) * chainMultiplier * (finisher ? 1.25 : 1))
+    a.hp -= damage
+    a.stun = t + (finisher ? 0.62 : ranged ? 0.26 : kick ? 0.38 : 0.28)
+    const knockback = finisher ? 1.15 : ranged ? 0.18 : kick ? 0.78 : p.gear ? 0.5 : 0.3
+    const push = Math.max(0.001, hypot(a.x - p.x, a.z - p.z))
+    a.x += ((a.x - p.x) / push) * knockback
+    a.z += ((a.z - p.z) / push) * knockback
+    a.root.position.set(a.x, 0, a.z)
+    a.root.rotation.z = finisher ? 0.28 : 0.16
+    if (finisher) notice('COMBO FINISHER • ' + damage + ' DMG')
     if (a.hp > 0) return
     erase(a)
     if (a.kind === 'police') {
@@ -1065,7 +1127,10 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       return
     }
     foes.splice(foes.indexOf(a), 1)
-    collect(16, 28)
+    collect(a.rewardXp || 16, a.rewardCash || 28)
+    const combatLevels = awardCombatXp(p, a.rewardXp || 20)
+    saveGame()
+    if (combatLevels) notice('COMBAT LEVEL UP • Lv.' + p.combatLevel)
     if (foes.length || !quest) return
     if (quest.wave < 5) {
       p.sp = 100
@@ -1088,20 +1153,36 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
   }
   function updateAI(dt) {
     if (jailed()) return
+    if (intro) {
+      if (t < intro.until) {
+        pose(intro.target, t, 0)
+        return
+      }
+      intro = null
+      $('message').classList.remove('story-intro')
+    }
     if (quest?.walk && distance(quest.walk) < 3 && !ride) {
       delete quest.walk
       wave()
+      if (intro) return
     }
     patrol(dt)
+    // Arrest may be triggered by patrol in this same frame. Stop all combat AI
+    // immediately once the jail timer has been set.
+    if (jailed()) return
     for (const a of foes) {
       if (safe() || (!quest && !match && distance(a) > 6)) {
         pose(a, t, 0)
         continue
       }
+      if (a.stun > t) {
+        pose(a, t, 0)
+        continue
+      }
       const d = chase(a, dt, 1.9 + (a.level || 1) * 0.036, 1.48)
-      if (d < 1.92 && t - a.hit > 1.87 && !(a.stun > t)) {
+      if (d < 1.92 && t - a.hit > 1.87) {
         a.hit = t
-        hurt(2 + Math.min(6, (a.level || 1) * 0.52))
+        hurt((2 + Math.min(6, (a.level || 1) * 0.52)) * (a.damageMultiplier || 1))
       }
     }
     for (const a of guides) {
@@ -1132,7 +1213,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
         a.car.position.copy(a.root.position)
         a.car.rotation.y = m.angle
       }
-      pose(a, t, m.speed, m.attack, m.kick, 0, 0, false, !!m.ride)
+      pose(a, t, m.speed, m.attack, m.kick, 0, 0, false, !!m.ride, !!m.ranged)
     }
 
     if (hypot(station[0] - p.x, station[1] - p.z) > 55 && !quest && !match) populate()
@@ -1295,10 +1376,19 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     },
   })
   function motion(dt) {
+    if (intro && t < intro.until) {
+      const target = intro.target
+      player.root.rotation.y = atan2(target.x - p.x, target.z - p.z)
+      target.root.rotation.y = atan2(p.x - target.x, p.z - target.z)
+      const targetY = roadHeightAt(target.x, target.z)
+      cam.position.lerp(v.set(target.x + 3.4, targetY + 2.8, target.z + 4.2), Math.min(1, dt * 3.2))
+      cam.lookAt(target.x, targetY + 1.25, target.z)
+      return
+    }
     const [right, down, run] = jailed() || attraction ? [0, 0, false] : input(),
       mag = hypot(right, down),
       k = Math.max(1, mag)
-    swim = water(p.x, p.z) && !jumpY && !ride
+    swim = water(p.x, p.z) && roadHeightAt(p.x, p.z) < 0.6 && !jumpY && !ride
     const sprint = run && p.sp > 1
     speed = mag ? Math.min(1, mag) * (sprint ? 1 : 0.72) : 0
     if (mag || ride) covering = false
@@ -1319,7 +1409,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       const steps = Math.ceil((abs(velocity) * dt) / 0.35)
       for (let i = 0; i < steps; i++)
         move((sin(angle) * velocity * dt) / steps, (cos(angle) * velocity * dt) / steps)
-      ob.position.set(p.x, isMarine(current()) ? -0.65 : 0, p.z)
+      ob.position.set(p.x, isMarine(current()) ? -0.65 : roadHeightAt(p.x, p.z), p.z)
       if (ride === 1) scooter.rotation.x = t < wheelieUntil ? -0.32 : 0
       ob.rotation.y = angle
     } else if (!repair && mag && t - lastHit > 0.19) {
@@ -1355,11 +1445,12 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     p.food = clamp(p.food - 0.036 * dt)
     p.water = clamp(p.water - 0.057 * dt)
     p.rest = clamp(p.rest - 0.024 * dt)
-    player.root.position.set(p.x, jumpY - (swim ? 0.98 : 0), p.z)
+    const roadY = roadHeightAt(p.x, p.z)
+    player.root.position.set(p.x, roadY + jumpY - (swim ? 0.98 : 0), p.z)
     player.root.rotation.y = angle
     player.root.visible = ride !== 2
     action = clamp((t - lastHit) / 0.36, 0, 1)
-    pose(player, t * (sprint ? 1.35 : 1), speed, action, didKick, style, jumpY * 0.82, swim, !!ride)
+    pose(player, t * (sprint ? 1.35 : 1), speed, action, didKick, style, jumpY * 0.82, swim, !!ride, isRanged(p.gear) && !didKick)
     if (covering) {
       player.bones.trunk.position.y -= 0.34
       player.bones.trunk.rotation.x = 0.5
@@ -1368,10 +1459,10 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     const radius = zoom * (ride ? (current() === 'thai_bus' ? 2.1 : 1.27) : 1)
     cam.position.set(
       p.x + sin(theta) * cos(tilt) * radius,
-      0.89 + sin(tilt) * radius,
+      roadY + 0.89 + sin(tilt) * radius,
       p.z + cos(theta) * cos(tilt) * radius,
     )
-    cam.lookAt(p.x, (current() === 'thai_bus' && ride ? 1.67 : 1.17) + jumpY * 0.27, p.z)
+    cam.lookAt(p.x, roadY + (current() === 'thai_bus' && ride ? 1.67 : 1.17) + jumpY * 0.27, p.z)
     if (attraction) {
       const { o, start } = attraction,
         phase = (t - start) * 0.52
@@ -1482,6 +1573,8 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     }
   }
   function cancel() {
+    intro = null
+    $('message').classList.remove('story-intro')
     mode = 0
     quest = job = match = null
     clear(foes)
@@ -1760,13 +1853,16 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
 
   function updateUI() {
     $('hud').dataset.wanted = wanted ? 'active' : ''
-    $('user').textContent = p.name + '  ·  ฿' + p.money
-    $('level').textContent = String(p.level).padStart(2, '0')
+    const combatLevel = p.combatLevel || 1
+    const combatNeed = combatXpNeeded(combatLevel)
+    $('user').textContent = p.name + ' • ตัวละคร Lv.' + p.level + '  ·  ฿' + p.money
+    $('level').textContent = String(combatLevel).padStart(2, '0')
     $('hp').style.width = (p.hp * 100) / p.maxHp + '%'
     $('sp').style.width = p.sp + '%'
-    $('xp').style.width = p.xp / p.level + '%'
+    $('xp').style.width = (combatNeed ? ((p.combatXp || 0) * 100) / combatNeed : 100) + '%'
     $('place').textContent = db.towns[city()]
     $('status').textContent =
+      'ต่อสู้ Lv.' + (p.combatLevel || 1) + ' • ' +
       (net ? net.status + ' • ' + (peers.size + 1) + ' คน' : 'เล่นคนเดียว') +
       (ride ? ' • ' + Math.round(abs(velocity) * 3.6) + ' กม./ชม.' : '')
     $('clock').textContent = timeString(p.minutes) + ' • ' + floor(p.hp) + ' HP'

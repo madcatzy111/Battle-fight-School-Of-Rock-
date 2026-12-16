@@ -35,6 +35,20 @@ const labels = {
   sport_park: 'สนาม',
   road: 'ถนน',
   express: 'ถนนใหญ่',
+  highway_deck: 'ทางด่วนยกระดับ',
+  highway_ramp: 'ทางขึ้นทางด่วน',
+  garage: 'อู่ช่างกล',
+  inn: 'ร้านอาหาร',
+  hall: 'ร้านทอง / ธนาคาร',
+  mini: 'ร้านเสื้อผ้า',
+  rural_wood_house: 'บ้านไม้',
+  riverside_stilt_house: 'บ้านริมน้ำ',
+  suburban_villa: 'บ้านเดี่ยว',
+  seven_store: 'ร้านสะดวกซื้อ',
+  thai_restaurant: 'ร้านอาหารไทย',
+  clothing_store: 'ร้านเสื้อผ้า',
+  auto_garage: 'อู่ซ่อมรถ',
+  weapon_store: 'ร้านอาวุธ',
   junction: 'แยก',
   sala: 'ศาลาริมน้ำ',
   clock: 'หอนาฬิกา',
@@ -117,7 +131,7 @@ export function cityEditor(view, p, notice, admin) {
   async function load() {
     if (!kit) {
       const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js')
-      kit = await new GLTFLoader().loadAsync('./models/CityKit.glb?v=80')
+      kit = await new GLTFLoader().loadAsync('./models/CityKit.glb?v=2000')
       for (const ob of kit.scene.children) cache.set(ob.name, ob)
     }
   }

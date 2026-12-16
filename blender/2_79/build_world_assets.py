@@ -374,6 +374,23 @@ def transit():
         for s in [-1,1]:
             part('pad','tube' if s==1 else 'neon',j*.564,.758,s*1.913,.532,.186,.193,0,.77*j*s)
             trim('silver',j*.93,.78,s*.474,.053,.041,.232)
+    # Exterior details: bumpers, grille, mirrors, handles, plates and wheel arches.
+    trim('silver',0,.425,2.365,1.76,.15,.18)
+    trim('black',0,.385,-2.365,1.72,.16,.17)
+    trim('black',0,.755,2.338,.72,.32,.085)
+    for j in range(5):
+        trim('silver',-.27+j*.135,.755,2.39,.026,.24,.035)
+    for side in [-1,1]:
+        trim('steel',side*1.03,1.31,.63,.19,.12,.31)
+        trim('black',side*1.05,1.28,.58,.12,.08,.16)
+        for z in [-.72,.55]:
+            trim('silver',side*.997,1.08,z,.035,.065,.23)
+        for z in [-1.28,1.28]:
+            trim('teal',side*.9,.69,z,.16,.54,.78)
+    trim('pearl',0,.56,2.465,.58,.18,.045)
+    trim('pearl',0,.56,-2.465,.58,.18,.045)
+    for side in [-1,1]:
+        line('steel',(side*.72,.27,-2.22),(side*.72,.27,-2.47),.065)
     vehicle_interior(1.42,2.45)
     model('sedan')
     wheels(False)
@@ -388,6 +405,17 @@ def transit():
         trim('red',side*.72,.91,-2.38,.38,.21,.11)
         trim('silver',side*1.002,.83,0,.045,.095,2.42)
         trim('black',side*.85,1.46,-.05,.26,.12,.36)
+    trim('silver',0,.39,2.47,1.77,.13,.16)
+    trim('black',0,.35,-2.47,1.78,.14,.16)
+    trim('black',0,.72,2.34,.69,.29,.09)
+    for side in [-1,1]:
+        trim('silver',side*.98,1.24,.55,.16,.12,.28)
+        for z in [-.62,.62]:
+            trim('silver',side*.99,1.02,z,.035,.06,.19)
+        trim('black',side*1.01,.42,0,.07,.16,2.82)
+        trim('red',side*.72,.91,-2.43,.36,.18,.1)
+    trim('pearl',0,.51,2.51,.56,.14,.045)
+    trim('pearl',0,.51,-2.51,.56,.14,.045)
     vehicle_interior(1.34,2.35)
     model('sports_car')
     wheels(False)
@@ -402,6 +430,14 @@ def transit():
         trim('red',side*.73,.74,-2.43,.35,.17,.08)
         trim('black',side*.98,.66,0,.065,.28,2.2)
         trim('silver',side*.99,1.06,.45,.08,.16,.3)
+    trim('black',0,.34,2.52,1.8,.15,.18)
+    trim('black',0,.34,-2.52,1.8,.15,.18)
+    trim('silver',0,.67,2.46,.78,.27,.08)
+    for side in [-1,1]:
+        trim('steel',side*1.04,1.25,.52,.2,.13,.3)
+        trim('black',side*.84,.86,-1.9,1.55,.13,.35)
+    trim('pearl',0,.55,2.57,.55,.16,.045)
+    trim('pearl',0,.55,-2.57,.55,.16,.045)
     vehicle_interior(1.2,2.08)
     model('pickup_truck')
     wheels(False)
@@ -416,6 +452,13 @@ def transit():
         trim('silver',side*1.04,1.43,-.59,.19,.13,.32)
         trim('lamp',side*.73,1.03,2.43,.41,.24,.09)
         trim('red',side*.76,.91,-2.58,.34,.22,.09)
+        trim('steel',side*1.02,1.26,.4,.18,.13,.31)
+        trim('black',side*.91,.61,-.85,1.05,.18,.35)
+    # Open cargo bed, raised side rails and tailgate make this a pickup silhouette.
+    part('pad','black',0,1.02,-1.64,1.62,.14,1.18)
+    for side in [-1,1]:
+        trim('teal',side*.87,1.18,-1.62,.14,.42,1.3)
+    trim('teal',0,1.18,-2.23,1.86,.42,.14)
     vehicle_interior(1.42,1.9)
     model('train')
     part('pad','pearl',0,1.77,0,2.78,3.432,15.938)
@@ -1136,19 +1179,54 @@ def city_service_props():
     model('weapon_pistol')
     part('bodywork','steel',0,0,0,.16,.17,.54)
     part('bodywork','black',0,-.11,-.08,.16,.31,.2,.14)
+    part('bodywork','black',0,.105,.025,.17,.085,.42)
     trim('silver',0,.045,.21,.125,.065,.12)
     trim('steel',0,.09,-.17,.19,.055,.12)
+    trim('silver',0,.157,.205,.055,.035,.055)
+    trim('black',0,.157,-.19,.052,.04,.055)
+    part('bodywork','black',0,-.21,-.105,.12,.22,.16,.16)
+    # Slide serrations, front/rear sights, accessory rail and a defined trigger guard.
+    for i in range(5):
+        trim('black',-.087+i*.043,.153,-.035,.018,.025,.13)
+    trim('silver',0,.172,.17,.045,.035,.065)
+    trim('black',0,.17,-.18,.05,.035,.06)
+    trim('steel',0,-.035,.235,.075,.045,.12)
+    trim('black',0,-.075,-.205,.13,.035,.07)
+    line('steel',(-.052,-.075,-.015),(-.052,-.155,.10),.025)
+    line('steel',(-.052,-.155,.10),(.052,-.155,.10),.025)
+    line('steel',(.052,-.155,.10),(.052,-.075,-.015),.025)
     model('weapon_revolver')
     part('bodywork','steel',0,.01,0,.18,.17,.52)
-    part('rim','black',0,-.1,-.04,.18,.18,.2)
+    part('bodywork','black',0,-.1,-.04,.18,.18,.2)
     orb('steel',0,-.01,.1,.16,.15,.13)
     trim('silver',0,.11,.21,.17,.06,.1)
+    trim('black',0,.15,-.18,.12,.08,.12)
+    line('steel',(-.07,-.06,-.02),(-.07,-.16,.12),.025)
+    line('steel',(-.07,-.16,.12),(.07,-.16,.12),.025)
+    line('steel',(.07,-.16,.12),(.07,-.06,-.02),.025)
+    # Cylinder face, ejector rod, hammer and grip panels.
+    for i in range(6):
+        a=pi*i/3
+        orb('black',.105*cos(a),-.01+.105*sin(a),.115,.026,.026,.026)
+    trim('silver',0,.17,-.035,.09,.045,.09)
+    line('steel',(0,.12,-.17),(0,.22,-.25),.035)
+    trim('black',0,-.13,-.12,.13,.12,.16)
     model('weapon_smg')
     part('bodywork','black',0,0,0,.18,.18,.72)
     part('bodywork','steel',0,.015,.23,.2,.2,.18)
+    part('bodywork','black',0,.025,.55,.12,.12,.42)
     trim('black',0,-.14,-.1,.16,.36,.18)
     trim('silver',0,.03,-.31,.09,.17,.24)
     trim('steel',0,.12,.28,.08,.12,.22)
+    part('bodywork','black',0,-.2,.12,.12,.25,.16,.12)
+    trim('silver',0,.145,-.19,.12,.06,.07)
+    # Folding stock, handguard ribs, top rail and raised iron sights.
+    trim('black',0,-.035,-.49,.14,.18,.3)
+    for i in range(5):
+        trim('steel',0,.115,.16+i*.075,.22,.035,.035)
+    trim('steel',0,.145,.31,.045,.08,.07)
+    trim('steel',0,.145,.67,.045,.08,.07)
+    trim('black',0,-.21,.28,.19,.1,.22)
     model('weapon_rifle')
     part('bodywork','black',0,0,0,.19,.2,1.12)
     part('bodywork','steel',0,.025,.45,.17,.15,.38)
@@ -1157,17 +1235,76 @@ def city_service_props():
     trim('black',0,-.12,.22,.15,.37,.16)
     trim('steel',0,.15,-.42,.09,.08,.2)
     orb('silver',0,.03,.58,.13,.1,.09)
+    part('bodywork','black',0,-.22,.12,.14,.3,.2,.1)
+    trim('steel',0,.205,-.08,.16,.07,.11)
+    trim('black',0,.205,.47,.14,.07,.11)
+    # Stock butt plate, optic, charging handle and textured handguard.
+    trim('black',0,-.015,-.57,.21,.24,.12)
+    trim('steel',0,.235,.08,.22,.1,.24)
+    trim('black',0,.29,.08,.13,.13,.16)
+    trim('silver',.12,.07,-.08,.06,.06,.16)
+    for i in range(6):
+        trim('steel',0,.135,.18+i*.085,.225,.025,.035)
+    line('steel',(-.07,-.1,-.03),(-.07,-.19,.12),.026)
+    line('steel',(-.07,-.19,.12),(.07,-.19,.12),.026)
+    line('steel',(.07,-.19,.12),(.07,-.1,-.03),.026)
     model('weapon_shotgun')
     part('bodywork','black',0,0,0,.21,.2,1.22)
     trim('steel',0,.035,.49,.15,.15,.34)
     trim('black',0,-.14,-.27,.19,.37,.22)
     trim('silver',0,.09,.56,.15,.06,.2)
+    part('bodywork','steel',0,-.075,.12,.12,.11,.68)
+    part('bodywork','black',0,-.19,.22,.15,.29,.19,.12)
+    trim('silver',0,.15,.55,.1,.055,.1)
+    # Pump grip grooves, shell carrier and a reinforced buttstock.
+    for i in range(6):
+        trim('steel',0,-.095,-.17+i*.085,.145,.035,.035)
+    trim('black',0,-.02,-.55,.2,.24,.16)
+    for i in range(4):
+        trim('warning',.115,-.16,-.19+i*.09,.035,.07,.045)
     model('weapon_sniper')
     part('bodywork','navy',0,0,0,.19,.19,1.4)
     trim('steel',0,.18,.1,.2,.14,.48)
     trim('black',0,.09,.45,.08,.16,.29)
     trim('silver',0,.035,.63,.11,.1,.26)
     orb('black',0,.18,.12,.24,.1,.24)
+    trim('black',0,-.18,-.29,.17,.42,.27)
+    line('steel',(-.14,-.1,.1),(-.14,-.48,.36),.035)
+    line('steel',(.14,-.1,.1),(.14,-.48,.36),.035)
+    trim('silver',0,.3,.12,.12,.07,.6)
+    # Long-range optic, bolt handle, cheek rest and adjustable stock.
+    trim('black',0,.32,.13,.22,.16,.43)
+    trim('steel',0,.4,.13,.16,.07,.27)
+    trim('black',0,.23,-.43,.22,.19,.3)
+    line('steel',(.13,.08,-.13),(.23,.08,-.13),.035)
+    model('weapon_rpg')
+    part('bodywork','black',0,0,0,.31,.31,1.48)
+    part('bodywork','steel',0,.02,.62,.36,.36,.31)
+    part('tuft','steel',0,.02,.84,.35,.35,.28)
+    trim('black',0,-.24,-.31,.34,.17,.34)
+    trim('steel',0,.22,-.22,.27,.12,.22)
+    line('steel',(-.23,.12,-.34),(-.23,.48,-.12),.045)
+    line('steel',(.23,.12,-.34),(.23,.48,-.12),.045)
+    # Rear shoulder rest, foregrip, heat shield bands and carrying handle.
+    trim('black',0,-.22,-.55,.3,.2,.22)
+    trim('steel',0,.29,.05,.12,.08,.38)
+    for i in range(4):
+        trim('steel',0,.18,-.35+i*.22,.33,.035,.045)
+    trim('black',0,-.25,.3,.18,.32,.18)
+    model('weapon_minigun')
+    part('bodywork','black',0,0,0,.39,.39,.58)
+    for i in range(6):
+        a=pi*i/3
+        x,y=.19*cos(a),.19*sin(a)
+        line('steel',(x,y,-.38),(x,y,.78),.075)
+    orb('steel',0,0,.13,.32,.32,.28)
+    trim('black',0,-.31,-.05,.19,.48,.22)
+    trim('black',0,-.23,.34,.24,.26,.25)
+    trim('silver',0,.32,.05,.19,.12,.24)
+    # Ammunition feed housing and reinforced front grip.
+    trim('steel',.25,-.08,.15,.15,.2,.34)
+    trim('black',-.25,-.08,.15,.15,.2,.34)
+    trim('black',0,-.42,.28,.17,.22,.22)
     model('weapon_bat')
     part('rod','wood',0,0,0,.12,.12,1.12)
     orb('woodlight',0,.02,.51,.16,.12,.21)
@@ -1443,6 +1580,24 @@ def infrastructure():
             trim('cream' if k>1 else 'yellow',s*(.111 if k==1 else k),.01,0,.111,.027,54)
         for j in range(9):
             trim('pearl',s*2.476,.012,(j-4)*6,.128,.026,2.927)
+    # Dedicated elevated expressway deck, separated from the at-grade street grid.
+    model('highway_deck')
+    part('slab','asphalt',0,6.0,0,11.32,.36,240)
+    for s in [-1,1]:
+        trim('cream',s*5.42,6.32,0,.42,.64,240)
+        line('steel',(s*5.42,6.68,-120),(s*5.42,6.68,120),.12)
+    for z in [-96,-48,0,48,96]:
+        line('mortar',(0,0,z),(0,5.92,z),.52)
+        part('pad','mortar',0,.22,z,2.1,.44,2.1)
+    # A separate 64 m rising ramp joins a short approach road to the deck.
+    model('highway_ramp')
+    ramp_angle=-math.atan(6.0/64.0)
+    part('slab','asphalt',0,3.0,0,10.8,.36,64,ramp_angle)
+    for s in [-1,1]:
+        line('steel',(s*5.35,.65,-32),(s*5.35,6.48,32),.12)
+        for z in [-24,24]:
+            h=(z+32)*6.0/64.0
+            line('concrete',(s*5.95,0,z),(s*5.95,h+.12,z),.34)
     for name,w,f,color,accent,style in [('mart',11,1,'pearl','teal','store'),
               ('dojo',10,2,'navy','red','thai'),('loft',11,4,'jade','navy','tower'),
               ('arcade',11,3,'ochre','china','china'),('depot',11,1,'mortar','blue','garage')]:
@@ -1606,18 +1761,24 @@ def coast(name,bridge):
 def tile(name,town,center=False,rural=False,variation=0,river=False):
     add=tile_group(name)
     canal=(center and town in (0,5)) or river
-    market=[('mart','7-ELEVEN'),('dojo','ยิม • IRON'),('arcade','คลังอุปกรณ์'),
+    urban_market=[('mart','7-ELEVEN'),('dojo','ยิม • IRON'),('arcade','คลังอุปกรณ์'),
             ('garage','อู่ช่างกล'),('inn','ครัวบ้านเรา'),('loft','ห้องพัก'),
             ('depot','โชว์รูม'),('hall','ร้านทอง'),('mini','แฟชั่น'),('dojo','สกิล'),
             ('loft','บ้าน'),('hall','ธนาคาร'),('garage','รับซื้อรถ'),('arcade','ห้าง')]
+    rural_market=[('rural_wood_house','บ้านไม้'),('riverside_stilt_house','บ้านริมน้ำ'),
+            ('suburban_villa','บ้านเดี่ยว'),('riverside_market','ร้านค้าชุมชน'),
+            ('inn','ร้านอาหาร'),('mini','ร้านเสื้อผ้า'),('mart','ร้านสะดวกซื้อ'),('garage','อู่ช่าง')]
+    market=rural_market if rural else urban_market
     for iz in range(-2,2):
         for ix in range(-2,2):
             x,z=ix*64,iz*64
             open_square=center and iz==0 and ix==0
             water=canal and ix==0
             add('junction',x-32,z-32)
-            add('road' if ix else 'express',x-32,z)
-            add('road' if iz else 'express',x,z-32,pi/2)
+            # Keep every at-grade street on the ordinary road mesh. Elevated expressways
+            # must be authored as separate structures, never substituted into this grid.
+            add('road',x-32,z)
+            add('road',x,z-32,pi/2)
             add('riverwalk' if water else 'field' if rural else 'square',x,z)
             if water:
                 add('canal',x,z)
@@ -1637,7 +1798,7 @@ def tile(name,town,center=False,rural=False,variation=0,river=False):
                 add('tree',x+24,z-12.16,0,.94,'',.71)
                 add('dojo',x+18,z-19,pi/2,1,'ยิม • IRON')
                 add('mart',x+18,z+19,pi/2,1,'7-ELEVEN')
-            elif not water and not open_square and (not rural or ix==0):
+            elif not water and not open_square:
                 start=(variation*3+town*3+ix*5+iz*2)%len(market)
                 if center:
                     start={(-1,-1):2,(-1,1):6,(0,1):10,(0,-1):8,(-2,0):10}.get((ix,iz),start)
@@ -1647,7 +1808,7 @@ def tile(name,town,center=False,rural=False,variation=0,river=False):
                     continue
                 for j in range(4):
                     k,sign=market[(start+j)%len(market)]
-                    if not center and j==2:
+                    if not center and not rural and j==2:
                         sign='กาแฟสด' if variation==1 else sign
                         k=['riverside_market','western_campus','chinatown_shophouse','industrial_warehouse','rural_wood_house','riverside_stilt_house','suburban_villa','fishing_harbor_hall'][town]
                     width=data['anchors'][k][0]
@@ -1655,6 +1816,11 @@ def tile(name,town,center=False,rural=False,variation=0,river=False):
                 if not rural:
                     add(['hall','garage','inn','loft','arcade','tower','dojo','depot'][town],x-16,z-9,-pi/2,1,'ครัวบ้านเรา')
                     add('loft' if town%2 else 'mini',x-16,z+11,-pi/2,1,'แฟชั่น')
+                else:
+                    # Fill the remaining rural lots with two additional small homes or shops.
+                    for j in range(2):
+                        k,sign=rural_market[(start+4+j)%len(rural_market)]
+                        add(k,x-16,z+(-9 if j==0 else 11),-pi/2,.86,sign)
             elif water:
                 for j in range(-1,2):
                     add(['hall','mini','inn'][j+1],x+20,z+j*15,-pi/2,.9,['ร้านทอง','แฟชั่น','ครัวบ้านเรา'][j+1])
@@ -1670,6 +1836,11 @@ def tile(name,town,center=False,rural=False,variation=0,river=False):
                 add('phone',-24,9,pi/2,.91,'',.5)
                 add('signal',-25.6,-24,0,.94,'',.18)
                 add('hub',-20,-11,0,1,'BATTLE FIGHT  •  SCHOOL OF ROCK')
+                # Starter plaza service booths: ATM, armory, clothing and food.
+                add('atm',14,-21,0,.62,'ATM')
+                add('weapon_store',21,-8,pi/2,.6,'คลังอาวุธ')
+                add('clothing_store',21,6,pi/2,.6,'ร้านเสื้อผ้า')
+                add('thai_restaurant',21,20,pi/2,.6,'ร้านอาหาร')
                 add('ad',-25,14,pi/2,1,'ยินดีต้อนรับ • '+TOWNS[town],.26)
                 add('cart',-24.63,-4,pi/2,1,'',.91)
                 add('atm',-16.82,1,-pi/2,1,'ATM',.49)
@@ -1688,6 +1859,12 @@ def tile(name,town,center=False,rural=False,variation=0,river=False):
                 add('ad',x+5,z+18,-pi/2,1,'เรียนช่างกล • สร้างอนาคต')
             if rural and ix==1 and town==5:
                 add('cliff',x,z,0,1.64,'',8)
+    # Six city districts receive a dedicated access road, rising ramp and
+    # elevated expressway. The ramp is outside the main street lanes.
+    if center and not rural and town in (0,1,2,3,6,7):
+        add('highway_deck',12,124)
+        add('highway_ramp',120,92)
+        add('road_approach',120,51)
 
 
 def train_routes():
@@ -1835,7 +2012,7 @@ def civic_tile(name,key,sign):
         for iz in range(-2,2):
             x,z=ix*64,iz*64
             add('junction',x-32,z-32)
-            add('express',x-32,z)
+            add('road',x-32,z)
             add('road',x,z-32,pi/2)
             add('field',x,z)
             if ix==iz==0:
@@ -2017,7 +2194,7 @@ def export_citykit():
     png=bytes([137,80,78,71,13,10,26,10])+chunk(b'IHDR',pack('>IIBBBBB',128,128,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(bytes(pattern)))+chunk(b'IEND',b'')
     doc.update(images=[dict(bufferView=store_bytes(png),mimeType='image/png')],textures=[dict(source=0)])
     mesh_ids,mat_ids,shapes={},{},{}
-    for key in ['mart','dojo','arcade','depot','loft','ad','cart','tree','atm','viaduct','track','hub','stair','college','phone','post','skywalk','signal','aircraft','toll','mascot','thai_bus','bus_stop','park_gate','carousel','riverside_market','chinatown_temple','police_hq','bank','industrial_warehouse','fishing_harbor_hall','western_campus','sport_park','road','express','junction']+LANDMARKS:
+    for key in ['mart','dojo','arcade','depot','loft','ad','cart','tree','atm','viaduct','track','hub','stair','college','phone','post','skywalk','signal','aircraft','toll','mascot','thai_bus','bus_stop','park_gate','carousel','riverside_market','chinatown_temple','police_hq','bank','industrial_warehouse','fishing_harbor_hall','western_campus','sport_park','road','express','junction','highway_deck','highway_ramp','garage','inn','hall','mini','rural_wood_house','riverside_stilt_house','suburban_villa','seven_store','thai_restaurant','clothing_store','auto_garage','weapon_store']+LANDMARKS:
         children=[]
         doc['scenes'][0]['nodes'].append(len(doc['nodes']))
         doc['nodes'].append(dict(name=key,children=children,translation=[len(doc['scenes'][0]['nodes'])*36,0,0]))

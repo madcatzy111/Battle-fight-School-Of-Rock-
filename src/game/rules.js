@@ -154,3 +154,47 @@ export function canDuel(a, b) {
   if (a.mode === 1) return true
   return a.school !== b.school && (!a.crew || a.crew !== b.crew)
 }
+
+export const monsterArchetypes = [
+  {
+    id:'street-drunk', name:'ขี้เมาข้างถนน', bossName:'ราชาขี้เมาริมคลอง',
+    color:'#8b6546', skin:3, face:2, style:0, shoe:1, scale:.96,
+    hpScale:1.02, damageScale:.92, rewardXp:20, rewardCash:14,
+    look:{skin:3,face:2,style:0,shoe:1}
+  },
+  {
+    id:'bottle-collector', name:'คนเก็บขวด', bossName:'เจ้าพ่อรถเข็น',
+    color:'#607b58', skin:2, face:0, style:1, shoe:2, scale:.94,
+    hpScale:.94, damageScale:.88, rewardXp:18, rewardCash:18,
+    look:{skin:2,face:0,style:1,shoe:2,bag:true}
+  },
+  {
+    id:'madman', name:'คนบ้า', bossName:'คนบ้าคลั่งแห่งตลาดเก่า',
+    color:'#9c493d', skin:4, face:1, style:2, shoe:0, scale:1.02,
+    hpScale:1.18, damageScale:1.18, rewardXp:30, rewardCash:22,
+    look:{skin:4,face:1,style:2,shoe:0,studs:true}
+  },
+  {
+    id:'drunken-boxer', name:'ไอ้หนุ่มหมัดเมา', bossName:'จอมหมัดเมา',
+    color:'#b16e3c', skin:2, face:0, style:0, shoe:1, scale:1.06,
+    hpScale:1.34, damageScale:1.42, rewardXp:42, rewardCash:34,
+    look:{skin:2,face:0,style:0,shoe:1,chain:true,watch:true}
+  },
+  {
+    id:'street-gang', name:'แก๊งเด็กทรงเอ', bossName:'หัวหน้าแก๊งเด็กทรงเอ',
+    color:'#293e5c', skin:1, face:2, style:2, shoe:3, scale:1.03,
+    hpScale:1.48, damageScale:1.32, rewardXp:48, rewardCash:42,
+    look:{skin:1,face:2,style:2,shoe:3,glasses:true,chain:true,headset:true}
+  },
+  {
+    id:'gang-boss', name:'หัวหน้าแก๊งใหญ่', bossName:'เจ้าพ่อริเวอร์ไซด์',
+    color:'#202c43', skin:3, face:1, style:2, shoe:3, scale:1.2,
+    hpScale:2.15, damageScale:1.62, rewardXp:110, rewardCash:125,
+    look:{skin:3,face:1,style:2,shoe:3,glasses:true,chain:true,watch:true}
+  }
+]
+export function monsterForWave(wave, town=0, storyIndex=0) {
+  if (wave >= 5) return storyIndex >= 3 ? monsterArchetypes[5] : monsterArchetypes[(Math.max(0,town) + Math.max(0,storyIndex)) % 5]
+  const index = (Math.max(1,wave)-1 + Math.max(0,town)*2 + Math.max(0,storyIndex)) % 5
+  return monsterArchetypes[index]
+}

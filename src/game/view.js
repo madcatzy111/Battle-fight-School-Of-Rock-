@@ -1,4 +1,5 @@
 import { readWorldGrid, zoneAt } from './worldGrid.js'
+import { cityStyle } from './cityStyle.js'
 import * as T from 'three'
 import { gunzipSync } from 'three/examples/jsm/libs/fflate.module.js'
 
@@ -333,11 +334,12 @@ export function createView(canvas, db) {
         const platform = mesh('platform'),
           steps = mesh('stair')
         platform.position.set(a - 4, 0, b)
-        steps.position.set(a - 4, 0, b + 17.8)
+        steps.position.set(a - 4, 0, b + 13.8)
+        steps.scale.set(1, 1, 0.78)
         rails.add(platform, steps)
-        nearby.push({ type: 'station', name: 'บันไดสถานี', city: i, stop: j, x: a - 4, z: b + 23.8 })
+        nearby.push({ type: 'station', name: 'บันไดสถานี', city: i, stop: j, x: a - 4, z: b + 18.5 })
         const board = sign('S' + (j + 1) + ' • ' + db.towns[i], 'station')
-        board.position.set(a - 4, 10.1, b + 11.8)
+        board.position.set(a - 4, 10.1, b + 9.1)
         rails.add(board)
       }),
     )
@@ -357,7 +359,7 @@ export function createView(canvas, db) {
           const a = cx + dx,
             b = cz + dz,
             dist = Math.hypot(a - x, b - z)
-          if (dist > 118) continue
+          if (dist > 118 && key !== 'highway_deck' && key !== 'highway_ramp') continue
           const anchor = db.anchors[key],
             road = [
               'road',
@@ -370,6 +372,8 @@ export function createView(canvas, db) {
               'canal',
               'sea',
               'viaduct',
+              'highway_deck',
+              'highway_ramp',
             ].includes(key)
           if (anchor || solid) {
             const w = anchor ? anchor[1] * 0.5 : solid,
@@ -433,32 +437,34 @@ export function createView(canvas, db) {
             }
           }
           if (!road && key !== 'skygarden' && dist > (small ? 51 : 66)) continue
+          const meshKey = key === 'express' ? 'road' : key
           const tr = new T.Matrix4()
             .makeRotationY(r)
             .scale(new V(s, s, s))
             .setPosition(a, 0, b)
-          if (['canal', 'road', 'express', 'junction'].includes(key)) roads.push([key, tr])
-          if (!pools[key]) {
-            const group = new T.InstancedMesh(get(key), mat, 112)
+          if (['canal', 'road', 'express', 'junction', 'highway_deck', 'highway_ramp', 'road_approach'].includes(key)) roads.push([meshKey, tr])
+          if (!pools[meshKey]) {
+            const group = new T.InstancedMesh(get(meshKey), mat, 112)
             group.frustumCulled = false
-            group.castShadow = !road
+            group.castShadow = !road || key === 'highway_deck' || key === 'highway_ramp'
             group.receiveShadow = true
             group.instanceMatrix.setUsage(T.DynamicDrawUsage)
-            pools[key] = group
+            pools[meshKey] = group
             scene.add(group)
           }
-          const bounds = pools[key].geometry.boundingSphere.clone().applyMatrix4(tr)
+          const bounds = pools[meshKey].geometry.boundingSphere.clone().applyMatrix4(tr)
           const seed = Math.abs(Math.round(a * 331 + b * 73 + city * 53))
+          const district = cityStyle(city, seed)
           const hue = anchor?.length
             ? new T.Color().setHSL(
-                ([0.1, 0.47, 0.03, 0.55, 0.23, 0.51, 0.74, 0.62][city] + (seed % 7) * 0.032) % 1,
-                0.41,
-                0.78,
+                district.hue,
+                district.saturation,
+                district.lightness,
               )
             : key === 'tree'
               ? new T.Color().setHSL(0.19 + (seed % 17) / 180, 0.38, 0.79)
               : null
-          instances.push({ key, tr, bounds, road, dist, hue })
+          instances.push({ key: meshKey, tr, bounds, road, dist, hue })
         }
       }
   }
@@ -569,6 +575,7 @@ export function pose(
   jump = 0,
   swim = false,
   drive = false,
+  weapon = false,
 ) {
   const b = actor.bones,
     pace = t * 8.8,
@@ -576,11 +583,11 @@ export function pose(
     side = combo % 2 ? 1 : -1
   b.trunk.position.y = 0.81 + Math.abs(sin(pace)) * 0.049 * speed + sin(t * 2.3) * 0.01 + (drive ? 0.12 : 0)
   b.trunk.rotation.set(
-    swim ? 1.14 : drive ? 0.16 : 0.075 * speed - 0.09 * arc,
+    swim ? 1.14 : drive ? 0.16 : weapon ? -0.14 - arc * 0.05 : 0.075 * speed - 0.09 * arc,
     arc * 0.48 * side,
     -0.09 * arc * side,
   )
-  b.face.rotation.x = swim ? -0.8 : 0.025 * sin(t * 2.6)
+  b.face.rotation.x = swim ? -0.8 : weapon ? -0.13 - arc * 0.05 : 0.025 * sin(t * 2.6)
   for (const [suffix, s] of [
     ['L', -1],
     ['R', 1],
@@ -596,16 +603,19 @@ export function pose(
     b['arm' + suffix].rotation.set(
       drive
         ? -0.96
-        : stride * 0.54 - (kick ? -0.36 * arc : action * (1.31 + combo * 0.12)) - 0.09 - jump * 0.3,
-      0,
-      s * (0.105 + 0.09 * speed + jump * 0.62 + (swim ? 0.81 : 0)),
+        : weapon && !swim
+          ? -1.08 - arc * 0.16
+          : stride * 0.54 - (kick ? -0.36 * arc : action * (1.31 + combo * 0.12)) - 0.09 - jump * 0.3,
+      weapon && !drive && !swim ? s * 0.12 : 0,
+      s * (weapon && !drive && !swim ? 0.08 : 0.105 + 0.09 * speed + jump * 0.62 + (swim ? 0.81 : 0)),
     )
     const arm = b['arm' + suffix],
       fore = b['wrist' + suffix]
     arm.rotation.order = 'YXZ'
-    fore.rotation.y = 0
-    fore.rotation.z = 0
-    if (!kick && action > 0) {
+    fore.rotation.x = weapon && !drive && !swim ? -0.42 - arc * 0.18 : 0
+    fore.rotation.y = weapon && !drive && !swim ? -s * 0.06 : 0
+    fore.rotation.z = weapon && !drive && !swim ? s * 0.05 : 0
+    if (!kick && action > 0 && !weapon) {
       const style = combo % 4
       arm.rotation.y = s * action * [0.18, 0.48, -0.68, 0.81][style]
       arm.rotation.z += s * action * [0.12, 0.22, 1.03, 0.56][style]
@@ -616,6 +626,8 @@ export function pose(
     else b['thigh' + suffix].rotation.z = 0
     b['wrist' + suffix].rotation.x = drive
       ? -0.39
-      : -0.15 - speed * 0.36 - (s !== side ? arc * 1.12 : arc * 0.31)
+      : weapon && !drive && !swim
+        ? -0.35 - arc * 0.45
+        : -0.15 - speed * 0.36 - (s !== side ? arc * 1.12 : arc * 0.31)
   }
 }
