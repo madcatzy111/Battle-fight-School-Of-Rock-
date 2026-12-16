@@ -2,8 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 import { isSupabaseConfigured } from './lib/supabase';
 import { requestPasswordReset, restoreSession, signIn, signOut, signUp, subscribeToAuth } from './features/auth/authService';
-import { createCharacter, listCharacters, type CharacterSummary } from './features/character/characterService';
+import { createCharacter, getCharacterAppearance, listCharacters, type CharacterSummary } from './features/character/characterService';
 import CharacterStudio from './features/character/CharacterStudio';
+import WorldScene from './features/world/WorldScene';
 import { connectToMmo, type AuthoritativePlayerState, type MmoConnection } from './features/mmo/mmoClient';
 
 type Screen = 'login' | 'register' | 'characters' | 'studio' | 'game';
@@ -151,7 +152,7 @@ export default function App() {
     setBusy(true); setMmoStatus('connecting'); setNotice(null); setPlayerState(null);
     try {
       const result = await connectToMmo(selectedCharacter, (packet) => {
-        if (packet.type === 'auth_ok' || packet.type === 'self' || packet.type === 'state') {
+        if (packet.type === 'auth_ok' || packet.type === 'self') {
           if (packet.state) setPlayerState(packet.state);
         }
         if (packet.type === 'auth_ok' && Array.isArray(packet.players)) setNearbyPlayers(packet.players.length);
@@ -163,6 +164,7 @@ export default function App() {
         setNotice({ text: 'การเชื่อมต่อเกมสิ้นสุด: ' + reason, kind: 'error' });
       });
       mmoConnectionRef.current = result.connection;
+      if (result.initial.state) setPlayerState(result.initial.state);
       setMmoStatus('connected'); setScreen('game');
     } catch (error) {
       setMmoStatus('disconnected');
@@ -180,6 +182,18 @@ export default function App() {
     setScreen('studio');
     setNotice(null);
   };
+
+  const activeCharacter = characters.find(character => character.id === selectedCharacter);
+  if (user && screen === 'game' && playerState && mmoConnectionRef.current && activeCharacter) {
+    return <WorldScene
+      connection={mmoConnectionRef.current}
+      initialState={playerState}
+      appearance={getCharacterAppearance(activeCharacter)}
+      nearbyPlayers={nearbyPlayers}
+      onLeave={leaveWorld}
+      onLogout={() => void logout()}
+    />;
+  }
 
   return (
     <main className="shell">
@@ -205,24 +219,6 @@ export default function App() {
           </> : user && screen === 'studio' && characters.some(character => character.id === selectedCharacter) ? <>
             <CharacterStudio character={characters.find(character => character.id === selectedCharacter)!} onBack={() => setScreen('characters')} onSaved={() => { void loadCharacters(user); }} onEnter={() => void enterWorld()} />
             <button className="text-button" onClick={() => void logout()} disabled={busy}>ออกจากระบบ</button>
-          </> : user && screen === 'game' ? <>
-            <div className="game-session-panel">
-              <span className="kicker">AUTHORITATIVE MMO SESSION</span>
-              <h2>เชื่อมต่อโลกเกมแล้ว</h2>
-              <p className="muted">ยืนยันบัญชีและตัวละครกับเซิร์ฟเวอร์เรียบร้อย</p>
-              <div className={'connection-status' + (mmoStatus === 'connected' ? '' : ' offline')}><span className="status-dot" /> {mmoStatus === 'connected' ? 'ONLINE · WSS' : 'DISCONNECTED'}</div>
-              <div className="session-stats">
-                <div><small>PLAYER</small><strong>{playerState?.name || 'กำลังรับข้อมูล…'}</strong></div>
-                <div><small>HP</small><strong>{playerState ? playerState.hp + ' / ' + playerState.maxHp : '—'}</strong></div>
-                <div><small>POSITION X</small><strong>{playerState ? Math.round(playerState.x) : '—'}</strong></div>
-                <div><small>POSITION Z</small><strong>{playerState ? Math.round(playerState.z) : '—'}</strong></div>
-                <div><small>NEARBY PLAYERS</small><strong>{nearbyPlayers}</strong></div>
-                <div><small>SERVER AUTHORITY</small><strong>ACTIVE</strong></div>
-              </div>
-              <p className="small-note">ตอนนี้ยืนยันการเชื่อมต่อ Dedicated MMO และสถานะตัวละครแล้ว ส่วนฉาก 3D และการสตรีม Chunk แผนที่ 80×80 จะเชื่อมในเฟส World Runtime ถัดไป หน้านี้ยังไม่ใช่ฉากเล่นเกม</p>
-              <button className="secondary-button full-width" onClick={leaveWorld}>ออกจากเซสชันกลับไปหน้าตัวละคร</button>
-              <button className="text-button" onClick={() => void logout()} disabled={busy}>ออกจากระบบ</button>
-            </div>
           </> : user && screen === 'characters' ? <>
             <span className="kicker">PLAYER ACCOUNT</span><h2>เลือกตัวละคร</h2><p className="muted">{user.email}</p>
             {characterLoading ? <div className="inline-loading"><span className="spinner" /> กำลังโหลดรายชื่อตัวละคร…</div> : characters.length ? (
