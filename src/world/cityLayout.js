@@ -3,7 +3,7 @@
  * Every block keeps a clear central road/sidewalk cross; buildings occupy the four
  * surrounding lots instead of appearing as unfinished empty fields.
  */
-const LOT_OFFSETS = [40, 91];
+const LOT_OFFSETS = [-91, -40, 40, 91];
 const URBAN = [
   'thai-shop','thai-shophouse','townhouse','apartment','workshop','convenience-store',
   'cafe','restaurant','clinic','barber','market','warehouse','office','house',
@@ -49,8 +49,8 @@ export function buildingsForZone(gx, gz, kind='urban') {
   const count = kind==='campus' ? 8 : 16;
   const result = [];
   for (let i=0;i<count;i++) {
-    const lotX = LOT_OFFSETS[i%2] * (i%4<2 ? -1 : 1);
-    const lotZ = LOT_OFFSETS[Math.floor(i/2)%2] * (i<8 ? -1 : 1);
+    const lotX = LOT_OFFSETS[i%4];
+    const lotZ = LOT_OFFSETS[Math.floor(i/4)];
     const type = types[(i + (seed%types.length)) % types.length];
     const [width,depth,height] = SIZE[type] || [18,16,8];
     result.push({
@@ -64,7 +64,7 @@ export function buildingsForZone(gx, gz, kind='urban') {
 
 export function buildingLotsAreRoadSafe(buildings) {
   return buildings.every(b =>
-    Math.abs(b.x % 256 - 128) - b.width/2 > 13.5 &&
-    Math.abs(b.z % 256 - 128) - b.depth/2 > 13.5
+    Math.abs(((b.x + 10240) % 256) - 128) - b.width/2 > 13.5 &&
+    Math.abs(((b.z + 10240) % 256) - 128) - b.depth/2 > 13.5
   );
 }
