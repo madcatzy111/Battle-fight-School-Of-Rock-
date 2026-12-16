@@ -152,9 +152,6 @@ export class GameRoom extends DurableObject {
       }
       try {
         const user = await verifyUser(this.env, packet.token)
-        const presence = await gameControl(this.env, packet.token, {
-          action: 'player_presence', character_id: packet.character_id, device_label: 'Authoritative MMO', app_version: 'server-v1', platform: 'web',
-        })
         if (typeof packet.character_id !== 'string' || !/^[0-9a-f-]{36}$/i.test(packet.character_id)) throw new Error('กรุณาเลือกตัวละครก่อนเข้าเกม')
         const query = new URLSearchParams({
           select: 'id,character_name,position,outfit,institution',
@@ -168,6 +165,9 @@ export class GameRoom extends DurableObject {
         const savedRows = savedResponse.ok ? await savedResponse.json().catch(() => []) : []
         const saved = savedRows?.[0]
         if (!saved || saved.id !== packet.character_id) throw new Error('ไม่พบตัวละครที่เลือกในบัญชีนี้')
+        const presence = await gameControl(this.env, packet.token, {
+          action: 'player_presence', character_id: packet.character_id, device_label: 'Authoritative MMO', app_version: 'server-v1', platform: 'web',
+        })
         const player = initialPlayer(user, saved, crypto.randomUUID())
         if (!saved?.position && packet.spawn && Number.isFinite(Number(packet.spawn.x)) && Number.isFinite(Number(packet.spawn.z)) && Math.abs(Number(packet.spawn.x)) <= WORLD_LIMIT && Math.abs(Number(packet.spawn.z)) <= WORLD_LIMIT) {
           player.x = Number(packet.spawn.x)
