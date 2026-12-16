@@ -146,6 +146,93 @@ Deno.serve(async (req: Request) => {
       return json({ ok: true })
     }
 
+    if (action === 'save_character') {
+      const snapshot = body.snapshot && typeof body.snapshot === 'object' ? body.snapshot : null
+      if (!snapshot) return fail('ข้อมูลตัวละครไม่ถูกต้อง')
+      const name = String(snapshot.name || user.email?.split('@')[0] || 'Player').trim().slice(0, 32)
+      if (name.length < 2) return fail('ชื่อตัวละครต้องมีอย่างน้อย 2 ตัวอักษร')
+      const x = Number(snapshot.x || 0), z = Number(snapshot.z || 0)
+      if (!Number.isFinite(x) || !Number.isFinite(z) || Math.abs(x) > 10240 || Math.abs(z) > 10240) return fail('ตำแหน่งตัวละครอยู่นอกแผนที่')
+      const requestedCash = Math.max(0, Math.floor(Number(snapshot.money) || 0))
+      const requestedBank = Math.max(0, Math.floor(Number(snapshot.bank) || 0))
+      const requestedLevel = Math.max(1, Math.min(1000, Math.floor(Number(snapshot.level) || 1)))
+      const requestedXp = Math.max(0, Math.floor(Number(snapshot.xp) || 0))
+      const characterId = typeof body.character_id === 'string' ? body.character_id : null
+      let character = characterId
+        ? await must(admin.from('characters').select('id,level,experience,currency,premium_currency,bank_balance,updated_at')
+            .eq('id', characterId).eq('user_id', user.id).maybeSingle())
+        : await must(admin.from('characters').select('id,level,experience,currency,premium_currency,bank_balance,updated_at')
+            .eq('user_id', user.id).order('updated_at', { ascending: false }).limit(1).maybeSingle())
+      const now = new Date()
+      if (!character) {
+        const cash = Math.min(650, requestedCash)
+        const outfit = { ...snapshot, level: 1, xp: 0, money: cash, credits: 0, bank: 0 }
+        const created = await must(admin.from('characters').insert({
+          user_id: user.id, character_name: name,
+          gender: 'male', institution: String(body.institution || 'Riverside').slice(0, 80),
+          outfit, level: 1, experience: 0, currency: cash, premium_currency: 0, bank_balance: 0,
+          position: { x, y: 0, z, district: 'Riverside City' }, updated_at: now.toISOString(),
+        }).select('id,level,experience,currency,premium_currency,bank_balance').single())
+        return json({ id: created.id, level: created.level, xp: created.experience, money: created.currency, credits: created.premium_currency, bank: created.bank_balance })
+      }
+      const elapsed = Math.max(1, Math.min(60, (now.getTime() - new Date(character.updated_at).getTime()) / 1000 || 1))
+      const maxEarn = Math.max(500, Math.floor(elapsed * 100))
+      const oldTotal = Number(character.currency) + Number(character.bank_balance)
+      const requestedTotal = requestedCash + requestedBank
+      const allowedTotal = oldTotal + maxEarn
+      let cash = requestedCash
+      let bank = requestedBank
+      if (requestedTotal > allowedTotal) {
+        const excess = requestedTotal - allowedTotal
+        const reduceBank = Math.min(bank, excess)
+        bank -= reduceBank
+        cash = Math.max(0, cash - (excess - reduceBank))
+      }
+      let level = Number(character.level)
+      let xp = Number(character.experience)
+      let xpEarned = 0
+      if (requestedLevel >= level) {
+        let calcLevel = level
+        let remaining = xp
+        while (calcLevel < requestedLevel && calcLevel < 1000) {
+          const threshold = calcLevel * 100
+          xpEarned += Math.max(0, threshold - remaining)
+          remaining = 0
+          calcLevel++
+        }
+        xpEarned += requestedXp
+        xpEarned -= xp
+        const maxXpEarn = Math.max(500, Math.floor(elapsed * 120))
+        if (xpEarned >= 0 && xpEarned <= maxXpEarn) {
+          level = requestedLevel
+          xp = requestedXp
+        } else if (requestedLevel === Number(character.level) && requestedXp < Number(character.experience)) {
+          // Keep current progression if a client sends a stale or regressed snapshot.
+        }
+      }
+      const outfit = {
+        ...snapshot, level, xp, money: cash,
+        credits: Number(character.premium_currency), bank,
+      }
+      const updated = await must(admin.from('characters').update({
+        character_name: name, institution: String(body.institution || 'Riverside').slice(0, 80),
+        outfit, level, experience: xp, currency: cash, bank_balance: bank,
+        position: { x, y: 0, z, district: 'Riverside City' }, updated_at: now.toISOString(),
+      }).eq('id', character.id).eq('user_id', user.id)
+        .select('id,level,experience,currency,premium_currency,bank_balance').single())
+      const cashDelta = cash - Number(character.currency)
+      const bankDelta = bank - Number(character.bank_balance)
+      if (cashDelta) await must(admin.from('economy_ledger').insert({
+        user_id: user.id, character_id: character.id, currency: 'cash',
+        delta: cashDelta, balance_after: cash, reason: 'game_progress_sync', actor_user_id: user.id,
+      }))
+      if (bankDelta) await must(admin.from('economy_ledger').insert({
+        user_id: user.id, character_id: character.id, currency: 'bank',
+        delta: bankDelta, balance_after: bank, reason: 'bank_transfer', actor_user_id: user.id,
+      }))
+      return json({ id: updated.id, level: updated.level, xp: updated.experience, money: updated.currency, credits: updated.premium_currency, bank: updated.bank_balance })
+    }
+
     if (action === 'storefront') {
       const products = await must(admin.from('store_products')
         .select('id,sku,title,description,price_minor,currency,product_type,item_payload')
