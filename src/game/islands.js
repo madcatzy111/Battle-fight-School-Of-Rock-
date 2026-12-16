@@ -28,11 +28,29 @@ export const exclusive = ['runner', 'patrol']
 export const tokens = ['ผลึกแสง', 'ไม้ฝึก', 'มีดพลังงาน', 'ดาบอรุณ', 'โนวา X', 'ดาวหาง R']
 export const catalog = [...shop, ...tokens]
 export const isRanged = (name) => shop.slice(0, 12).includes(name) || tokens.slice(-2).includes(name)
+const FIREARM_MODELS = {
+  Colt: 'weapon_pistol',
+  'Glock 17': 'weapon_pistol',
+  'ลูกโม่': 'weapon_revolver',
+  M4A1: 'weapon_rifle',
+  M16: 'weapon_rifle',
+  Shotgun: 'weapon_shotgun',
+  'Combat Shotgun': 'weapon_shotgun',
+  Uzi: 'weapon_smg',
+  'Mini Uzi': 'weapon_smg',
+  RPG: 'weapon_sniper',
+  Minigun: 'weapon_smg',
+  Sniper: 'weapon_sniper',
+}
 export function prop(name) {
   if (!name) return ''
+  if (FIREARM_MODELS[name]) return FIREARM_MODELS[name]
   if (isRanged(name)) return ['nova', 'relic', 'comet'][catalog.indexOf(name) % 3]
   if (['ผลึกแสง', 'ดาบอรุณ', 'มีดพลังงาน'].includes(name)) return 'crystal'
-  return { ขวด: 'bottle', เก้าอี้: 'stool', ก้อนหิน: 'stone' }[name] || 'bat'
+  if (name === 'ไม้เบสบอล' || name === 'ไม้หน้าสาม') return 'weapon_bat'
+  if (name === 'ระเบิด' || name === 'ระเบิดแฟลช') return 'weapon_grenade'
+  if (name === 'ระเบิดขวด' || name === 'ขวด') return 'bottle'
+  return { เก้าอี้: 'stool', ก้อนหิน: 'stone' }[name] || 'weapon_bat'
 }
 export function equipment(p) {
   return [...new Set(p.items.filter((n) => catalog.includes(n) || loot.includes(n)))]
