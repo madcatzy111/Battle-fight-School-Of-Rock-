@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { loadPack, createView, pose, uniforms } from '../../../../../src/game/view.js';
+import { loadPack, createView, pose, uniforms } from '../../../../../../src/game/view.js';
 import type { AuthoritativePlayerState, MmoConnection } from '../mmo/mmoClient';
 import type { CharacterAppearance } from '../character/characterService';
 
@@ -9,13 +9,12 @@ type Props = {
   initialState: AuthoritativePlayerState;
   appearance: CharacterAppearance;
   nearbyPlayers: number;
-  onPlayerState: (state: AuthoritativePlayerState) => void;
   onLeave: () => void;
   onLogout: () => void;
 };
 
 type Direction = 'forward' | 'back' | 'left' | 'right';
-const SKIN_TONES = ['#d1926d', '#f0b889', '#b77351', '#8f513d', '#61392b'];
+const SKIN_TONES = ['#f2c9a5', '#d9a078', '#b97850', '#8c563d', '#f5dfc5'];
 
 export default function WorldScene({
   connection, initialState, appearance, nearbyPlayers, onPlayerState, onLeave, onLogout,
@@ -35,7 +34,6 @@ export default function WorldScene({
     if (!canvas) return;
     let active = true;
     let frame = 0;
-    let sendTimer = 0;
     let runtime: any = null;
     let actor: any = null;
     let x = initialState.x;
@@ -76,7 +74,7 @@ export default function WorldScene({
           : appearance.hair === 'long' || appearance.hair === 'ponytail' ? 1 : 0;
         const school = Math.max(0, Math.min(uniforms.length - 1, initialState.school || 0));
         actor = runtime.human(uniforms[school], appearance.hairColor, {
-          skin: skinIndex < 0 ? 1 : skinIndex,
+          skin: skinIndex,
           face: appearance.gender === 'female' ? 1 : 0,
           style: hairStyle,
           shoe: 0,
@@ -179,7 +177,6 @@ export default function WorldScene({
     return () => {
       active = false;
       cancelAnimationFrame(frame);
-      window.clearInterval(sendTimer);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
@@ -194,12 +191,6 @@ export default function WorldScene({
       runtime?.dispose?.();
     };
   }, [connection, initialState.id, appearance.gender, appearance.hair, appearance.hairColor, appearance.skinColor, appearance.outfitColor, appearance.bottom, retry]);
-
-  useEffect(() => {
-    if (!worldReady) return;
-    const current = authoritativeRef.current;
-    onPlayerState(current);
-  }, [worldReady, onPlayerState]);
 
   const hold = (direction: Direction, pressed: boolean) => {
     if (pressed) touchRef.current.add(direction);
