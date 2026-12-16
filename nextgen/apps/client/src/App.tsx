@@ -160,7 +160,6 @@ export default function App() {
         if (packet.type === 'joined') setNearbyPlayers(count => count + 1);
         if (packet.type === 'left') setNearbyPlayers(count => Math.max(0, count - 1));
       }, (reason) => {
-        mmoConnectionRef.current = null;
         setMmoStatus('disconnected');
         setNotice({ text: 'การเชื่อมต่อเกมสิ้นสุด: ' + reason, kind: 'error' });
       });
@@ -192,6 +191,7 @@ export default function App() {
       initialState={playerState}
       appearance={gameAppearance || getCharacterAppearance(activeCharacter)}
       nearbyPlayers={nearbyPlayers}
+      connected={mmoStatus === 'connected'}
       onLeave={leaveWorld}
       onLogout={() => void logout()}
     />;
