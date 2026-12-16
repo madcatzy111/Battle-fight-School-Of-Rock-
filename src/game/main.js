@@ -116,7 +116,9 @@ async function init() {
   // Populate the spawn-area meshes before revealing the entry screen.
   // Without this first stream the camera renders an empty scene until Start is pressed.
   setLoading('RIVERSIDE CITY / กำลังเตรียมเมืองเริ่มต้น', 'กำลังโหลดอาคาร ถนน และสภาพแวดล้อมรอบจุดเกิด…')
-  view.stream(player.root.position.x, player.root.position.z, true)
+  // Build the spawn area in small frame-sized batches so mobile browsers
+  // can keep painting the login screen and accepting taps while the city streams.
+  void view.stream(player.root.position.x, player.root.position.z, true)
   function frame(ms) {
     const dt = Math.min(0.08, (ms - prev) / 1000),
       t = ms / 1000
@@ -182,7 +184,8 @@ async function init() {
         return
       }
       $('go').textContent = 'กำลังเตรียมเมือง…'
-      view.stream(player.root.position.x, player.root.position.z, true)
+      $('go').disabled = true
+      await view.stream(player.root.position.x, player.root.position.z, true)
       const { play } = await import('./play.js')
       view.camera.clearViewOffset()
       game = play({
