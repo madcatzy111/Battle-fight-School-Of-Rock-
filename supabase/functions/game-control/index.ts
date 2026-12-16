@@ -118,7 +118,9 @@ Deno.serve(async (req: Request) => {
         .select('id,action,payload,created_at'))
       const announcements = await must(admin.from('game_announcements')
         .select('id,message,channel,starts_at,ends_at')
-        .eq('active', true).lte('starts_at', now).order('created_at', { ascending: false }).limit(20))
+        .eq('active', true).lte('starts_at', now)
+        .or('ends_at.is.null,ends_at.gt.' + now)
+        .order('created_at', { ascending: false }).limit(20))
       return json({ commands, announcements })
     }
 
@@ -199,17 +201,23 @@ Deno.serve(async (req: Request) => {
 
     const targetId = String(body.target_user_id || '')
     if (['ban','unban','kick','warn','teleport','grant_item','grant_weapon','grant_vehicle',
-      'grant_cash','adjust_cash','set_cash','grant_gems','adjust_gems','set_gems','set_level'].includes(action)) {
+      'grant_cash','adjust_cash','set_cash','grant_gems','adjust_gems','set_gems','set_level','set_role'].includes(action)) {
       if (!/^[0-9a-f-]{36}$/i.test(targetId)) return fail('กรุณาเลือกผู้เล่น')
       const { data: targetUser, error: targetError } = await admin.auth.admin.getUserById(targetId)
       if (targetError || !targetUser?.user) return fail('ไม่พบผู้เล่น', 404)
-      if (targetId === user.id && ['ban','kick'].includes(action)) return fail('ไม่สามารถสั่งแบนหรือตัดการเชื่อมต่อตัวเองได้')
+      const targetRoleRow = await must(admin.from('user_roles').select('role').eq('user_id', targetId).maybeSingle())
+      const targetRole = targetRoleRow?.role || 'Player'
+      if (role === 'Admin' && ['Owner','Admin'].includes(targetRole)) return fail('ไม่สามารถจัดการบัญชี Owner/Admin ได้', 403)
+      if (role === 'Moderator' && targetRole !== 'Player') return fail('Moderator จัดการได้เฉพาะผู้เล่นทั่วไป', 403)
+      if (targetId === user.id && ['ban','kick','set_role'].includes(action)) return fail('ไม่สามารถจัดการบัญชีตัวเองด้วยคำสั่งนี้ได้')
     }
 
     if (action === 'ban') {
       const reason = String(body.reason || '').trim().slice(0, 500)
       if (reason.length < 3) return fail('กรุณาระบุเหตุผลการแบน')
-      const expiresAt = body.duration_hours ? new Date(Date.now() + Math.min(8760, Math.max(1, Number(body.duration_hours))) * 3600000).toISOString() : null
+      const durationHours = Number(body.duration_hours || 0)
+      if (!Number.isInteger(durationHours) || durationHours < 0 || durationHours > 8760) return fail('ระยะเวลาแบนต้องอยู่ระหว่าง 0 ถึง 8760 ชั่วโมง')
+      const expiresAt = durationHours ? new Date(Date.now() + durationHours * 3600000).toISOString() : null
       await must(admin.from('player_bans').update({ lifted_at: new Date().toISOString(), lifted_by: user.id })
         .eq('user_id', targetId).is('lifted_at', null))
       await must(admin.from('player_bans').insert({ user_id: targetId, reason, banned_by: user.id, expires_at: expiresAt }))
