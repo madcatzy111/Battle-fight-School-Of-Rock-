@@ -1,6 +1,7 @@
 import { Canvas } from '@react-three/fiber'
 import { Environment, PerspectiveCamera, Sky } from '@react-three/drei'
 import { Suspense, useState } from 'react'
+import { AuthGate } from './auth/AuthGate'
 import { WorldMap } from './world/WorldMap'
 import { Player } from './world/Player'
 
@@ -35,7 +36,7 @@ export default function App() {
   const hold = (key: string, pressed: boolean) => setMobileInput(current => ({ ...current, [key]: pressed }))
 
   return (
-    <main className="game-shell">
+    <AuthGate><main className="game-shell">
       <Canvas shadows dpr={[1, 1.75]}>
         <PerspectiveCamera makeDefault position={[0, 18, 28]} fov={55} />
         <Scene playerPosition={playerPosition} onPositionChange={setPlayerPosition} mobileInput={mobileInput} cameraYaw={cameraYaw} />
@@ -53,6 +54,6 @@ export default function App() {
           <button className="turn-btn" aria-label="หมุนกล้องขวา" onClick={() => setCameraYaw(yaw => yaw - Math.PI / 6)}>↷</button>
         </div>
       </div>
-    </main>
+    </main></AuthGate>
   )
 }
