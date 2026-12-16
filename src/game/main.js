@@ -76,15 +76,30 @@ async function init() {
     dress()
   }
   function selectAccount(a) {
+    account = a
+    if (!a) {
+      key = 'sor-save-03'
+      stored = null
+      $('nickname').value = 'Rocker'
+      $('go').disabled = true
+      $('go').textContent = 'เข้าสู่ระบบก่อน'
+      return
+    }
     const sandbox = a.role !== 'Player' && !$('online').checked
     key = (sandbox ? 'sor-studio-' : 'sor-user-') + a.id
-    account = a
-    stored = JSON.parse(localStorage.getItem(key) || 'null')
+    try {
+      stored = JSON.parse(localStorage.getItem(key) || 'null')
+    } catch {
+      stored = null
+    }
     for (const k of ['school', 'hair', 'skin', 'style', 'face', 'shoe']) state[k] = stored?.[k] || 0
     $('nickname').value = stored?.name || a.user.slice(0, 18)
     $('go').textContent = stored ? 'เข้าเมืองต่อ' : 'เริ่มเล่น'
+    $('go').disabled = false
     update()
   }
+  $('go').disabled = true
+  $('go').textContent = 'กำลังตรวจสอบบัญชี…'
   login($, selectAccount)
   update()
   function frame(ms) {
@@ -113,8 +128,6 @@ async function init() {
   }
   frame(prev)
   $('loading').hidden = true
-  $('go').textContent = stored ? 'เข้าเมืองต่อ' : 'เริ่มเล่น'
-  $('go').disabled = false
   $('online').onchange = () => {
     $('privacy').hidden = !$('online').checked
     if (account && account.role !== 'Player') selectAccount(account)
@@ -122,6 +135,11 @@ async function init() {
   let entering = false
   $('enroll').onsubmit = async (e) => {
     e.preventDefault()
+    if (!account) {
+      $('account').showModal()
+      $('accountStatus').textContent = 'กรุณาเข้าสู่ระบบก่อนเริ่มเล่น'
+      return
+    }
     const name = $('nickname').value.trim()
     if (!name) return $('nickname').focus()
     let save = name === stored?.name && state.school === stored.school ? stored : null
@@ -159,7 +177,5 @@ init().catch((e) => {
   $('loading').hidden = true
   console.error(e)
   $('go').textContent = 'โหลดไม่สำเร็จ · ลองใหม่'
-  $('go').disabled = false
-  $('go').type = 'button'
-  $('go').onclick = () => location.reload()
+  $('go').disabled = true
 })
