@@ -202,8 +202,8 @@ def part(shape, mat, x, y, z, w, h, d, rx=0, ry=0, rz=0, quat=None):
     prefabs[current].append([shape,mat,x,y,z,w,h,d,r.x,r.y,r.z,r.w])
 
 
-def trim(*a):
-    part('trim', *a)
+def trim(*a, **kwargs):
+    part('trim', *a, **kwargs)
 
 
 def orb(*a):
@@ -1911,7 +1911,7 @@ def civic_tile(name,key,sign):
         for iz in range(-2,2):
             x,z=ix*64,iz*64
             add('junction',x-32,z-32)
-            add('express',x-32,z)
+            add('road',x-32,z)
             add('road',x,z-32,pi/2)
             add('field',x,z)
             if ix==iz==0:
