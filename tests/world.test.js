@@ -107,6 +107,7 @@ import {
   cars,
   refill,
   route,
+  prop,
 } from '../src/game/islands.js'
 import { loot, shop } from '../src/game/rules.js'
 test('every college is in starting district, accessible to its own first-year students', () => {
@@ -321,4 +322,25 @@ test('every streamed district has a complete, deterministic and road-safe buildi
     const layout = buildingsForZone(gx,gz,kind)
     assert.ok(buildingLotsAreRoadSafe(layout), `unsafe lot at ${gx},${gz}`)
   }
+})
+
+test('firearm inventory names resolve to firearm meshes instead of fantasy bottle-like tokens', () => {
+  const expected = {
+    Colt:'weapon_pistol', 'Glock 17':'weapon_pistol', 'ลูกโม่':'weapon_revolver',
+    M4A1:'weapon_rifle', M16:'weapon_rifle', Shotgun:'weapon_shotgun',
+    'Combat Shotgun':'weapon_shotgun', Uzi:'weapon_smg', 'Mini Uzi':'weapon_smg',
+    RPG:'weapon_sniper', Minigun:'weapon_smg', Sniper:'weapon_sniper'
+  }
+  for (const [name,model] of Object.entries(expected)) {
+    assert.equal(prop(name),model,name)
+    assert.ok(db.models[model], `missing mesh for ${name}: ${model}`)
+  }
+  assert.equal(prop('ขวด'),'bottle')
+  assert.equal(prop('ระเบิด'),'weapon_grenade')
+})
+test('Blender city grid does not substitute the expressway mesh for ordinary streets', () => {
+  const code = readFileSync(new URL('../blender/2_79/build_world_assets.py', import.meta.url), 'utf8')
+  assert.ok(code.includes("add('road',x-32,z)\n            add('road',x,z-32,pi/2)"))
+  assert.doesNotMatch(code,/add\('road' if (?:ix|iz) else 'express'/)
+  assert.doesNotMatch(code,/add\('express',x-32,z\)/)
 })
