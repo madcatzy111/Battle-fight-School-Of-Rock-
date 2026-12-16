@@ -66,7 +66,10 @@ export async function saveCharacter(account, snapshot, schools = []) {
     const client = await supabase()
     const payload = {
       user_id: account.id,
-      character_name: (() => {\n        const name = String(snapshot.name || account.user || 'Player').slice(0, 32)\n        return name.length >= 2 ? name : 'Player'\n      })(),
+      character_name: (() => {
+        const name = String(snapshot.name || account.user || 'Player').slice(0, 32)
+        return name.length >= 2 ? name : 'Player'
+      })(),
       gender: 'male',
       institution: String(schools[snapshot.school] || 'Riverside').slice(0, 80),
       outfit: snapshot,
