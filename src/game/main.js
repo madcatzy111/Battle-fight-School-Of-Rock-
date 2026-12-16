@@ -113,6 +113,10 @@ async function init() {
   $('go').textContent = 'กำลังตรวจสอบบัญชี…'
   login($, selectAccount)
   update()
+  // Populate the spawn-area meshes before revealing the entry screen.
+  // Without this first stream the camera renders an empty scene until Start is pressed.
+  setLoading('RIVERSIDE CITY / กำลังเตรียมเมืองเริ่มต้น', 'กำลังโหลดอาคาร ถนน และสภาพแวดล้อมรอบจุดเกิด…')
+  view.stream(player.root.position.x, player.root.position.z, true)
   function frame(ms) {
     const dt = Math.min(0.08, (ms - prev) / 1000),
       t = ms / 1000
