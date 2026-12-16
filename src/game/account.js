@@ -30,7 +30,7 @@ async function accountFromSession(client, session) {
     client.from('player_profiles').select('display_name').eq('user_id', user.id).maybeSingle(),
     client
       .from('characters')
-      .select('id,character_name,institution,outfit,level,experience,currency,position,updated_at')
+      .select('id,character_name,institution,outfit,level,experience,currency,premium_currency,bank_balance,position,updated_at')
       .eq('user_id', user.id)
       .order('updated_at', { ascending: false })
       .limit(1)
@@ -43,7 +43,16 @@ async function accountFromSession(client, session) {
     email: user.email || '',
     role: roleRow?.role || 'Player',
     characterId: character?.id || null,
-    cloudSave: character?.outfit && typeof character.outfit === 'object' ? character.outfit : null,
+    cloudSave: character?.outfit && typeof character.outfit === 'object'
+      ? {
+          ...character.outfit,
+          level: character.level,
+          xp: character.experience,
+          money: character.currency,
+          credits: character.premium_currency || 0,
+          bank: character.bank_balance || 0,
+        }
+      : null,
   }
   roleCache = []
   return activeAccount
@@ -99,6 +108,22 @@ export async function saveCharacter(account, snapshot, schools = []) {
   } finally {
     if (saveQueues.get(account.id) === task) saveQueues.delete(account.id)
   }
+}
+
+export async function gameControl(payload) {
+  const client = await supabase()
+  const { data, error } = await client.functions.invoke('game-control', { body: payload })
+  if (error) {
+    try {
+      const body = await error.context?.json?.()
+      if (body?.error) throw new Error(body.error)
+    } catch (detail) {
+      if (detail instanceof Error && detail.message !== error.message) throw detail
+    }
+    throw error
+  }
+  if (data?.error) throw new Error(data.error)
+  return data
 }
 
 export async function recovery(account) {
