@@ -47,6 +47,7 @@ jobs:
         run: |
           cp src/game/main.js release-source/src/game/main.js
           cp src/game/view.js release-source/src/game/view.js
+          cp src/game/world.worker.js release-source/src/game/world.worker.js
           echo "Applied current local-entry and map-loader fallbacks"
 
       - name: Set visible release label to 1.1
