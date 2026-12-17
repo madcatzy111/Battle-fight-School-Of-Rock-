@@ -139,11 +139,11 @@ jobs:
           play.write_text(text)
 
           # Surface the exact startup exception on the main screen.
-          old = "      $('go').textContent = 'เข้าเมืองไม่สำเร็จ · ลองอีกครั้ง'"
-          new = "      $('go').textContent = 'เข้าเมืองไม่สำเร็จ · ลองอีกครั้ง'\n      $('go').disabled = false\n      $('worldStatus').hidden = false\n      $('worldStatus').textContent = 'ข้อผิดพลาด: ' + String(error?.message || error).slice(0, 260)\n      $('accountError').textContent = String(error?.stack || error?.message || error).slice(0, 900)"
-          if old not in text:
-              raise SystemExit("Release startup catch marker not found")
-          text = text.replace(old, new, 1)
+          marker = "      $('accountError').textContent = String(error?.stack || error?.message || error).slice(0, 900)"
+          patched = marker + "\\n      $('go').disabled = false\\n      $('worldStatus').hidden = false\\n      $('worldStatus').textContent = 'ข้อผิดพลาด: ' + String(error?.message || error).slice(0, 260)"
+          if marker not in text:
+              raise SystemExit("Release startup error display marker not found")
+          text = text.replace(marker, patched, 1)
           main.write_text(text)
           PY
 
