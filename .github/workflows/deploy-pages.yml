@@ -43,6 +43,12 @@ jobs:
           test -f index.html
           test -f public/world/sor279.bin
 
+      - name: Apply current city-entry compatibility fixes
+        run: |
+          cp src/game/main.js release-source/src/game/main.js
+          cp src/game/view.js release-source/src/game/view.js
+          echo "Applied current local-entry and map-loader fallbacks"
+
       - name: Set visible release label to 1.1
         working-directory: release-source
         run: sed -i 's/1\.0 ALPHA/1.1 UPGRADED/' index.html
