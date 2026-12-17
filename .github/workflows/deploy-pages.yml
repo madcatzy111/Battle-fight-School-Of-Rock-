@@ -91,6 +91,28 @@ jobs:
           if marker not in text:
               raise SystemExit("Game success marker not found")
           text = text.replace(marker, patched, 1)
+          # Never block the local game scene on the presence/audit API.
+          # A slow or unavailable presence endpoint must not prevent gameplay.
+          old = "        presence = await gameControl({"
+          new = "        presence = await Promise.race([gameControl({"
+          if old not in text:
+              raise SystemExit("Presence call start not found")
+          text = text.replace(old, new, 1)
+          old = "          app_version: '0.5.0',\n        })"
+          new = "          app_version: '0.5.0',\n        }), new Promise((_, reject) => setTimeout(() => reject(new Error('เซิร์ฟเวอร์บันทึกสถานะผู้เล่นตอบสนองช้า')), 12000))])"
+          if old not in text:
+              raise SystemExit("Presence call end not found")
+          text = text.replace(old, new, 1)
+          old = "        $('accountStatus').textContent = 'เชื่อมต่อเซิร์ฟเวอร์เกมไม่สำเร็จ'\n        $('accountError').textContent = String(error?.message || error).slice(0, 180)\n        entering = false\n        updateStartButton()\n        return"
+          new = "        console.warn('[BATTLE FIGHT] presence API unavailable; continuing in local play mode:', error)\n        $('accountStatus').textContent = 'ระบบบันทึกสถานะออนไลน์ไม่พร้อม • จะเข้าเกมโหมดเล่นได้ก่อน'\n        $('accountError').textContent = String(error?.message || error).slice(0, 180)\n        presence = null"
+          if old not in text:
+              raise SystemExit("Presence failure block not found")
+          text = text.replace(old, new, 1)
+          old = "      const heartbeat = setInterval(() => {\n        gameControl({ action: 'heartbeat', session_id: presence.session_id }).catch(() => {})\n      }, 20000)\n      const leaveSession = () => {\n        clearInterval(heartbeat)\n        gameControl({ action: 'player_leave', session_id: presence.session_id }).catch(() => {})\n      }\n      window.addEventListener('pagehide', leaveSession, { once: true })"
+          new = "      const heartbeat = presence?.session_id ? setInterval(() => {\n        gameControl({ action: 'heartbeat', session_id: presence.session_id }).catch(() => {})\n      }, 20000) : null\n      const leaveSession = () => {\n        if (heartbeat) clearInterval(heartbeat)\n        if (presence?.session_id) gameControl({ action: 'player_leave', session_id: presence.session_id }).catch(() => {})\n      }\n      if (presence?.session_id) window.addEventListener('pagehide', leaveSession, { once: true })"
+          if old not in text:
+              raise SystemExit("Presence heartbeat block not found")
+          text = text.replace(old, new, 1)
           main.write_text(text)
           PY
 
