@@ -45,6 +45,9 @@ jobs:
 
       - name: Apply current city-entry compatibility fixes
         run: |
+          cp index.html release-source/index.html
+          cp src/game/game.css release-source/src/game/game.css
+          cp src/game/islands.css release-source/src/game/islands.css
           cp src/game/main.js release-source/src/game/main.js
           cp src/game/account.js release-source/src/game/account.js
           cp src/game/view.js release-source/src/game/view.js
