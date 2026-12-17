@@ -24,15 +24,25 @@ jobs:
         with:
           node-version: 24
 
-      - name: Prepare the committed game source
+      - name: Prepare the committed game source and upgraded world data
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir -p release-source
+          mkdir -p release-source release-assets
           git archive HEAD | tar -x -C release-source
+          gh release download 1.1 --repo "${GITHUB_REPOSITORY}" \
+            --pattern "BattleFight-1.1-upgraded-source.zip" \
+            --dir release-assets
+          echo "f1c05a913093a073cf68b99bdac0348e5998801f3fa82e90d9ffe9b2fa50657d  release-assets/BattleFight-1.1-upgraded-source.zip" | sha256sum -c -
+          mkdir -p release-assets/unpacked
+          unzip -q release-assets/BattleFight-1.1-upgraded-source.zip -d release-assets/unpacked
           test -f release-source/package.json
           test -f release-source/index.html
           test -f release-source/src/game/main.js
           test -f release-source/src/game/game.css
-          test -f release-source/public/world/sor279.bin
+          test -f release-assets/unpacked/public/world/sor279.bin
+          cp release-assets/unpacked/public/world/sor279.bin release-source/public/world/sor279.bin
+          test "$(wc -c < release-source/public/world/sor279.bin)" -gt 1000000
 
       - name: Set visible release label to 1.1
         working-directory: release-source
