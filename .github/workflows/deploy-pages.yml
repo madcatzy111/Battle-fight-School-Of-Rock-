@@ -2,7 +2,7 @@ name: Deploy GitHub Pages
 
 on:
   push:
-    branches: [main, feature/world-20x20-blender279]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -14,40 +14,50 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Checkout workflow repository
         uses: actions/checkout@v4
-      - name: Install Blender 2.79b runtime libraries
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libglu1-mesa libxi6 libxrender1 libxfixes3 libx11-6 libxxf86vm1 libsm6 libice6 libxext6 libxrandr2 libxcursor1 libxinerama1 libasound2
-      - name: Download Blender 2.79b
-        run: |
-          curl -L --fail --retry 3 -o /tmp/blender-2.79b.tar.bz2 https://download.blender.org/release/Blender2.79/blender-2.79b-linux-glibc219-x86_64.tar.bz2
-          tar -xjf /tmp/blender-2.79b.tar.bz2 -C /tmp
-      - name: Generate the 80x80 world with Blender 2.79b
-        run: |
-          /tmp/blender-2.79b-linux-glibc219-x86_64/blender -b --factory-startup --python-exit-code 1 -P blender/2_79/build_world_assets.py
-          ls -lh blender/2_79/output/SchoolOfRock279.blend public/world/sor279.bin
-      - name: Setup Node
+
+      - name: Set up GitHub CLI and Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
+
+      - name: Download the exact 1.1 Release source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p release-source
+          gh release download 1.1 --repo "${GITHUB_REPOSITORY}" \
+            --pattern "BattleFight-1.1-upgraded-source.zip" \
+            --dir release-source
+          cd release-source
+          echo "f1c05a913093a073cf68b99bdac0348e5998801f3fa82e90d9ffe9b2fa50657d  BattleFight-1.1-upgraded-source.zip" | sha256sum -c -
+          unzip -q BattleFight-1.1-upgraded-source.zip
+          test -f package.json
+          test -f index.html
+          test -f public/world/sor279.bin
+
       - name: Install dependencies
-        run: npm install
-      - name: Build
+        working-directory: release-source
+        run: npm ci
+
+      - name: Run tests and build Source 1.1
+        working-directory: release-source
         run: npm run build
-      - name: Support client-side routes
+
+      - name: Add GitHub Pages 404 fallback
+        working-directory: release-source
         run: cp dist/index.html dist/404.html
-      - name: Configure Pages
+
+      - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
-        with:
-          enablement: true
+
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: dist
+          path: release-source/dist
 
   deploy:
     needs: build
@@ -59,6 +69,6 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Deploy to GitHub Pages
+      - name: Deploy Source 1.1
         id: deployment
         uses: actions/deploy-pages@v4
