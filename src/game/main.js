@@ -147,7 +147,7 @@ function init() {
     $('go').disabled = true
     $('go').textContent = 'กำลังเชื่อมต่อเซิร์ฟเวอร์…'
     try {
-      let presence
+      let presence = null
       try {
         presence = await gameControl({
           action: 'player_presence',
@@ -158,14 +158,14 @@ function init() {
               ? 'iOS Web'
               : 'Desktop Web',
           platform: 'web',
-          app_version: '0.5.0',
+          app_version: '1.1.1',
         })
       } catch (error) {
-        $('accountStatus').textContent = 'เชื่อมต่อเซิร์ฟเวอร์เกมไม่สำเร็จ'
-        $('accountError').textContent = String(error?.message || error).slice(0, 180)
-        entering = false
-        updateStartButton()
-        return
+        // Keep the 1.0-style local city entry available when the presence
+        // endpoint is unavailable. Multiplayer and cloud sync can reconnect later.
+        console.warn('[BATTLE FIGHT] presence unavailable; entering local city:', error)
+        $('accountStatus').textContent = 'เซิร์ฟเวอร์ออนไลน์ไม่พร้อม — กำลังเข้าเมืองโหมดออฟไลน์'
+        $('accountError').textContent = ''
       }
 
       $('go').textContent = 'กำลังเข้าสู่เมือง…'
@@ -185,17 +185,19 @@ function init() {
         account,
         save,
         profile: { ...state, name },
-        online: $('online').checked,
-        sessionId: presence.session_id,
+        online: $('online').checked && Boolean(presence?.session_id),
+        sessionId: presence?.session_id || null,
       })
-      const heartbeat = setInterval(() => {
-        gameControl({ action: 'heartbeat', session_id: presence.session_id }).catch(() => {})
-      }, 20000)
-      const leaveSession = () => {
-        clearInterval(heartbeat)
-        gameControl({ action: 'player_leave', session_id: presence.session_id }).catch(() => {})
+      if (presence?.session_id) {
+        const heartbeat = setInterval(() => {
+          gameControl({ action: 'heartbeat', session_id: presence.session_id }).catch(() => {})
+        }, 20000)
+        const leaveSession = () => {
+          clearInterval(heartbeat)
+          gameControl({ action: 'player_leave', session_id: presence.session_id }).catch(() => {})
+        }
+        window.addEventListener('pagehide', leaveSession, { once: true })
       }
-      window.addEventListener('pagehide', leaveSession, { once: true })
       started = true
       $('start').hidden = true
       $('hud').hidden = false
