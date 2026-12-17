@@ -54,8 +54,13 @@ jobs:
           # the actual release source (not the unrelated main-branch source).
           account = Path("src/game/account.js")
           account_text = account.read_text()
-          if "persistSession:true" not in account_text:
-              raise SystemExit("Release account module does not persist Supabase sessions")
+          old = "persistSession:false,autoRefreshToken:true,detectSessionInUrl:true"
+          new = "persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage:window.localStorage"
+          if old in account_text:
+              account_text = account_text.replace(old, new, 1)
+              account.write_text(account_text)
+          elif "persistSession:true" not in account_text:
+              raise SystemExit("Supabase session persistence pattern not found")
 
           main = Path("src/game/main.js")
           text = main.read_text()
