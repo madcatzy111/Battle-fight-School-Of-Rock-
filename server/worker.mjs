@@ -204,6 +204,7 @@ export class GameRoom extends DurableObject {
       attachment.lastHeartbeatAt = now
     }
     const elapsed = Math.max(0.04, Math.min(0.25, (now - p.lastAt) / 1000))
+    const maxSpeed = p.ride ? 24 : 8.5
     const wantedX = finite(input.x, p.x)
     const wantedZ = finite(input.z, p.z)
     if (Math.abs(wantedX) <= WORLD_LIMIT && Math.abs(wantedZ) <= WORLD_LIMIT) {
@@ -212,7 +213,6 @@ export class GameRoom extends DurableObject {
       p.z = safePosition.z
     }
     Object.assign(p, safeAppearance(input, p))
-    const maxSpeed = p.ride ? 24 : 8.5
     p.angle = finite(input.angle, p.angle)
     if (Number.isSafeInteger(input.chatId) && input.chatId !== p.chatId && typeof input.text === 'string') {
       p.chatId = input.chatId
