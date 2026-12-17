@@ -72,10 +72,25 @@ jobs:
           text = text.replace(old, new, 1)
 
           old = "    } catch (error) {\n      console.error(error)\n      entering = false\n      $('go').textContent = 'เข้าเมืองไม่สำเร็จ · ลองอีกครั้ง'\n    }"
-          new = "    } catch (error) {\n      console.error('[BATTLE FIGHT] enter game failed:', error)\n      entering = false\n      $('accountStatus').textContent = 'เข้าเมืองไม่สำเร็จ • แสดงรายละเอียดข้อผิดพลาดด้านล่าง'\n      $('accountError').textContent = String(error?.stack || error?.message || error).slice(0, 900)\n      if (!$('account').open) $('account').showModal()\n      $('go').textContent = 'เข้าเมืองไม่สำเร็จ · ลองอีกครั้ง'\n    }"
+          new = "    } catch (error) {\n      console.error('[BATTLE FIGHT] enter game failed:', error)\n      entering = false\n      const detail = String(error?.stack || error?.message || error).slice(0, 900)\n      $('accountStatus').textContent = 'เข้าเมืองไม่สำเร็จ • ตรวจสอบรายละเอียดข้อผิดพลาด'\n      $('accountError').textContent = detail\n      $('worldStatus').hidden = false\n      $('worldStatus').textContent = 'เข้าเกมไม่สำเร็จ: ' + detail.slice(0, 220)\n      if (!$('account').open) $('account').showModal()\n      $('go').disabled = false\n      $('go').textContent = 'ลองเข้าเกมอีกครั้ง'\n    }"
           if old not in text:
               raise SystemExit("Game entry error diagnostics insertion point not found")
           text = text.replace(old, new, 1)
+          marker = "  let entering = false\n  $('enroll').onsubmit = async (e) => {"
+          patched = "  let entering = false\n  $('go').type = 'submit'\n  $('enroll').onsubmit = async (e) => {"
+          if marker not in text:
+              raise SystemExit("Game entry form marker not found")
+          text = text.replace(marker, patched, 1)
+          marker = "    entering = true\n    try {\n      const { play } = await import('./play.js')"
+          patched = "    entering = true\n    $('go').disabled = true\n    $('go').textContent = 'กำลังเปิดฉากเกม…'\n    $('worldStatus').hidden = false\n    $('worldStatus').textContent = 'กำลังเริ่มระบบเล่นและโหลดฉากเมือง…'\n    try {\n      const { play } = await import('./play.js')"
+          if marker not in text:
+              raise SystemExit("Game entry progress marker not found")
+          text = text.replace(marker, patched, 1)
+          marker = "      $('hud').hidden = false"
+          patched = "      $('hud').hidden = false\n      $('worldStatus').hidden = true"
+          if marker not in text:
+              raise SystemExit("Game success marker not found")
+          text = text.replace(marker, patched, 1)
           main.write_text(text)
           PY
 
