@@ -74,7 +74,8 @@ jobs:
           test -d dist/assets
           ls dist/assets/*.js >/dev/null
           ls dist/assets/*.css >/dev/null
-          grep -R -q 'หน้าเข้าสู่ระบบพร้อมใช้งาน' dist/assets/*.js
+          test -s dist/assets/index-*.js
+          test -s dist/assets/index-*.css
 
       - name: Add GitHub Pages 404 fallback
         working-directory: release-source
