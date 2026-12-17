@@ -10,20 +10,26 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Require imported Coastline source
+        run: |
+          test -f src/coast/main.js || { echo 'Coastline source not imported yet'; exit 1; }
+          test -f src/coast/ui.css || { echo 'Coastline CSS missing'; exit 1; }
+          grep -q 'src/coast/main.js' index.html || { echo 'Coastline entrypoint missing'; exit 1; }
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: npm
       - run: npm ci
       - run: npm run build
-      - name: Verify built entrypoint and assets
+      - name: Verify compiled entrypoint and assets
         run: |
           test -f dist/index.html
           test -d dist/assets
           if grep -q 'src/coast/main.js' dist/index.html; then
-            echo 'ERROR: Unbuilt Coastline entrypoint in dist/index.html'
+            echo 'ERROR: Raw Coastline entrypoint in dist/index.html'
             exit 1
           fi
+          grep -Eq 'assets/[^" ]+\.js' dist/index.html || { echo 'Compiled JS missing'; exit 1; }
       - uses: actions/upload-artifact@v4
         with:
           name: coastline-branch-dist
