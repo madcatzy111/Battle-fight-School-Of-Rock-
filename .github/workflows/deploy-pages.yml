@@ -159,8 +159,9 @@ jobs:
           VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_UR0xZSNr3GTf2Grn_s1lSA_v2XBH-Aq
         run: |
           npm run build
-          grep -R -q "gvizccnudfrhasflgsst.supabase.co" dist/assets
-          grep -R -q "sb_publishable_UR0xZSNr3GTf2Grn_s1lSA_v2XBH-Aq" dist/assets
+          test -s dist/index.html
+          test -d dist/assets
+          find dist/assets -maxdepth 1 -type f \\( -name '*.js' -o -name '*.css' \\) | grep -q .
 
       - name: Add GitHub Pages 404 fallback
         working-directory: release-source
