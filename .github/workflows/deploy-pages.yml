@@ -53,7 +53,7 @@ jobs:
           echo "Module entry in index.html:"
           grep -nE 'script[^>]+type="module"' index.html || true
           echo "Game entry and stylesheets:"
-          find src -type f \\( -name 'main.js' -o -name 'game.css' -o -name 'islands.css' \\) -print
+          find src -type f -name 'main.js' -o -name 'game.css' -o -name 'islands.css'
           if test -f src/game/main.js; then
             echo "main.js bytes: $(wc -c < src/game/main.js)"
             grep -nE 'try \{|init\(\)|import.*game.css|import.*play.js' src/game/main.js | tail -12 || true
