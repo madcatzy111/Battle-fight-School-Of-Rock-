@@ -46,6 +46,7 @@ jobs:
       - name: Apply current city-entry compatibility fixes
         run: |
           cp src/game/main.js release-source/src/game/main.js
+          cp src/game/account.js release-source/src/game/account.js
           cp src/game/view.js release-source/src/game/view.js
           cp src/game/world.worker.js release-source/src/game/world.worker.js
           cp src/game/weather.js release-source/src/game/weather.js
