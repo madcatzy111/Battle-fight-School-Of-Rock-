@@ -39,6 +39,10 @@ jobs:
           test -f index.html
           test -f public/world/sor279.bin
 
+      - name: Set visible release label to 1.1
+        working-directory: release-source
+        run: sed -i 's/1\.0 ALPHA/1.1 UPGRADED/' index.html
+
       - name: Install dependencies
         working-directory: release-source
         run: npm ci
