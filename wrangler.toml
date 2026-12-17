@@ -1,0 +1,6 @@
+name = "battle-fight"
+pages_build_output_dir = "./dist"
+compatibility_date = "2026-12-18"
+
+[vars]
+APP_VERSION = "1.9.0"

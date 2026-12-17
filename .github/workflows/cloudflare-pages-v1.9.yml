@@ -1,0 +1,33 @@
+name: Verify Cloudflare Pages 1.9.0
+
+on:
+  push:
+    branches: [release/cloudflare-v1.9.0]
+  pull_request:
+    branches: [release/cloudflare-v1.9.0]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Run tests and create production bundle
+        run: npm run build
+      - name: Verify Cloudflare Pages output
+        run: |
+          test -s dist/index.html
+          test -s dist/shop.html
+          test -s dist/admin.html
+          test -s dist/assets/*.js
+          test -s dist/assets/*.css
+          test -s dist/world/sor279.bin
