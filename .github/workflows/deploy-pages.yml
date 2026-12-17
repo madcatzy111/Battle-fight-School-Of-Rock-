@@ -40,8 +40,10 @@ jobs:
           test -f release-source/index.html
           test -f release-source/src/game/main.js
           test -f release-source/src/game/game.css
-          test -f release-assets/unpacked/public/world/sor279.bin
-          cp release-assets/unpacked/public/world/sor279.bin release-source/public/world/sor279.bin
+          WORLD_FILE="$(find release-assets/unpacked -type f -name sor279.bin -print -quit)"
+          test -n "$WORLD_FILE"
+          mkdir -p release-source/public/world
+          cp "$WORLD_FILE" release-source/public/world/sor279.bin
           test "$(wc -c < release-source/public/world/sor279.bin)" -gt 1000000
 
       - name: Set visible release label to 1.1
