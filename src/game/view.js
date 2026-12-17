@@ -7,63 +7,71 @@ const { sin, cos, PI } = Math,
   V = T.Vector3
 export const uniforms = ['#1b76d6', '#ce3a2a', '#008474', '#834bb0']
 export async function loadPack() {
-  const url = new URL('world/sor279.bin?v=84', document.baseURI)
-  // Parse the large 80x80 world away from the UI thread. This keeps Android
-  // Chrome responsive while the compressed world is downloaded and decoded.
-  if (typeof Worker === 'function') {
-    return await new Promise((resolve, reject) => {
-      let settled = false
-      const worker = new Worker(new URL('./world.worker.js', import.meta.url), {
-        type: 'module',
-        name: 'battle-fight-world-loader',
-      })
-      const finish = (callback, value) => {
-        if (settled) return
-        settled = true
-        clearTimeout(timeout)
-        worker.terminate()
-        callback(value)
+  const url = new URL('world/sor279.bin?v=85', document.baseURI)
+
+  async function loadOnMainThread() {
+    const controller = new AbortController()
+    const timeout = setTimeout(() => controller.abort(), 30000)
+    try {
+      const response = await fetch(url, { signal: controller.signal, cache: 'no-cache' })
+      if (!response.ok) throw Error('โหลดแผนที่ไม่สำเร็จ HTTP ' + response.status)
+      const bytes = await response.arrayBuffer()
+      if (!bytes.byteLength) throw Error('ไฟล์แผนที่ว่างเปล่า')
+      let jsonText
+      if (typeof DecompressionStream === 'function') {
+        const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
+        jsonText = await new Response(stream).text()
+      } else {
+        jsonText = new TextDecoder().decode(gunzipSync(new Uint8Array(bytes)))
       }
-      const timeout = setTimeout(
-        () => finish(reject, new Error('โหลดแผนที่เกิน 35 วินาที กรุณาตรวจสอบอินเทอร์เน็ต')),
-        35000,
-      )
-      worker.onmessage = ({ data }) => {
-        if (data?.ok && data.world) finish(resolve, data.world)
-        else finish(reject, new Error(data?.error || 'อ่านข้อมูลแผนที่ไม่สำเร็จ'))
+      const data = JSON.parse(jsonText)
+      if (!data?.zones || !data?.tiles || !data?.models || !data?.meshes) {
+        throw Error('ข้อมูลแผนที่ไม่ครบหรือเวอร์ชันไม่ตรงกัน')
       }
-      worker.onerror = (event) =>
-        finish(reject, new Error(event.message || 'ระบบอ่านแผนที่ใน Worker ไม่สำเร็จ'))
-      worker.postMessage({ url: url.href })
-    })
+      return data
+    } catch (error) {
+      if (error?.name === 'AbortError') throw Error('โหลดแผนที่เกิน 30 วินาที กรุณาตรวจสอบอินเทอร์เน็ต')
+      throw error
+    } finally {
+      clearTimeout(timeout)
+    }
   }
 
-  // Compatibility fallback for browsers without module workers.
-  const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), 30000)
-  try {
-    const response = await fetch(url, { signal: controller.signal, cache: 'force-cache' })
-    if (!response.ok) throw Error('โหลดแผนที่ไม่สำเร็จ HTTP ' + response.status)
-    const bytes = await response.arrayBuffer()
-    if (!bytes.byteLength) throw Error('ไฟล์แผนที่ว่างเปล่า')
-    let jsonText
-    if (typeof DecompressionStream === 'function') {
-      const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
-      jsonText = await new Response(stream).text()
-    } else {
-      jsonText = new TextDecoder().decode(gunzipSync(new Uint8Array(bytes)))
+  // Prefer background decoding, but never let a module-worker failure prevent
+  // the city from opening. Older mobile browsers fall back to main-thread decode.
+  if (typeof Worker === 'function') {
+    try {
+      return await new Promise((resolve, reject) => {
+        let settled = false
+        const worker = new Worker(new URL('./world.worker.js', import.meta.url), {
+          type: 'module',
+          name: 'battle-fight-world-loader',
+        })
+        const finish = (callback, value) => {
+          if (settled) return
+          settled = true
+          clearTimeout(timeout)
+          worker.terminate()
+          callback(value)
+        }
+        const timeout = setTimeout(
+          () => finish(reject, new Error('โหลดแผนที่ใน Worker เกิน 35 วินาที')),
+          35000,
+        )
+        worker.onmessage = ({ data }) => {
+          if (data?.ok && data.world) finish(resolve, data.world)
+          else finish(reject, new Error(data?.error || 'อ่านข้อมูลแผนที่ไม่สำเร็จ'))
+        }
+        worker.onerror = (event) =>
+          finish(reject, new Error(event.message || 'ระบบอ่านแผนที่ใน Worker ไม่สำเร็จ'))
+        worker.postMessage({ url: url.href })
+      })
+    } catch (error) {
+      console.warn('[BATTLE FIGHT] Worker map loader failed; retrying on main thread:', error)
     }
-    const data = JSON.parse(jsonText)
-    if (!data?.zones || !data?.tiles || !data?.models || !data?.meshes) {
-      throw Error('ข้อมูลแผนที่ไม่ครบหรือเวอร์ชันไม่ตรงกัน')
-    }
-    return data
-  } catch (error) {
-    if (error?.name === 'AbortError') throw Error('โหลดแผนที่เกิน 30 วินาที กรุณาตรวจสอบอินเทอร์เน็ต')
-    throw error
-  } finally {
-    clearTimeout(timeout)
   }
+
+  return loadOnMainThread()
 }
 
 // Combine the exported Blender parts without tessellating or decimating in JS.
