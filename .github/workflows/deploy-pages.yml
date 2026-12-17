@@ -24,129 +24,28 @@ jobs:
         with:
           node-version: 24
 
-      - name: Download the exact 1.1 Release source
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Prepare the committed game source
         run: |
           mkdir -p release-source
-          gh release download 1.1 --repo "${GITHUB_REPOSITORY}" \
-            --pattern "BattleFight-1.1-upgraded-source.zip" \
-            --dir release-source
-          cd release-source
-          echo "f1c05a913093a073cf68b99bdac0348e5998801f3fa82e90d9ffe9b2fa50657d  BattleFight-1.1-upgraded-source.zip" | sha256sum -c -
-          unzip -q BattleFight-1.1-upgraded-source.zip
-          test -f package.json
-          test -f index.html
-          test -f public/world/sor279.bin
+          git archive HEAD | tar -x -C release-source
+          test -f release-source/package.json
+          test -f release-source/index.html
+          test -f release-source/src/game/main.js
+          test -f release-source/src/game/game.css
+          test -f release-source/public/world/sor279.bin
 
       - name: Set visible release label to 1.1
         working-directory: release-source
         run: sed -i 's/1\.0 ALPHA/1.1 UPGRADED/' index.html
 
-      - name: Configure Supabase login and safer game entry
+      - name: Keep source startup and styling intact
         working-directory: release-source
         run: |
-          python3 - <<'PY'
-          from pathlib import Path
-
-          # The 1.1 release already uses persistent Supabase sessions when the
-          # VITE credentials are present. Keep that implementation and harden
-          # the actual release source (not the unrelated main-branch source).
-          account = Path("src/game/account.js")
-          account_text = account.read_text()
-          old = "persistSession:false,autoRefreshToken:true,detectSessionInUrl:true"
-          new = "persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage:window.localStorage"
-          if old in account_text:
-              account_text = account_text.replace(old, new, 1)
-              account.write_text(account_text)
-          elif "persistSession:true" not in account_text:
-              raise SystemExit("Supabase session persistence pattern not found")
-
-          main = Path("src/game/main.js")
-          text = main.read_text()
-          marker = "      const { play } = await import('./play.js')"
-          patched = "      $('go').disabled = true\n      $('go').textContent = 'กำลังเตรียมฉากเกม…'\n      await new Promise((resolve) => requestAnimationFrame(() => resolve()))\n      const { play } = await import('./play.js')"
-          if marker not in text:
-              raise SystemExit("Release game-start import marker not found")
-          text = text.replace(marker, patched, 1)
-          marker = "      $('hud').hidden = false"
-          if marker not in text:
-              raise SystemExit("Release game-start success marker not found")
-          text = text.replace(marker, marker + "\n      $('go').disabled = false", 1)
-          marker = "      $('go').textContent = 'เข้าเมืองไม่สำเร็จ · ลองอีกครั้ง'"
-          if marker in text:
-              text = text.replace(marker, marker + "\n      $('go').disabled = false", 1)
-          main.write_text(text)
-
-          # Reduce first-entry CPU/GPU load on phones while preserving the
-          # full city, vehicles, combat and multiplayer systems.
-          play = Path("src/game/play.js")
-          text = play.read_text()
-          marker = "export function play({ db, view, player, scooter, taxi, train, $, key, save, profile, account, online }) {"
-          if marker not in text:
-              raise SystemExit("Release play() marker not found")
-          text = text.replace(marker, marker + "\n  const mobileLite = matchMedia('(pointer:coarse)').matches || (navigator.deviceMemory || 8) <= 4", 1)
-
-          marker = "  function refreshGuides() {\n    clear(guides)\n    for (const q of contacts(p, db, city())) {"
-          patched = "  function refreshGuides() {\n    clear(guides)\n    const guideList = contacts(p, db, city())\n    for (const q of (mobileLite ? guideList.slice(0, 6) : guideList)) {"
-          if marker not in text:
-              raise SystemExit("Guide population marker not found")
-          text = text.replace(marker, patched, 1)
-
-          a = text.index("  function populate() {")
-          b = text.index("  const driver =", a)
-          section = text[a:b]
-          if "for (let j = 0; j < 8; j++)" not in section:
-              raise SystemExit("Civilian population loop not found")
-          section = section.replace("for (let j = 0; j < 8; j++)", "for (let j = 0; j < (mobileLite ? 3 : 8); j++)", 1)
-          if "if(fountain){" not in section:
-              raise SystemExit("Fountain crowd marker not found")
-          section = section.replace("if(fountain){", "if(fountain && !mobileLite){", 1)
-          if "for (let j = 0; j < 4; j++)" not in section:
-              raise SystemExit("Enemy population loop not found")
-          section = section.replace("for (let j = 0; j < 4; j++)", "for (let j = 0; j < (mobileLite ? 1 : 4); j++)", 1)
-          text = text[:a] + section + text[b:]
-
-          old = "  const convoy = ['rider0', 'gt27', 'rider1', 'citycab'].map((key, i) => {"
-          new = "  const convoy = (mobileLite ? ['rider0'] : ['rider0', 'gt27', 'rider1', 'citycab']).map((key, i) => {"
-          if old not in text:
-              raise SystemExit("Traffic convoy marker not found")
-          text = text.replace(old, new, 1)
-          play.write_text(text)
-
-          view = Path("src/game/view.js")
-          text = view.read_text()
-          old = "  renderer.shadowMap.enabled = true"
-          new = "  renderer.shadowMap.enabled = !matchMedia('(pointer:coarse)').matches"
-          if old not in text:
-              raise SystemExit("Mobile shadow-map setting not found")
-          text = text.replace(old, new, 1)
-          old = "  sun.castShadow = true"
-          new = "  sun.castShadow = !matchMedia('(pointer:coarse)').matches"
-          if old not in text:
-              raise SystemExit("Mobile sun-shadow setting not found")
-          text = text.replace(old, new, 1)
-          view.write_text(text)
-
-          # A failed WebSocket constructor must never abort local gameplay.
-          play = Path("src/game/play.js")
-          text = play.read_text()
-          old = "  const net = online ? lobby(receive, notice, effect, account?.session) : null"
-          new = "  let net = null\n  if (online) {\n    try { net = lobby(receive, notice, effect, account?.session) }\n    catch (error) { console.warn('[BATTLE FIGHT] WebSocket unavailable; continuing offline:', error); notice('เซิร์ฟเวอร์ออนไลน์ไม่พร้อม • เข้าโหมดเล่นในเครื่อง') }\n  }"
-          if old not in text:
-              raise SystemExit("Release WebSocket initialization marker not found")
-          text = text.replace(old, new, 1)
-          play.write_text(text)
-
-          # Surface the exact startup exception on the main screen.
-          marker = "      $('accountError').textContent = String(error?.stack || error?.message || error).slice(0, 900)"
-          patched = marker + "\n      $('go').disabled = false\n      $('worldStatus').hidden = false\n      $('worldStatus').textContent = 'ข้อผิดพลาด: ' + String(error?.message || error).slice(0, 260)"
-          # The release may already contain a newer startup diagnostic.
-          # Patch the legacy marker when present; do not fail deployment when absent.
-          if marker in text:
-              text = text.replace(marker, patched, 1)
-          main.write_text(text)
-          PY
+          # The game entry imports its own CSS and starts the world loader.
+          # Build the committed source as-is; do not patch against stale release markers.
+          grep -q "import './game.css'" src/game/main.js
+          grep -q "function init()" src/game/main.js
+          grep -q "#start" src/game/game.css
 
       - name: Install dependencies
         working-directory: release-source
@@ -162,6 +61,8 @@ jobs:
           test -s dist/index.html
           test -d dist/assets
           ls dist/assets/*.js >/dev/null
+          ls dist/assets/*.css >/dev/null
+          grep -R -q 'หน้าเข้าสู่ระบบพร้อมใช้งาน' dist/assets/*.js
 
       - name: Add GitHub Pages 404 fallback
         working-directory: release-source
@@ -185,6 +86,6 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Deploy Source 1.1
+      - name: Deploy playable game source
         id: deployment
         uses: actions/deploy-pages@v4
