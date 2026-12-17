@@ -127,6 +127,24 @@ jobs:
               raise SystemExit("Mobile sun-shadow setting not found")
           text = text.replace(old, new, 1)
           view.write_text(text)
+
+          # A failed WebSocket constructor must never abort local gameplay.
+          play = Path("src/game/play.js")
+          text = play.read_text()
+          old = "  const net = online ? lobby(receive, notice, effect, account?.session) : null"
+          new = "  let net = null\n  if (online) {\n    try { net = lobby(receive, notice, effect, account?.session) }\n    catch (error) { console.warn('[BATTLE FIGHT] WebSocket unavailable; continuing offline:', error); notice('เซิร์ฟเวอร์ออนไลน์ไม่พร้อม • เข้าโหมดเล่นในเครื่อง') }\n  }"
+          if old not in text:
+              raise SystemExit("Release WebSocket initialization marker not found")
+          text = text.replace(old, new, 1)
+          play.write_text(text)
+
+          # Surface the exact startup exception on the main screen.
+          old = "      $('go').textContent = 'เข้าเมืองไม่สำเร็จ · ลองอีกครั้ง'"
+          new = "      $('go').textContent = 'เข้าเมืองไม่สำเร็จ · ลองอีกครั้ง'\n      $('go').disabled = false\n      $('worldStatus').hidden = false\n      $('worldStatus').textContent = 'ข้อผิดพลาด: ' + String(error?.message || error).slice(0, 260)\n      $('accountError').textContent = String(error?.stack || error?.message || error).slice(0, 900)"
+          if old not in text:
+              raise SystemExit("Release startup catch marker not found")
+          text = text.replace(old, new, 1)
+          main.write_text(text)
           PY
 
       - name: Install dependencies
