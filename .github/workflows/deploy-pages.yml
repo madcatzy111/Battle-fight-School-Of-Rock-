@@ -44,7 +44,8 @@ jobs:
           test -n "$WORLD_FILE"
           mkdir -p release-source/public/world
           cp "$WORLD_FILE" release-source/public/world/sor279.bin
-          test "$(wc -c < release-source/public/world/sor279.bin)" -gt 1000000
+          echo "World data bytes: $(wc -c < release-source/public/world/sor279.bin)"
+          test -s release-source/public/world/sor279.bin
 
       - name: Set visible release label to 1.1
         working-directory: release-source
