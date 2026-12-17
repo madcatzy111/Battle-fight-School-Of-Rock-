@@ -56,67 +56,23 @@ jobs:
           if old not in text:
               raise SystemExit("Supabase auth configuration pattern not found")
           text = text.replace(old, new, 1)
-          needle = """  }
-          }
-
-          export async function recovery(account) {"""
-          insertion = """  }
-
-            // Restore the signed-in Supabase account after a page refresh.
-            if (remote) {
-              cloud().then(async (supabaseClient) => {
-                const { data, error: sessionError } = await supabaseClient.auth.getSession()
-                if (sessionError) throw sessionError
-                const user = data.session?.user
-                if (user) {
-                  accept({
-                    user: user.email || user.user_metadata?.display_name || 'Player',
-                    id: 'cloud-' + user.id,
-                    role: 'Player',
-                  })
-                }
-              }).catch((e) => {
-                error.textContent = 'โหลดสถานะบัญชีไม่สำเร็จ: ' + (e.message || 'ตรวจสอบอินเทอร์เน็ต')
-              })
-            }
-          }
-
-          export async function recovery(account) {"""
-          if needle not in text:
+          marker = "\n}\n\nexport async function recovery(account) {"
+          restore = "\n  // Restore the signed-in Supabase account after a page refresh.\n  if (remote) {\n    cloud().then(async (supabaseClient) => {\n      const { data, error: sessionError } = await supabaseClient.auth.getSession()\n      if (sessionError) throw sessionError\n      const user = data.session?.user\n      if (user) accept({ user: user.email || user.user_metadata?.display_name || 'Player', id: 'cloud-' + user.id, role: 'Player' })\n    }).catch((e) => {\n      error.textContent = 'โหลดสถานะบัญชีไม่สำเร็จ: ' + (e.message || 'ตรวจสอบอินเทอร์เน็ต')\n    })\n  }"
+          if marker not in text:
               raise SystemExit("Supabase session restore insertion point not found")
-          text = text.replace(needle, insertion, 1)
+          text = text.replace(marker, restore + marker, 1)
           account.write_text(text)
 
           main = Path("src/game/main.js")
           text = main.read_text()
-          old = """  $('enroll').onsubmit = async (e) => {
-            e.preventDefault()
-            const name = $('nickname').value.trim()"""
-          new = """  $('enroll').onsubmit = async (e) => {
-            e.preventDefault()
-            if (!account?.id) {
-              $('accountStatus').textContent = 'กรุณาเข้าสู่ระบบด้วยบัญชีเกมก่อนเข้าเมือง'
-              if (!$('account').open) $('account').showModal()
-              return
-            }
-            const name = $('nickname').value.trim()"""
+          old = "  $('enroll').onsubmit = async (e) => {\n    e.preventDefault()\n    const name = $('nickname').value.trim()"
+          new = "  $('enroll').onsubmit = async (e) => {\n    e.preventDefault()\n    if (!account?.id) {\n      $('accountStatus').textContent = 'กรุณาเข้าสู่ระบบด้วยบัญชีเกมก่อนเข้าเมือง'\n      if (!$('account').open) $('account').showModal()\n      return\n    }\n    const name = $('nickname').value.trim()"
           if old not in text:
               raise SystemExit("Game account gate insertion point not found")
           text = text.replace(old, new, 1)
 
-          old = """    } catch (error) {
-            console.error(error)
-            entering = false
-            $('go').textContent = 'เข้าเมืองไม่สำเร็จ · ลองอีกครั้ง'
-          }"""
-          new = """    } catch (error) {
-            console.error('[BATTLE FIGHT] enter game failed:', error)
-            entering = false
-            $('accountStatus').textContent = 'เข้าเมืองไม่สำเร็จ • แสดงรายละเอียดข้อผิดพลาดด้านล่าง'
-            $('accountError').textContent = String(error?.stack || error?.message || error).slice(0, 900)
-            if (!$('account').open) $('account').showModal()
-            $('go').textContent = 'เข้าเมืองไม่สำเร็จ · ลองอีกครั้ง'
-          }"""
+          old = "    } catch (error) {\n      console.error(error)\n      entering = false\n      $('go').textContent = 'เข้าเมืองไม่สำเร็จ · ลองอีกครั้ง'\n    }"
+          new = "    } catch (error) {\n      console.error('[BATTLE FIGHT] enter game failed:', error)\n      entering = false\n      $('accountStatus').textContent = 'เข้าเมืองไม่สำเร็จ • แสดงรายละเอียดข้อผิดพลาดด้านล่าง'\n      $('accountError').textContent = String(error?.stack || error?.message || error).slice(0, 900)\n      if (!$('account').open) $('account').showModal()\n      $('go').textContent = 'เข้าเมืองไม่สำเร็จ · ลองอีกครั้ง'\n    }"
           if old not in text:
               raise SystemExit("Game entry error diagnostics insertion point not found")
           text = text.replace(old, new, 1)
