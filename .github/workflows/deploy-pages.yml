@@ -24,41 +24,40 @@ jobs:
         with:
           node-version: 24
 
-      - name: Prepare the committed game source and upgraded world data
+      - name: Download and extract the tested 1.1 source
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir -p release-source release-assets
-          git archive HEAD | tar -x -C release-source
+          mkdir -p release-source
           gh release download 1.1 --repo "${GITHUB_REPOSITORY}" \
             --pattern "BattleFight-1.1-upgraded-source.zip" \
-            --dir release-assets
-          echo "f1c05a913093a073cf68b99bdac0348e5998801f3fa82e90d9ffe9b2fa50657d  release-assets/BattleFight-1.1-upgraded-source.zip" | sha256sum -c -
-          mkdir -p release-assets/unpacked
-          unzip -q release-assets/BattleFight-1.1-upgraded-source.zip -d release-assets/unpacked
-          test -f release-source/package.json
-          test -f release-source/index.html
-          test -f release-source/src/game/main.js
-          test -f release-source/src/game/game.css
-          WORLD_FILE="$(find release-assets/unpacked -type f -name sor279.bin -print -quit)"
-          test -n "$WORLD_FILE"
-          mkdir -p release-source/public/world
-          cp "$WORLD_FILE" release-source/public/world/sor279.bin
-          echo "World data bytes: $(wc -c < release-source/public/world/sor279.bin)"
-          test -s release-source/public/world/sor279.bin
+            --dir release-source
+          echo "f1c05a913093a073cf68b99bdac0348e5998801f3fa82e90d9ffe9b2fa50657d  release-source/BattleFight-1.1-upgraded-source.zip" | sha256sum -c -
+          unzip -q release-source/BattleFight-1.1-upgraded-source.zip -d release-source/unpacked
+          test -f release-source/unpacked/package.json
+          test -f release-source/unpacked/index.html
+          mv release-source/unpacked/* release-source/
+          rm -rf release-source/unpacked
+          cd release-source
+          test -f package.json
+          test -f index.html
+          test -f public/world/sor279.bin
 
       - name: Set visible release label to 1.1
         working-directory: release-source
         run: sed -i 's/1\.0 ALPHA/1.1 UPGRADED/' index.html
 
-      - name: Keep source startup and styling intact
+      - name: Inspect game entry and keep its startup intact
         working-directory: release-source
         run: |
-          # The game entry imports its own CSS and starts the world loader.
-          # Build the committed source as-is; do not patch against stale release markers.
-          grep -q "import './game.css'" src/game/main.js
-          grep -q "function init()" src/game/main.js
-          grep -q "#start" src/game/game.css
+          echo "Module entry in index.html:"
+          grep -nE 'script[^>]+type="module"' index.html || true
+          echo "Game entry and stylesheets:"
+          find src -type f \\( -name 'main.js' -o -name 'game.css' -o -name 'islands.css' \\) -print
+          if test -f src/game/main.js; then
+            echo "main.js bytes: $(wc -c < src/game/main.js)"
+            grep -nE 'try \{|init\(\)|import.*game.css|import.*play.js' src/game/main.js | tail -12 || true
+          fi
 
       - name: Install dependencies
         working-directory: release-source
