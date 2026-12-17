@@ -30,6 +30,8 @@ jobs:
             exit 1
           fi
           grep -Eq 'assets/[^" ]+\.js' dist/index.html || { echo 'Compiled JS missing'; exit 1; }
+      - name: Verify bundled asset references
+        run: node scripts/check-coastline-dist.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: coastline-branch-dist
