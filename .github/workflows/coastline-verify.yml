@@ -1,0 +1,31 @@
+name: Coastline 2.0 - isolated build check
+on:
+  push:
+    branches: [coastline-2.0-fix]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Verify built entrypoint and assets
+        run: |
+          test -f dist/index.html
+          test -d dist/assets
+          if grep -q 'src/coast/main.js' dist/index.html; then
+            echo 'ERROR: Unbuilt Coastline entrypoint in dist/index.html'
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coastline-branch-dist
+          path: dist/
+          if-no-files-found: error
