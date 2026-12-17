@@ -1,7 +1,18 @@
 export const courses = ['ซ่อมรถ', 'ซ่อมบำรุง', 'ประดิษฐ์ DIY']
 export const story = ['เสียงกลองริมคลอง', 'เครื่องยนต์คืนสนาม', 'โคมแดงหลังเลิกเรียน', 'ป้ายสุดท้ายบูรพา']
-import { CAREER_JOBS } from './careers.js'
-export const jobs = CAREER_JOBS.map((job) => job.name)
+export const jobs = [
+  'ส่งอาหาร',
+  'ส่งพิซซ่า',
+  'ส่งพัสดุ',
+  'ตัดไม้',
+  'เกษตร',
+  'วาดรูป',
+  'ขนส่งทางไกล',
+  'เข้าเวรอู่',
+  'ขุดแร่',
+  'เก็บผลไม้',
+  'ปลูกผัก',
+]
 export const loot = ['ไม้หน้าสาม', 'ขวด', 'เก้าอี้', 'ก้อนหิน']
 export const shop = [
   'Colt',
@@ -21,12 +32,6 @@ export const shop = [
   'ระเบิดขวด',
   'ระเบิดแฟลช',
   'สนับมือ',
-  'กระบองช่าง',
-  'ค้อนช่างกล',
-  'สนับมือเหล็ก',
-  'ดาบพลังงาน',
-  'โซ่ช่างกล',
-  'ไม้คิว',
 ]
 export const foods = [
   ['ข้าวกะเพรา', 45, 'food'],
@@ -135,7 +140,7 @@ export function validState(v) {
     v.school >= 0 &&
     v.school < 4 &&
     [v.x, v.z, v.angle, v.hp, v.speed, v.attack].every(Number.isFinite) &&
-    Math.max(Math.abs(v.x), Math.abs(v.z)) <= 10240 &&
+    Math.max(Math.abs(v.x), Math.abs(v.z)) <= 15360 &&
     v.hp >= 0 &&
     v.hp <= 500 &&
     typeof v.crew === 'string' &&

@@ -1,7 +1,7 @@
 export function readWorldGrid(db) {
   const source = db.world || {}
-  const columns = Number.isFinite(source.columns) ? source.columns : 80
-  const rows = Number.isFinite(source.rows) ? source.rows : 80
+  const columns = Number.isFinite(source.columns) ? source.columns : 120
+  const rows = Number.isFinite(source.rows) ? source.rows : 120
   const zoneSize = Number.isFinite(source.zoneSize) ? source.zoneSize : 256
   const originX = Number.isFinite(source.originX) ? source.originX : (-columns * zoneSize) / 2
   const originZ = Number.isFinite(source.originZ) ? source.originZ : (-rows * zoneSize) / 2
@@ -19,8 +19,8 @@ export function readWorldGrid(db) {
     railCities: Array.isArray(source.railCities) ? source.railCities : [0, 1, 2, 6],
     roadGrid: {
       spacing: Number.isFinite(road.spacing) ? road.spacing : 64,
-      offsetX: Number.isFinite(road.offsetX) ? road.offsetX : 32,
-      offsetZ: Number.isFinite(road.offsetZ) ? road.offsetZ : 32,
+      offsetX: Number.isFinite(road.offsetX) ? road.offsetX : 0,
+      offsetZ: Number.isFinite(road.offsetZ) ? road.offsetZ : 0,
     },
   }
 }

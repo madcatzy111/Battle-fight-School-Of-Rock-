@@ -1,16 +1,18 @@
 import { clamp, loot, shop, combatXpNeeded, awardCombatXp } from './rules.js'
-export const side = 80,
-  edge = 10240
+export const side = 120,
+  edge = 15360
 export const capacity = (p) => (p.items.includes('กระเป๋า') ? 8 : 4)
 export const isMarine = (k) => k === 'boat' || k === 'jetski'
 export const isSea = (key) => key === 'water' || key.startsWith('bridge')
-export const isBike = (key) => ['thai_motorbike', 'police_bike', 'scooter', 'moped', 'racer', 'runner'].includes(key)
+export const isBike = (key) => ['thai_motorbike', 'scooter', 'moped', 'racer', 'runner'].includes(key)
 export const cars = {
+  waste120:['รถเก็บขยะ',5100,19,'ดีเซล'],
+  cargo120:['รถขนสินค้า',6900,26,'ดีเซล'],
+  rescue120:['รถดับเพลิง',7600,24,'ดีเซล'],
+  tow120:['รถยก',6200,22,'ดีเซล'],
   thai_bus: ['รถเมล์', 6900, 20, 'ดีเซล'],
   thai_pickup: ['สองแถว', 3500, 23, 'ดีเซล'],
   thai_motorbike: ['วินมอเตอร์ไซค์', 730, 17, '91'],
-  police_bike: ['มอเตอร์ไซค์ตำรวจ', 2450, 35, '95'],
-  school_bus: ['รถรับส่งนักเรียน', 8400, 22, 'ดีเซล'],
   sports_car: ['ออโรรา', 9620, 45, '95'],
   pickup_truck: ['ไทเกอร์', 3820, 30, 'ดีเซล'],
   boat: ['เรือคลอง', 1200, 19, '95'],
@@ -25,52 +27,16 @@ export const cars = {
   sport: ['รุ้งไฟ RS', 8900, 46, '95'],
   runner: ['มรกต X', 9900, 43, '95'],
   patrol: ['คราม V8', 11800, 48, 'ดีเซล'],
-  police_car: ['รถตำรวจ', 12500, 42, '95'],
-  ambulance: ['รถพยาบาล', 14500, 38, 'ดีเซล'],
-  delivery_van: ['รถส่งพัสดุ', 5100, 29, 'ดีเซล'],
-  tow_truck: ['รถยกและรถลาก', 10800, 26, 'ดีเซล'],
 }
 export const exclusive = ['runner', 'patrol']
 export const tokens = ['ผลึกแสง', 'ไม้ฝึก', 'มีดพลังงาน', 'ดาบอรุณ', 'โนวา X', 'ดาวหาง R']
 export const catalog = [...shop, ...tokens]
 export const isRanged = (name) => shop.slice(0, 12).includes(name) || tokens.slice(-2).includes(name)
-
-// Visual 3D models are authored in Blender 2.79 and stored in sor279.bin.
-const WEAPON_MODELS = {
-  Colt: 'weapon_pistol',
-  'Glock 17': 'weapon_pistol',
-  ลูกโม่: 'weapon_revolver',
-  M4A1: 'weapon_rifle',
-  M16: 'weapon_rifle',
-  Shotgun: 'weapon_shotgun',
-  'Combat Shotgun': 'weapon_shotgun',
-  Uzi: 'weapon_smg',
-  'Mini Uzi': 'weapon_smg',
-  RPG: 'weapon_rpg',
-  Minigun: 'weapon_minigun',
-  Sniper: 'weapon_sniper',
-  ไม้เบสบอล: 'weapon_bat',
-  ระเบิด: 'weapon_grenade',
-  ระเบิดขวด: 'weapon_molotov',
-  ระเบิดแฟลช: 'weapon_grenade',
-  สนับมือ: 'weapon_knuckles',
-  'ผลึกแสง': 'weapon_crystal',
-  ไม้ฝึก: 'weapon_bat',
-  'มีดพลังงาน': 'weapon_knife',
-  'กระบองช่าง': 'weapon_bat',
-  'ค้อนช่างกล': 'weapon_hammer',
-  'สนับมือเหล็ก': 'weapon_knuckles',
-  'ดาบพลังงาน': 'weapon_energy_blade',
-  'โซ่ช่างกล': 'weapon_chain',
-  'ไม้คิว': 'weapon_staff',
-  ดาบอรุณ: 'weapon_energy_blade',
-  'โนวา X': 'weapon_energy_blade',
-  'ดาวหาง R': 'weapon_energy_blade',
-}
 export function prop(name) {
   if (!name) return ''
-  if (WEAPON_MODELS[name]) return WEAPON_MODELS[name]
-  return { ขวด: 'weapon_molotov', 'ไม้หน้าสาม': 'weapon_bat', เก้าอี้: 'stool', ก้อนหิน: 'stone' }[name] || 'weapon_bat'
+  if (isRanged(name)) return ['pulse_prop0','pulse_prop1','pulse_prop2'][catalog.indexOf(name) % 3]
+  if (['ผลึกแสง', 'ดาบอรุณ', 'มีดพลังงาน'].includes(name)) return 'crystal'
+  return { ขวด: 'bottle', เก้าอี้: 'stool', ก้อนหิน: 'stone' }[name] || 'bat'
 }
 export function equipment(p) {
   return [...new Set(p.items.filter((n) => catalog.includes(n) || loot.includes(n)))]
@@ -211,7 +177,7 @@ export function hitPower(p, enemyLevel, kick) {
   )
 }
 export function stationName(db, i, j) {
-  return db.towns[i] + ' • ' + ['กลางเมือง', 'ตลาดเหนือ', 'สวนตะวันออก', 'ศูนย์กีฬา'][j]
+  return db.towns[i] + ' • ' + ['กลางเมือง', 'ตลาดเหนือ', 'สวนตะวันออก', 'ศูนย์กีฬา','ท่าเรือใต้','ชุมชนตะวันตก'][j]
 }
 export function route(db, town, station, target, express, open) {
   if (express) {
@@ -235,15 +201,34 @@ export function route(db, town, station, target, express, open) {
     }
     return { town: target, station: 0, points: path }
   }
-  const next = (station + 1) % 4
-  return { town, station: next, points: [db.rail[town][station], db.rail[town][next]] }
+  // Branch service via Central. Reverse the actual polyline for inbound trains.
+  const paths = db.legs[town], stops = db.rail[town]
+  if (!stops[station] || !stops[target] || target === station) return null
+  const queue = [[station, [stops[station]]]], seen = new Set([station])
+  const stop = (point) => stops.findIndex(([x,z]) => x===point[0] && z===point[1])
+  for (const [here, points] of queue) {
+    for (const leg of paths) {
+      const track = stop(leg[0])===here ? leg : stop(leg.at(-1))===here ? [...leg].reverse() : null
+      if (!track) continue
+      const dest=stop(track.at(-1))
+      if (seen.has(dest)) continue
+      const joined=points.concat(track.slice(1))
+      if (dest===target) return {town,station:dest,points:joined}
+      seen.add(dest)
+      queue.push([dest,joined])
+    }
+  }
+  return null
 }
 export function refill(state, key, type, amount, p) {
+  if(!Number.isInteger(amount)||amount<10||amount>1000) return 'กรอกงบ 10–1,000 บาท'
+  if(isBike(key)&&!['91','95'].includes(type)) return 'มอเตอร์ไซค์ใช้ 91 หรือ 95'
   const units = Math.min(100 - state.fuel, Math.floor(amount / 4)),
     cost = Math.ceil(units * 4)
   if (units <= 0 || !Number.isFinite(cost) || p.money < cost) return 'ยอดไม่ถูกต้องหรือน้ำมันเต็ม'
   state.fuel += units
   p.money -= cost
-  if (cars[key][3] !== type) state.fault = true
+  if (cars[key][3] !== type && !isBike(key)) state.fault = true
+  else if (type==='95') state.boost=1
   return state.fault ? 'รถเสีย • ต้องซ่อม' : 'เติมแล้ว ฿' + cost
 }

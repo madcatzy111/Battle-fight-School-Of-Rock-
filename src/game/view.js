@@ -1,73 +1,24 @@
 import { readWorldGrid, zoneAt } from './worldGrid.js'
+import { cityStyle, buildingScale, cityDrawBudget } from './cityStyle.js'
 import * as T from 'three'
 import { gunzipSync } from 'three/examples/jsm/libs/fflate.module.js'
-import { createWeather } from './weather.js'
 
 const { sin, cos, PI } = Math,
   V = T.Vector3
 export const uniforms = ['#1b76d6', '#ce3a2a', '#008474', '#834bb0']
 export async function loadPack() {
-  const url = new URL('world/sor279.bin?v=84', document.baseURI)
-  // Parse the large 80x80 world away from the UI thread. This keeps Android
-  // Chrome responsive while the compressed world is downloaded and decoded.
-  if (typeof Worker === 'function') {
-    return await new Promise((resolve, reject) => {
-      let settled = false
-      const worker = new Worker(new URL('./world.worker.js', import.meta.url), {
-        type: 'module',
-        name: 'battle-fight-world-loader',
-      })
-      const finish = (callback, value) => {
-        if (settled) return
-        settled = true
-        clearTimeout(timeout)
-        worker.terminate()
-        callback(value)
-      }
-      const timeout = setTimeout(
-        () => finish(reject, new Error('โหลดแผนที่เกิน 35 วินาที กรุณาตรวจสอบอินเทอร์เน็ต')),
-        35000,
-      )
-      worker.onmessage = ({ data }) => {
-        if (data?.ok && data.world) finish(resolve, data.world)
-        else finish(reject, new Error(data?.error || 'อ่านข้อมูลแผนที่ไม่สำเร็จ'))
-      }
-      worker.onerror = (event) =>
-        finish(reject, new Error(event.message || 'ระบบอ่านแผนที่ใน Worker ไม่สำเร็จ'))
-      worker.postMessage({ url: url.href })
-    })
-  }
-
-  // Compatibility fallback for browsers without module workers.
-  const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), 30000)
-  try {
-    const response = await fetch(url, { signal: controller.signal, cache: 'force-cache' })
-    if (!response.ok) throw Error('โหลดแผนที่ไม่สำเร็จ HTTP ' + response.status)
-    const bytes = await response.arrayBuffer()
-    if (!bytes.byteLength) throw Error('ไฟล์แผนที่ว่างเปล่า')
-    let jsonText
-    if (typeof DecompressionStream === 'function') {
-      const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
-      jsonText = await new Response(stream).text()
-    } else {
-      jsonText = new TextDecoder().decode(gunzipSync(new Uint8Array(bytes)))
-    }
-    const data = JSON.parse(jsonText)
-    if (!data?.zones || !data?.tiles || !data?.models || !data?.meshes) {
-      throw Error('ข้อมูลแผนที่ไม่ครบหรือเวอร์ชันไม่ตรงกัน')
-    }
-    return data
-  } catch (error) {
-    if (error?.name === 'AbortError') throw Error('โหลดแผนที่เกิน 30 วินาที กรุณาตรวจสอบอินเทอร์เน็ต')
-    throw error
-  } finally {
-    clearTimeout(timeout)
-  }
+  const response = await fetch('./world/sor279.bin?v=city120v9')
+  if (!response.ok) throw Error('โหลดแผนที่ไม่สำเร็จ ' + response.status)
+  if (window.DecompressionStream && response.body && !response.headers.get('content-encoding'))
+    return new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).json()
+  return JSON.parse(new TextDecoder().decode(gunzipSync(new Uint8Array(await response.arrayBuffer()))))
 }
 
 // Combine the exported Blender parts without tessellating or decimating in JS.
-function geometry(db, key, shirt, hair, tintKey) {
+const proxyShape = (g) => [g.attributes.position.array, g.attributes.normal.array, g.index.array]
+const facadePart = proxyShape(new T.BoxGeometry(1, 1, 1))
+const foliagePart = proxyShape(new T.SphereGeometry(0.5, 6, 4))
+function geometry(db, key, shirt, hair, tintKey, far = false) {
   const vertices = [],
     normals = [],
     colors = [],
@@ -77,7 +28,11 @@ function geometry(db, key, shirt, hair, tintKey) {
     axis = new T.Matrix3(),
     v = new V()
   for (const [type, paint, x, y, z, w, h, d, a, b, c, e] of db.models[key]) {
-    const [p, n, faces] = db.meshes[type],
+    const [p, n, faces] = far
+        ? ['oval', 'bud', 'head', 'tuft'].includes(type)
+          ? foliagePart
+          : facadePart
+        : db.meshes[type],
       base = vertices.length / 3
     mat.compose(new V(x, y, z), new T.Quaternion(a, b, c, e), new V(w, h, d))
     axis.getNormalMatrix(mat)
@@ -208,7 +163,7 @@ function surfaces(time, night) {
 export function createView(canvas, db) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
   const scene = new T.Scene(),
-    camera = new T.PerspectiveCamera(49, 1, 0.08, 155)
+    camera = new T.PerspectiveCamera(49, 1, 0.09, 1300)
   const time = { value: 0 },
     night = { value: 0 },
     mat = surfaces(time, night),
@@ -220,6 +175,8 @@ export function createView(canvas, db) {
   scene.add(hemi, sun, sun.target)
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFShadowMap
+  renderer.shadowMap.autoUpdate = !small
+  let shadowAt = -10
   sun.castShadow = true
   sun.shadow.mapSize.setScalar(small ? 1024 : 2048)
   Object.assign(sun.shadow.camera, { left: -23, right: 23, bottom: -23, top: 23, near: 0.1, far: 105 })
@@ -227,22 +184,44 @@ export function createView(canvas, db) {
   sun.shadow.bias = -0.00035
   sun.shadow.normalBias = 0.023
   scene.background = new T.Color(0xffe7c9)
-  scene.fog = new T.Fog(0xffe7c9, 19, small ? 52 : 65)
+  const streetLights = [0xffbd78, 0x72dbff, 0xff90c7].map((c) => {
+    const bulb = new T.PointLight(c, 0, 14, 1.6)
+    scene.add(bulb)
+    return bulb
+  })
+  const horizon = new T.Mesh(
+    new T.SphereGeometry(1200, 48, 24),
+    new T.ShaderMaterial({
+      side: T.BackSide,
+      depthWrite: false,
+      uniforms: { dim: night },
+      vertexShader:
+        'varying vec3 v; void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader: `varying vec3 v;uniform float dim;
+    void main(){
+      vec3 d=normalize(v);float h=smoothstep(-.06,.68,d.y);
+      vec3 sky=mix(mix(vec3(.95,.84,.72),vec3(.065,.36,.92),h),mix(vec3(.12,.095,.23),vec3(.006,.012,.069),h),dim);
+      float sun=max(0.,dot(d,normalize(vec3(17.,30.,14.))));
+      gl_FragColor=vec4(sky+vec3(1.,.76,.48)*pow(sun,92.)*(1.-dim),1.);
+      #include <colorspace_fragment>
+    }`,
+    }),
+  )
+  horizon.renderOrder = 999
+  scene.add(horizon)
   const daylight = new T.Color(0x9cdafa),
-    moon = new T.Color(0x203153),
-    weather = createWeather(scene, camera, renderer, small)
+    moon = new T.Color(0x203153)
   function resize() {
-    // Match the actual visible layout viewport after Android browser chrome/orientation changes.
-    const w = Math.max(1, Math.round(document.documentElement.clientWidth || innerWidth))
-    const h = Math.max(1, Math.round(document.documentElement.clientHeight || innerHeight))
-    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, small ? 1.0 : 1.5))
+    const w = innerWidth,
+      h = innerHeight
+    renderer.setPixelRatio(
+      Math.min(devicePixelRatio, small ? 1.15 : 1.55, Math.sqrt((small ? 975000 : 2100000) / (w * h))),
+    )
     renderer.setSize(w, h, false)
     camera.aspect = w / h
     camera.updateProjectionMatrix()
   }
   window.addEventListener('resize', resize)
-  window.addEventListener('orientationchange', resize)
-  window.visualViewport?.addEventListener('resize', resize)
   resize()
   function get(key, shirt = '', hair = '', palette = '') {
     const id = key + shirt + hair + palette
@@ -257,25 +236,21 @@ export function createView(canvas, db) {
   function human(color, hair, look = {}) {
     const skin = ['#d1926d', '#f0b889', '#b77351', '#8f513d', '#61392b'][look.skin || 0]
     const shoes = ['#192337', '#a7352a', '#d8dad3', '#187884'][look.shoe || 0]
+    const denim = ['#232c40', '#171820', '#515941', '#51769d'][look.pants || 0]
     const root = new T.Group(),
       bones = {}
     function attach(name) {
       if (bones[name]) return bones[name]
       const [parent, ...xyz] = db.joints[name]
-      const outfit = look.palette || {}
       const palette = name.startsWith('shin')
-        ? { rubber: shoes }
-        : name === 'face'
-          ? { skin, strand: hair || '#513432' }
-          : /^(wrist|arm|trunk|thigh)/.test(name)
-            ? {
-                ...outfit,
-                skin,
-                shirt: outfit.shirt || color || '#2063a8',
-                denim: outfit.denim || '#27374c',
-                lining: outfit.lining || outfit.shirt || color || '#102946',
-              }
-            : {}
+        ? { rubber: shoes, denim }
+        : name.startsWith('thigh')
+          ? { denim }
+          : name === 'face'
+            ? { skin, strand: hair || '#513432' }
+            : /^(wrist|arm|trunk)/.test(name)
+              ? { skin }
+              : {}
       const ob = mesh(
         name,
         /^(trunk|arm)/.test(name) ? color : '',
@@ -288,6 +263,11 @@ export function createView(canvas, db) {
       return ob
     }
     for (const name in db.joints) attach(name)
+    if(look.gender===1){
+      const skirt=mesh('uniform_skirt')
+      skirt.position.y=.94
+      root.add(skirt)
+    }
     const cap = mesh('cap'),
       bag = mesh('satchel')
     bones.face.add(cap)
@@ -339,8 +319,7 @@ export function createView(canvas, db) {
       cn.width = 768
       cn.height = 128
       const c = cn.getContext('2d')
-      c.fillStyle =
-        { mini: '#067562', inn: '#a32c2a', hall: '#80131c', garage: '#183648' }[kind] || '#163768'
+      c.fillStyle = { mini: '#067562', inn: '#a32c2a', hall: '#80131c', garage: '#183648' }[kind] || '#163768'
       c.fillRect(0, 0, 768, 128)
       c.strokeStyle = '#ffdc87'
       c.lineWidth = 4
@@ -355,9 +334,7 @@ export function createView(canvas, db) {
         c.font = '500 24px Kanit,sans-serif'
         c.fillStyle = '#f6c170'
         c.fillText(
-          text.includes('ริเวอร์')
-            ? 'RIVERSIDE TECHNICAL COLLEGE'
-            : 'SCHOOL OF ROCK   •   TECHNICAL COLLEGE',
+          text.includes('ริเวอร์') ? 'RIVERSIDE TECHNICAL COLLEGE' : 'SCHOOL OF ROCK   •   TECHNICAL COLLEGE',
           384,
           99,
           696,
@@ -378,87 +355,121 @@ export function createView(canvas, db) {
   const rails = new T.Group()
   scene.add(rails)
   let lastX = 1e8,
-    lastZ = 1e8,
-    streamGeneration = 0
-  async function stream(x, z, force = false) {
+    lastZ = 1e8
+  const distant = Object.fromEntries(
+    Object.entries(db.tiles).map(([k, items]) => [
+      k,
+      items.filter(([id]) => ['skyline', 'skygarden', 'sea', 'field', 'square', 'riverwalk'].includes(id)),
+    ]),
+  )
+  // Reuse linked geometry even on a high-speed rail journey.
+  const corridor = (db.ring || []).map(([key, a, y, b, r]) => {
+    const o = mesh(key)
+    o.position.set(a, y, b)
+    o.rotation.y = r
+    scene.add(o)
+    return o
+  })
+  const fish = Array.from({length:8},(_,i)=>{const m=mesh('fish'+i%4);scene.add(m);return m})
+  const towers = ['garden_spire', 'skyline', 'skygarden']
+  const thumbnails = new Map()
+  function preview(key, color = '') {
+    const id = key + color
+    if (thumbnails.has(id)) return thumbnails.get(id)
+    if (!db.models[key]) return ''
+    const stage = new T.Scene(),
+      obj = mesh(key,color,'',JSON.stringify(key==='thighR'?{denim:color}:key==='shinR'?{rubber:color}:{})),
+      camera = new T.PerspectiveCamera(35, 1.6, 0.01, 400)
+    stage.background = new T.Color(0x142b43)
+    const bounds = obj.geometry.boundingSphere
+    obj.position.copy(bounds.center).negate()
+    const light = new T.DirectionalLight(0xffe6bf, 2.6)
+    light.position.set(3, 6, 4)
+    stage.add(obj, light, new T.HemisphereLight(0xe3f3ff, 0xd6b89a, 1.8))
+    camera.position.set(2.3, 1.27, 2.35).multiplyScalar(bounds.radius)
+    camera.lookAt(0, 0, 0)
+    const rt = new T.WebGLRenderTarget(160, 100)
+    rt.texture.colorSpace = T.SRGBColorSpace
+    const bytes = new Uint8Array(64000)
+    const last = renderer.getRenderTarget()
+    renderer.setRenderTarget(rt)
+    renderer.render(stage, camera)
+    renderer.readRenderTargetPixels(rt, 0, 0, 160, 100, bytes)
+    renderer.setRenderTarget(last)
+    rt.dispose()
+    const cn = document.createElement('canvas')
+    cn.width = 160
+    cn.height = 100
+    const ctx = cn.getContext('2d')
+    for (let i = 0; i < 100; i++)
+      ctx.putImageData(new ImageData(new Uint8ClampedArray(bytes.buffer, i * 640, 640), 160, 1), 0, 99 - i)
+    const url = cn.toDataURL()
+    thumbnails.set(id, url)
+    return url
+  }
+  function stream(x, z, force = false) {
     if (!force && Math.hypot(lastX - x, lastZ - z) < 5) return
-    const generation = ++streamGeneration
+    for (const ob of corridor) ob.visible = Math.hypot(ob.position.x - x, ob.position.z - z) < 390
     lastX = x
     lastZ = z
     roads.length = instances.length = blockers.length = nearby.length = 0
     signs.clear()
     rails.clear()
-    let trackCount = 0
-    for (const [a, b, horizontal] of db.tracks) {
-      if (Math.hypot(a - x, b - z) < 82) {
+    const lamps = []
+    for (const [a, b, horizontal] of db.tracks)
+      if (Math.hypot(a - x, b - z) < 128) {
         const rail = mesh('track')
         rail.position.set(a, 0, b)
         rail.rotation.y = horizontal ? PI / 2 : 0
         rails.add(rail)
       }
-      if (++trackCount % 128 === 0) {
-        await new Promise((resolve) => requestAnimationFrame(resolve))
-        if (generation !== streamGeneration) return
-      }
-    }
-    let stationCount = 0
-    for (let i = 0; i < db.rail.length; i++) {
-      const line = db.rail[i]
-      for (let j = 0; j < line.length; j++) {
-        const [a, b] = line[j]
-        if (Math.hypot(a - x, b - z) <= 76) {
-          const platform = mesh('platform'),
-            steps = mesh('stair')
-          platform.position.set(a - 4, 0, b)
-          steps.position.set(a - 4, 0, b + 17.8)
-          rails.add(platform, steps)
-          nearby.push({ type: 'station', name: 'บันไดสถานี', city: i, stop: j, x: a - 4, z: b + 23.8 })
-          const board = sign('S' + (j + 1) + ' • ' + db.towns[i], 'station')
-          board.position.set(a - 4, 10.1, b + 11.8)
-          rails.add(board)
-        }
-        if (++stationCount % 32 === 0) {
-          await new Promise((resolve) => requestAnimationFrame(resolve))
-          if (generation !== streamGeneration) return
-        }
-      }
-    }
+    db.rail.forEach((line, i) =>
+      line.forEach(([a, b], j) => {
+        if (Math.hypot(a - x, b - z) > 76) return
+        const platform = mesh('platform'),
+          steps = mesh('stair')
+        platform.position.set(a - 4, 0, b)
+        steps.position.set(a - db.stairsOffset, 0, b + 17.8)
+        rails.add(platform, steps)
+        nearby.push({ type: 'station', name: 'บันไดสถานี', city: i, stop: j, x: a - db.stairsOffset, z: b + 23.8 })
+        const board = sign('S' + (j + 1) + ' • ' + db.towns[i], 'station')
+        board.position.set(a - db.stairsOffset, 10.1, b + 11.8)
+        rails.add(board)
+      }),
+    )
     const { gx, gz } = zoneAt(world, x, z)
-    let gateCount = 0
-    for (const [a, b, axis] of db.gates) {
+    for (const [a, b, axis] of db.gates)
       if (Math.hypot(a - x, b - z) < 83) {
         const toll = mesh('toll')
         toll.position.set(a, 0, b)
         toll.rotation.y = axis === 1 ? PI / 2 : 0
         rails.add(toll)
       }
-      if (++gateCount % 32 === 0) {
-        await new Promise((resolve) => requestAnimationFrame(resolve))
-        if (generation !== streamGeneration) return
-      }
-    }
-    for (let j = Math.max(0, gz - 1); j <= Math.min(world.rows - 1, gz + 1); j++)
-      for (let i = Math.max(0, gx - 1); i <= Math.min(world.columns - 1, gx + 1); i++) {
-        const [zone, cx, cz, city] = db.zones[j * world.columns + i]
-        if (Math.abs(cx - x) > 289 || Math.abs(cz - z) > 289) continue
-        let processedTiles = 0
-        for (const [key, dx, dz, r, s, sign, solid] of db.tiles[zone]) {
-          if (generation !== streamGeneration) return
-          if (++processedTiles % 16 === 0) {
-            await new Promise((resolve) => requestAnimationFrame(resolve))
-            if (generation !== streamGeneration) return
-          }
+    for (let j = Math.max(0, gz - 4); j <= Math.min(world.rows - 1, gz + 4); j++)
+      for (let i = Math.max(0, gx - 4); i <= Math.min(world.columns - 1, gx + 4); i++) {
+        const idx = j * world.columns + i
+        const [base, cx, cz, city] = db.zones[idx]
+        const zone = base
+        if (Math.abs(cx - x) > 1080 || Math.abs(cz - z) > 1080) continue
+        const items = (Math.max(Math.abs(cx - x), Math.abs(cz - z)) > 330 ? distant : db.tiles)[zone]
+        for (const [key, dx, dz, r, s, sign, solid] of db.infill?.[idx]
+          ? items.concat(db.infill[idx])
+          : items) {
           const a = cx + dx,
             b = cz + dz,
             dist = Math.hypot(a - x, b - z)
-          if (dist > 118) continue
+          if (dist > (towers.includes(key) ? 980 : 400) || (dist > 168 && Math.abs(dx) > 192)) continue
+          if (
+            dist > 168 &&
+            !['garden_spire', 'skyline', 'skygarden', 'sea', 'field', 'square', 'riverwalk'].includes(key)
+          )
+            continue
           const anchor = db.anchors[key],
             road = [
               'road',
+              'footpath',
               'road_approach',
               'express',
-              'highway_deck',
-              'highway_ramp_up',
               'junction',
               'square',
               'riverwalk',
@@ -467,17 +478,14 @@ export function createView(canvas, db) {
               'sea',
               'viaduct',
             ].includes(key)
-          if (anchor || solid) {
-            const localX = anchor ? anchor[1] * 0.5 : solid,
-              localZ = anchor ? anchor[0] * 0.5 : solid,
-              c = Math.abs(cos(r)),
-              q = Math.abs(sin(r)),
-              halfX = (c * localX + q * localZ) * s,
-              halfZ = (q * localX + c * localZ) * s
-            blockers.push([a, b, halfX, halfZ])
+          if (key === 'lamp' || key === 'ad' || key==='hub') lamps.push({ a, b, dist, key })
+          if (dist < 70 && (anchor || solid)) {
+            const w = anchor ? anchor[Math.abs(sin(r))>.5?1:0] * .5 : solid,
+              h = anchor ? anchor[Math.abs(sin(r))>.5?0:1] * .5 : solid
+            blockers.push([a, b, w * s, h * s])
           }
           if (key === 'canal') nearby.push({ type: 'water', x: a, z: b })
-          if (sign || key === 'cart') {
+          if (dist < 80 && (sign || key === 'cart')) {
             const offset = anchor
               ? anchor[2]
               : key === 'lamp'
@@ -496,7 +504,7 @@ export function createView(canvas, db) {
             const angle = key === 'lamp' ? PI / 2 : key === 'platform' ? PI / 2 : r
             const xx = a + sin(angle) * offset * s,
               zz = b + cos(angle) * offset * s
-            nearby.push({ type: key, name: sign || 'รถเข็น', x: xx, z: zz, city })
+            nearby.push({ rotation:r, width:anchor?.[0]*s, depth:anchor?.[1]*s, cx:a, cz:b, type: key, name: sign || 'รถเข็น', x: xx, z: zz, city })
             if (sign && key !== 'college' && dist < 49) {
               const board = new T.Mesh(plaque, label(sign, key))
               board.scale.setScalar(
@@ -532,58 +540,86 @@ export function createView(canvas, db) {
               signs.add(board)
             }
           }
-          if (!road && key !== 'skygarden' && dist > (small ? 51 : 66)) continue
+          if (!road && !towers.includes(key) && dist > (anchor ? (small ? 78 : 107) : small ? 50 : 68))
+            continue
+          const mass = towers.includes(key) ? [1,buildingScale(city,Math.abs(Math.round(a*331+b*73)),key)[1],1] : [1,1,1]
           const tr = new T.Matrix4()
             .makeRotationY(r)
-            .scale(new V(s, s, s))
+            .scale(new V(s * mass[0], s * mass[1], s * mass[2]))
             .setPosition(a, 0, b)
-          if (['canal', 'road', 'express', 'highway_deck', 'highway_ramp_up', 'junction'].includes(key))
-            roads.push([key, tr])
-          if (!pools[key]) {
-            const group = new T.InstancedMesh(get(key), mat, 112)
+          if (['canal', 'road', 'express', 'junction'].includes(key)) roads.push([key, tr])
+          const far =
+            dist > (towers.includes(key) ? 80 : small ? 31 : 56) &&
+            !['sea', 'canal', 'riverwalk'].includes(key)
+          const slot = far ? key + '~' : key
+          if (!pools[slot]) {
+            const group = new T.InstancedMesh(far ? geometry(db, key, '', '', '', true) : get(key), mat, road ? 640 : cityDrawBudget({ mobile: small, distance: far ? 110 : 0 }))
             group.frustumCulled = false
-            group.castShadow = !road
+            group.castShadow = !road && !far
             group.receiveShadow = true
             group.instanceMatrix.setUsage(T.DynamicDrawUsage)
-            pools[key] = group
+            pools[slot] = group
             scene.add(group)
           }
-          const bounds = pools[key].geometry.boundingSphere.clone().applyMatrix4(tr)
+          const bounds = pools[slot].geometry.boundingSphere.clone().applyMatrix4(tr)
           const seed = Math.abs(Math.round(a * 331 + b * 73 + city * 53))
-          const hue = anchor?.length
-            ? new T.Color().setHSL(
-                ([0.1, 0.47, 0.03, 0.55, 0.23, 0.51, 0.74, 0.62][city] + (seed % 7) * 0.032) % 1,
-                0.41,
-                0.78,
-              )
+          const district = cityStyle(city, seed)
+          // Tint every architectural instance, not only named landmarks.
+          // Roads, waterways, trees, and transit keep their authored material.
+          const isArchitecture = !road && !['tree', 'lamp', 'sea', 'canal', 'riverwalk', 'express', 'junction', 'road', 'rail', 'train', 'bridge'].includes(key)
+          const hue = isArchitecture
+            ? new T.Color().setHSL(district.hue, district.saturation, district.lightness)
             : key === 'tree'
               ? new T.Color().setHSL(0.19 + (seed % 17) / 180, 0.38, 0.79)
               : null
-          instances.push({ key, tr, bounds, road, dist, hue })
+          instances.push({ key, slot, tr, bounds, road, dist, hue })
         }
       }
+    instances.sort((a, b) => a.dist - b.dist)
+    lamps.sort((a, b) => a.dist - b.dist)
+    streetLights.forEach((bulb, i) => {
+      const l = lamps[i]
+      bulb.userData.active = !!l
+      if (l) {
+        bulb.position.set(l.a, 4, l.b)
+        const { gx: lx, gz: lz } = zoneAt(world, l.a, l.b)
+        const zoneInfo = db.zones[lz * world.columns + lx]
+        const style = cityStyle(zoneInfo?.[3] ?? 0, Math.abs(Math.round(l.a * 17 + l.b * 23)))
+        bulb.userData.party=l.key==='ad'||l.key==='hub'
+        bulb.color.setHex([0xffa958,0xfff8ed,style.lamp][i%3])
+      }
+    })
   }
-  function render(x, z, hour, t, rain = false, weatherType = null) {
+  function render(x, z, hour, t, rain = false) {
+    const channel=nearby.find(o=>o.type==='water'&&Math.hypot(o.x-x,o.z-z)<34)
+    fish.forEach((m,i)=>{
+      m.visible=!!channel
+      if(!channel)return
+      const a=t*.41+i*1.33
+      m.position.set(channel.x+Math.sin(a)*(5+i),-.61+.036*sin(t+i),channel.z+Math.cos(a)*16)
+      m.rotation.y=Math.atan2(Math.cos(a)*(5+i),-Math.sin(a)*16)
+    })
     time.value = t
-    weather.set(weatherType || (rain ? 'rain' : 'clear'), 1)
     const light = T.MathUtils.smoothstep(sin(((hour - 6) * PI) / 12), -0.12, 0.32)
     night.value = 1 - light
     scene.background.copy(moon).lerp(daylight, light)
     if (rain) scene.background.lerp(new T.Color(0x6b879d), 0.62)
-    scene.fog.color.copy(scene.background).lerp(new T.Color(0xffe9db), 0.32 * light)
-    sun.intensity = (rain ? 0.5 : 1) * (0.49 + light * 2.02)
-    hemi.intensity = 0.52 + light * 1.29
+    horizon.position.copy(camera.position)
+    sun.intensity = (rain ? 0.5 : 1) * (0.87 + light * 1.64)
+    hemi.intensity = 1.56 + light * 0.25
     sun.position.set(x + 17, 30, z + 14)
     sun.target.position.set(x, 0, z)
     sun.color.set(light > 0.5 ? 0xffe9d1 : 0xffb379)
-    hemi.color.set(light > 0.5 ? 0xfff7f4 : 0x7384d2)
+    hemi.color.set(light > 0.5 ? 0xfff7f4 : 0x94abef)
     camera.updateMatrixWorld()
-    frustum.setFromProjectionMatrix(
-      temp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
-    )
+    frustum.setFromProjectionMatrix(temp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
     for (const group of Object.values(pools)) group.count = 0
     sight.set(basePoint.set(x, 1.28, z), camera.position)
-    for (const { key, tr, bounds, dist, road, hue } of instances) {
+    for (const { key, slot, tr, bounds, dist, road, hue } of instances) {
+      if (scene.userData.shop && !road) {
+        const d=scene.userData.shop
+        if (Math.abs(tr.elements[12]-d.cx)<.1 && Math.abs(tr.elements[14]-d.cz)<.1) continue
+      }
       if (!road && dist < 28) {
         const a = tr.elements[12],
           b = tr.elements[14]
@@ -622,10 +658,10 @@ export function createView(canvas, db) {
             continue
         }
       }
-      const group = pools[key]
+      const group = pools[slot]
       sphere.copy(bounds)
       if (dist < 18 && !road) sphere.radius += 4
-      if (group.count < 112 && frustum.intersectsSphere(sphere)) {
+      if (group.count < group.instanceMatrix.count && frustum.intersectsSphere(sphere)) {
         if (hue) group.setColorAt(group.count, hue)
         group.setMatrixAt(group.count++, tr)
       }
@@ -635,14 +671,14 @@ export function createView(canvas, db) {
       group.instanceMatrix.needsUpdate = true
       if (group.instanceColor) group.instanceColor.needsUpdate = true
     }
-    if (camera.position.y > 18 && camera.position.y < 130) {
-      scene.fog.near = camera.position.y * 1.12
-      scene.fog.far = scene.fog.near + 80
-    } else {
-      scene.fog.near = 22
-      scene.fog.far = small ? 63 : 77
+    for (const bulb of streetLights) {
+      if (bulb.userData.party) bulb.color.setHSL((t*.13)%1,.91,.64)
+      bulb.intensity=bulb.userData.active ? night.value*(bulb.userData.party?105+38*sin(t*3):93) : 0
     }
-    weather.update(t, x, z)
+    if (small && (t - shadowAt > 0.14 || t < shadowAt)) {
+      renderer.shadowMap.needsUpdate = true
+      shadowAt = t
+    }
     renderer.render(scene, camera)
   }
   return {
@@ -656,7 +692,7 @@ export function createView(canvas, db) {
     blockers,
     nearby,
     renderer,
-    weather,
+    preview,
     sign,
     rails,
     signs,
@@ -673,48 +709,11 @@ export function pose(
   jump = 0,
   swim = false,
   drive = false,
-  workType = '',
 ) {
   const b = actor.bones,
     pace = t * 8.8,
     arc = sin(hit * PI),
     side = combo % 2 ? 1 : -1
-  if (workType) {
-    const cycle = t * 5.2
-    b.trunk.position.y = 0.81 + 0.025 * sin(cycle)
-    b.trunk.rotation.set(0.08, 0, 0)
-    b.thighL.rotation.set(0, 0, 0)
-    b.thighR.rotation.set(0, 0, 0)
-    b.shinL.rotation.set(0, 0, 0)
-    b.shinR.rotation.set(0, 0, 0)
-    b.armL.rotation.set(0.12, 0, -0.14)
-    b.armR.rotation.set(0.12, 0, 0.14)
-    b.wristL.rotation.set(0, 0, 0)
-    b.wristR.rotation.set(0, 0, 0)
-    if (workType === 'woodcutting' || workType === 'mining' || workType === 'mechanic') {
-      const swing = Math.max(0, sin(cycle)) * 1.18
-      b.armR.rotation.x = -0.9 - swing
-      b.wristR.rotation.x = -0.55
-      b.trunk.rotation.x = 0.16 + swing * 0.16
-    } else if (workType === 'farming' || workType === 'planting' || workType === 'fruit') {
-      b.trunk.rotation.x = 0.46 + 0.12 * sin(cycle)
-      b.armL.rotation.x = -0.48 + 0.18 * sin(cycle)
-      b.armR.rotation.x = -0.62 - 0.2 * sin(cycle + 1)
-    } else if (workType === 'fishing') {
-      b.armL.rotation.x = -0.45 + 0.08 * sin(cycle)
-      b.armR.rotation.x = -0.85 + 0.12 * sin(cycle * 0.45)
-    } else if (workType === 'craft' || workType === 'crafting') {
-      b.armL.rotation.x = -0.5
-      b.armR.rotation.x = -0.55 + 0.14 * sin(cycle * 1.5)
-    } else if (workType === 'carry') {
-      b.armL.rotation.x = -0.62
-      b.armR.rotation.x = -0.62
-      b.armL.rotation.z = -0.22
-      b.armR.rotation.z = 0.22
-      b.trunk.rotation.x = -0.08
-    }
-    return
-  }
   b.trunk.position.y = 0.81 + Math.abs(sin(pace)) * 0.049 * speed + sin(t * 2.3) * 0.01 + (drive ? 0.12 : 0)
   b.trunk.rotation.set(
     swim ? 1.14 : drive ? 0.16 : 0.075 * speed - 0.09 * arc,
@@ -747,11 +746,11 @@ export function pose(
     fore.rotation.y = 0
     fore.rotation.z = 0
     if (!kick && action > 0) {
-      const style = (combo - 1) % 8
-      arm.rotation.y = s * action * [0.18, 0.48, -0.68, 0.81, -0.34, 0.92, -0.88, 1.14][style]
-      arm.rotation.z += s * action * [0.12, 0.22, 1.03, 0.56, -0.42, 0.92, -0.86, 1.24][style]
-      fore.rotation.z = s * action * [0.04, 0.18, -1.15, -0.63, 0.72, -0.24, -1.32, 0.94][style]
-      b.trunk.rotation.x += action * [0.14, 0.23, -0.12, -0.22, 0.2, -0.16, 0.31, -0.36][style]
+      const style = combo % 4
+      arm.rotation.y = s * action * [0.18, 0.48, -0.68, 0.81][style]
+      arm.rotation.z += s * action * [0.12, 0.22, 1.03, 0.56][style]
+      fore.rotation.z = s * action * [0.04, 0.18, -1.15, -0.63][style]
+      b.trunk.rotation.x += action * [0.14, 0.23, -0.12, -0.22][style]
     }
     if (kick && action > 0) b['thigh' + suffix].rotation.z = s * arc * (combo % 2 ? 0.48 : 0.17)
     else b['thigh' + suffix].rotation.z = 0

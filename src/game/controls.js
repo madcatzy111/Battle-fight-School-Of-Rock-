@@ -19,7 +19,8 @@ export function bind($, g) {
     KeyK: () => g.strike(true),
     KeyM: () => g.menu(1),
     KeyV: g.camera,
-    Tab: () => g.menu(0),
+    Tab: () => g.menu(13),
+    KeyP: () => g.menu(14),
     KeyF: g.chat,
     KeyL: g.shoot,
     KeyG: g.crime,
@@ -27,11 +28,9 @@ export function bind($, g) {
     KeyQ: g.wheel,
     KeyC: g.cover,
     KeyR: g.rage,
-    KeyB: g.ultimate,
   }
   window.addEventListener('keydown', (e) => {
-    if (panel.open || $('chat').open || $('wheel').open || document.body.classList.contains('editing'))
-      return
+    if (panel.open || $('chat').open || $('wheel').open || document.body.classList.contains('editing')) return
     if (actions[e.code]) {
       e.preventDefault()
       if (!e.repeat) actions[e.code]()
@@ -39,6 +38,7 @@ export function bind($, g) {
     keys.add(e.code)
   })
   window.addEventListener('keyup', (e) => keys.delete(e.code))
+  $('roster').onclick = () => g.menu(13)
   $('chatBtn').onclick = g.chat
   $('chatClose').onclick = () => $('chat').close()
   $('chat').onclose = cancel
@@ -76,7 +76,6 @@ export function bind($, g) {
   $('wheelBtn').onclick = g.wheel
   $('hideBtn').onclick = g.cover
   $('burstBtn').onclick = g.rage
-  $('specialBtn').onclick = g.ultimate
   $('exitWheel').onclick = () => $('wheel').close()
   $('wheel').onclose = cancel
   $('menuBtn').onclick = () => g.menu(0)

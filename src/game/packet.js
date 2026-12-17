@@ -6,7 +6,7 @@ export function cleanState(m) {
     z: m.z,
     angle: m.angle,
     name: m.name,
-    school: m.school,
+    gender:m.gender===1?1:0,school: m.school,
     hp: m.hp,
     speed: m.speed,
     attack: m.attack,

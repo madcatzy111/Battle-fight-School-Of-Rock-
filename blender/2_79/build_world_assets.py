@@ -10,13 +10,14 @@ import gzip
 import math
 import random
 import sys
-from math import pi, cos, sin
+from math import sin, cos, pi, cos, sin
 from mathutils import Vector, Matrix, Euler
 
 if bpy.app.version[:2] != (2, 79) or sys.version_info[:2] != (3, 5):
     raise RuntimeError("Use Blender 2.79b with its bundled Python 3.5")
 
-ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '../..'))
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, '../..')) if os.path.basename(HERE)=='2_79' else os.path.join(HERE,'BattleFight120')
 OUT = os.path.join(ROOT, 'blender', '2_79', 'output')
 PUBLIC = os.path.join(ROOT, 'public', 'world')
 os.makedirs(OUT, exist_ok=True)
@@ -186,7 +187,7 @@ def model(name):
 
 def obj(name, me, matrix, parent=None):
     ob = bpy.data.objects.new(name, me)
-    bpy.context.scene.objects.link(ob)
+    if not parent: bpy.context.scene.objects.link(ob)
     ob.matrix_world = C * matrix * IC
     if parent:
         groups[parent].objects.link(ob)
@@ -202,8 +203,8 @@ def part(shape, mat, x, y, z, w, h, d, rx=0, ry=0, rz=0, quat=None):
     prefabs[current].append([shape,mat,x,y,z,w,h,d,r.x,r.y,r.z,r.w])
 
 
-def trim(*a, **kwargs):
-    part('trim', *a, **kwargs)
+def trim(*a):
+    part('trim', *a)
 
 
 def orb(*a):
@@ -434,15 +435,28 @@ def transit():
         part('pad','window',0,2.012,8.037*s,2.411,2.45,.225)
         for x in [-.879,.879]:
             trim('tube',x,1.135,8.167*s,.446,.127,.05,0,0,x*.411)
+    for z in [-5.5,0,5.5]:
+        part('pad','silver',0,3.56,z,1.92,.26,2.86)
+        for i in range(9):
+            trim('steel',0,3.703,z-.96+i*.24,1.41,.033,.114)
+    for end in [-1,1]:
+        trim('black',0,2.85,8.164*end,1.77,.45,.045)
+        trim('lamp',0,2.86,8.199*end,1.36,.13,.028)
+        line('steel',(-.62,1.34,8.17*end),(.24,2.2,8.17*end),.048)
+        for x in [-1,1]:
+            for z in [-5,0,5]:
+                trim('tube',x*1.439,3.22,z,.04,.034,4.87)
     model('track')
     trim('mortar',0,7.24,0,4.15,.735,32.02)
-    part('rod','mortar',0,3.41,0,1.365,6.884,1.45)
+    part('rod','mortar',5.94,3.41,0,.97,6.884,1.15)
+    trim('mortar',2.94,6.58,0,7.02,.67,1.1)
     for s in [-1,1]:
-        line('mortar',(0,5,0),(s*1.68,7,0),.605)
+        line('mortar',(5.94,4.85,0),(s*1.68,6.71,0),.56)
         trim('steel',s*.84,7.704,0,.13,.226,32.02)
         trim('cream',s*2,7.82,0,.151,.606,32.02)
     model('platform')
-    trim('mortar',0,7.61,0,4.7,.514,23.8)
+    trim('mortar',-1.46,7.61,0,7.62,.514,23.8)
+    trim('steel',-5.2,8.37,0,.09,1.05,23.8)
     trim('yellow',2.03,7.898,0,.31,.05,23.76)
     for side in [-1,1]:
         for j in [-9,-3,3,9]:
@@ -697,6 +711,8 @@ def street():
     model('road')
     part('slab','asphalt',0,-.116,0,10,.205,54.014)
     for s in [-1,1]:
+        for i in range(9):
+            part('slab','pearl',s*2.36,.011,(i-4)*6,.105,.022,2.9)
         part('slab','pearl',s*4.626,.003,0,.127,.033,54)
         for i in range(18):
             part('slab','red' if i%2 else 'chalk',s*4.956,.06,(i-8.5)*3,.306,.176,3.01)
@@ -775,7 +791,7 @@ def storefront(name, wall, accent, width=13, height=7.5, depth=11):
     for x in (-4.2,-2.1,0,2.1,4.2):
         trim('silver',x,height-.38,-.5,.065,.065,depth-1.2)
         orb('lamp',x,height-.51,-.5,.12,.12,.12)
-    data['anchors'][name]=[width,height,depth/2,1.5]
+    data['anchors'][name]=[width,depth,depth/2+.31,height-.78]
 
 def detail_shelf(x,z,material='wood'):
     trim(material,x,1.05,z,3.65,.18,.72)
@@ -907,8 +923,7 @@ def high_detail_buildings():
       ('fishing_harbor_hall','jade','ochre',16,2,'thai'),
       ('school_main_building','cream','navy',22,4,'school'),
       ('industrial_warehouse','mortar','warning',21,2,'garage'),
-      ('city_train_station','steelblue','yellow',20,2,'tower'),
-      ('urban_infill_shop','stucco','red',10,1,'store')]
+      ('city_train_station','steelblue','yellow',20,2,'tower')]
     for key,wall,accent,width,floors,kind in styles:
         facade(key,width,floors,wall,accent,kind)
         model(key+'_details')
@@ -973,17 +988,6 @@ def high_detail_buildings():
         part('rim','rubber',0,.42,z,.7,.7,.7,0,0,pi/2)
     line('steel',(0,.9,.1),(0,1.8,.65),.08)
     trim('silver',0,1.8,.65,.8,.09,.12)
-
-    variant('thai_motorbike','police_bike',{'red':'navy'})
-    for side in [-1,1]:
-        trim('blue' if side<0 else 'red',side*.23,1.19,.34,.2,.13,.18)
-        trim('silver',side*.25,.76,-.18,.12,.34,.14)
-    trim('navy',0,1.34,-.42,.35,.12,.33)
-
-    variant('thai_bus','school_bus',{'cream':'yellow','red':'blue'})
-    trim('navy',0,1.18,2.61,1.72,.11,.12)
-    for side in [-1,1]:
-        trim('navy',side*1.18,.82,-.65,.08,.09,5.1)
 
 def city_service_props():
     model('road_bridge_small')
@@ -1192,80 +1196,16 @@ def city_service_props():
     trim('steel',0,.27,0,.12,.19,.12)
     line('steel',(0,.36,0),(.2,.52,0),.045)
 
-    # Additional game-only weapon silhouettes (visual props, not functional replicas).
-    model('weapon_rpg')
-    part('bodywork','steel',0,0,0,.28,.28,1.5)
-    trim('black',0,-.19,-.37,.27,.28,.32)
-    trim('silver',0,.18,.49,.33,.22,.27)
-    orb('red',0,.02,.77,.27,.22,.24)
-
-    model('weapon_minigun')
-    part('bodywork','steel',0,0,0,.38,.28,.88)
-    for side in [-1,1]:
-        for z in [-.34,-.12,.10,.32]:
-            part('rod','black',side*.16,0,z,.075,.075,.86)
-    part('pad','black',0,-.25,-.05,.28,.48,.24)
-    orb('silver',0,.12,.49,.28,.22,.22)
-
-    model('weapon_molotov')
-    orb('red',0,.13,0,.20,.33,.20)
-    trim('black',0,.43,0,.16,.28,.16)
-    trim('yellow',0,.62,0,.18,.12,.18)
-    orb('red',0,.76,0,.13,.19,.13)
-
-    model('weapon_knuckles')
-    part('pad','gold',0,0,0,.46,.12,.34)
-    for side in [-1,1]:
-        for z in [-.105,.105]:
-            orb('gold',side*.18,.11,z,.12,.15,.12)
-    trim('steel',0,-.07,0,.34,.08,.26)
-
-    model('weapon_crystal')
-    orb('purple',0,.18,0,.20,.48,.20)
-    orb('teal',0,.52,0,.14,.22,.14)
-    line('gold',(0,.72,0),(0,.95,0),.055)
-
-    model('weapon_energy_blade')
-    trim('black',0,0,-.24,.16,.18,.48)
-    orb('gold',0,.09,.02,.22,.12,.16)
-    part('rod','teal',0,.18,.62,.12,.12,1.12)
-    part('rod','purple',0,.18,.62,.055,.055,1.18)
-
-    model('weapon_hammer')
-    part('rod','wood',0,-.12,-.18,.105,.105,.82)
-    part('bodywork','steel',0,.34,.28,.62,.42,.31)
-    trim('silver',0,.34,.47,.62,.07,.09)
-    trim('black',0,-.44,-.18,.14,.1,.16)
-
-    model('weapon_chain')
-    for j in range(10):
-        z = -.45 + j*.105
-        orb('steel',0,.02,z,.082,.082,.092)
-        orb('silver',.015,.02,z+.04,.056,.056,.058)
-    trim('black',0,-.13,-.48,.16,.19,.16)
-
-    model('weapon_staff')
-    part('rod','wood',0,0,0,.085,.085,1.68)
-    for z in [-.73,.72]:
-        trim('silver',0,0,z,.15,.08,.15)
-    orb('gold',0,.05,.83,.13,.13,.13)
-
-    model('wood_log')
-    part('rod','bark',0,0,0,.19,.19,.92)
-    trim('cream',0,0,-.43,.195,.195,.075)
-    trim('bark',0,0,.43,.195,.195,.075)
-    for i in range(4):
-        trim('ochre',0,-.14+i*.09,.12,.196,.015,.33)
 
 
 TOWNS = ['Riverside City','Western City','Chinatown City','Riverside Airport','Green Bay','Arther View','Milonaland','Fishing Jerry']
 SITES = [(39,38),(21,16),(57,16),(66,38),(12,38),(22,63),(56,63),(39,5)]
 ISLANDS=[(39,38,13.5,12.5,.2),(21,16,11.7,8.5,1.05),(57,16,12,8.4,2.15),(66,38,9.6,8.1,3.05),
          (12,38,9.3,7.9,4.05),(22,63,10.6,9.8,5.1),(56,63,12.5,9.6,6.0),(39,5,3.53,3.87,6.9)]
-WORLD_ROWS=WORLD_COLUMNS=80
+WORLD_ROWS=WORLD_COLUMNS=120
 WORLD_ZONE_SIZE=256
-WORLD_ORIGIN_X=WORLD_ORIGIN_Z=-10240
-WORLD_REVISION=7
+WORLD_ORIGIN_X=WORLD_ORIGIN_Z=-15360
+WORLD_REVISION=9
 RAIL_CITIES=tuple(range(8))
 LABELS = ['ช่างกลริมน้ำ','เทคนิคตะวันตก','ช่างศิลป์เยาวราช','บูรพายานยนต์']
 data.update(
@@ -1277,17 +1217,15 @@ data.update(
         'maxX': WORLD_ORIGIN_X + WORLD_COLUMNS * WORLD_ZONE_SIZE,
         'maxZ': WORLD_ORIGIN_Z + WORLD_ROWS * WORLD_ZONE_SIZE,
         'revision': WORLD_REVISION,
-        'roadGrid': {'spacing':64,'offsetX':32,'offsetZ':32},
-        'roadKeepoutHalfWidth': 5.25,
-        'roadClearanceSkips': 0,
+        'roadGrid': {'spacing':64,'offsetX':0,'offsetZ':0},
         'railCities': list(RAIL_CITIES),
-        'islands': [{'id':i,'cell':[v[0],v[1]],'radii':[v[2],v[3]],'phase':v[4]}
+        'islands': [{'id':i,'cell':[v[0]+20,v[1]+20],'radii':[v[2],v[3]],'phase':v[4]}
                     for i,v in enumerate(ISLANDS)],
     }
 )
 
 
-data.update(size=80,rail=[],spawns=[],gates=[],courses=[])
+data.update(size=120,rail=[],spawns=[],gates=[],courses=[])
 def variant(source,name,colors):
     model(name)
     for shape,mat,x,y,z,w,h,d,a,b,c,e in prefabs[source]:
@@ -1394,25 +1332,51 @@ def fleet():
         for j in range(3):
             trim('gold',s*.718,.872+j*.147,-.729,.071,.061,.718)
 
-    # Dedicated game fleet variants for city services and job routes.
-    variant('taxi','police_car',{'yellow':'cream','teal':'navy','lamp':'red'})
-    trim('neon',0,1.78,-.18,1.12,.18,.28)
-    for side in [-1,1]:
-        orb('blue' if side < 0 else 'neon',side*.43,1.86,-.18,.24,.12,.22)
-        trim('cream',side*.98,.78,.1,.045,.24,2.8)
-    variant('taxi','ambulance',{'yellow':'cream','teal':'cream','lamp':'neon'})
-    for side in [-1,1]:
-        trim('neon',side*.97,1.25,-.05,.055,.48,1.22)
-        trim('red',side*.96,1.7,-.12,.06,.16,.56)
-        orb('lamp',side*.42,1.85,-.16,.23,.1,.2)
-    trim('red',0,1.41,1.44,.84,.29,.08)
-    variant('pickup','delivery_van',{'teal':'cream','yellow':'blue','lamp':'lamp'})
-    part('pad','blue',0,1.2,-.48,1.72,.95,2.25)
-    trim('cream',0,1.38,-.48,1.42,.15,.05)
-    variant('pickup','tow_truck',{'teal':'navy','yellow':'yellow','lamp':'lamp'})
-    line('steel',(0,1.36,-1.2),(0,2.25,-2.25),.095)
-    line('yellow',(-.62,2.25,-2.25),(.62,2.25,-2.25),.09)
-    trim('steel',0,2.25,-2.25,1.25,.11,.11)
+
+def boulevard():
+    global current
+    model('teak_seat')
+    for j in range(5):
+        trim('wood',0,.47,.127*j-.254,2.12,.071,.113)
+    for j in range(3):
+        trim('wood',0,.64+.149*j,-.26-.025*j,2.12,.129,.065,-.15)
+    for x in [-.86,.86]:
+        line('steel',(x,0,-.13),(x,1,-.32),.071)
+        line('steel',(x,0,.21),(x,.68,.16),.071)
+        trim('silver',x,.68,-.05,.083,.069,.52)
+        trim('steel',x,.41,0,.095,.066,.61)
+    model('skyline')
+    # A separate tower with curtain walls and staggered mechanical penthouse.
+    for j in range(3):
+        w=13-j*2
+        y=j*15
+        for a in [-1,1]:
+            trim('glass',0,y+7.5,a*w*.5,w,15,.18)
+            trim('glass',a*w*.5,y+7.5,0,.18,15,w)
+        for i in range(5):
+            trim('steelblue',0,y+3*i,0,w+.49,.36,w+.49)
+        trim('cream',0,y+14.9,0,w+.5,.4,w+.5)
+    trim('tube',0,45.27,0,8.72,.28,8.72)
+    part('rod','silver',0,48,0,.16,6,.16)
+    orb('neon',0,51,0,.32,.32,.32)
+    for key in ['sedan','sport','sports_car','pickup','pickup_truck','taxi','patrol','thai_pickup']:
+        current=key
+        for side in [-1,1]:
+            trim('steel',side*.974,.365,0,.077,.106,1.75)
+            trim('silver',side*.977,.798,.28,.042,.062,.21)
+            for z in [-1.28,1.28]:
+                for j in range(5):
+                    a=j*pi*.4
+                    part('rim','gold',side*1.006,.368+.098*cos(a),z+.098*sin(a),.031,.024,.031,0,0,pi/2)
+        if key in ['sport','taxi','patrol','sedan']:
+            for i in range(5):
+                trim('steel',0,.484+.046*i,2.303,1.13,.024,.055)
+            trim('yellow',0,.485,-2.307,.435,.152,.06)
+    for key in ['racer','runner','scooter','moped']:
+        current=key
+        for side in [-1,1]:
+            line('steel',(side*.18,.32,-.82),(side*.25,.47,-.33),.122)
+            orb('lamp',side*.234,.874,.406,.072,.071,.106)
 
 
 def interiors():
@@ -1541,30 +1505,6 @@ def infrastructure():
             trim('cream' if k>1 else 'yellow',s*(.111 if k==1 else k),.01,0,.111,.027,54)
         for j in range(9):
             trim('pearl',s*2.476,.012,(j-4)*6,.128,.026,2.927)
-
-    # A physically separate elevated expressway system. The ramps rise from the
-    # road datum to the viaduct deck; all ordinary town streets remain at y=0.
-    model('highway_deck')
-    part('slab','asphalt',0,6.45,0,11.6,.42,64.0)
-    for side in [-1,1]:
-        trim('sandstone',side*5.57,6.84,0,.34,.76,64)
-        trim('steel',side*5.38,7.62,0,.16,1.55,64)
-        for z in [-24,-8,8,24]:
-            part('rod','silver',side*5.38,7.62,z,.18,.18,.18)
-        for z in [-20,20]:
-            part('rod','concrete',side*4.45,3.18,z,.68,6.36,.68)
-    for z in [-28,28]:
-        trim('yellow',0,6.69,z,10.9,.055,.22)
-
-    model('highway_ramp_up')
-    part('slab','asphalt',0,3.225,0,11.6,.42,64.0,rx=-.101)
-    for side in [-1,1]:
-        trim('sandstone',side*5.57,3.62,0,.34,.76,64,rx=-.101)
-        trim('steel',side*5.38,4.36,0,.16,1.45,64,rx=-.101)
-        for z in [-28,28]:
-            top=3.225 + .101*z
-            part('rod','concrete',side*4.45,top*.5,z,.66,top,.66)
-    trim('yellow',0,3.48,0,10.9,.055,.22,rx=-.101)
     for name,w,f,color,accent,style in [('mart',11,1,'pearl','teal','store'),
               ('dojo',10,2,'navy','red','thai'),('loft',11,4,'jade','navy','tower'),
               ('arcade',11,3,'ochre','china','china'),('depot',11,1,'mortar','blue','garage')]:
@@ -1702,32 +1642,18 @@ def district(x,z):
             coast += .045*math.sin(2*a+phase)
         if math.sqrt(dx*dx+dz*dz) <= coast:
             return city
+    # Outer districts with causeways to the existing eight centres.
+    for n,cx,cz,rx,rz in [(4,-7,38,12,9),(3,85,38,12,11),(7,39,-9,8,9),(5,22,84,9,12),(6,56,84,12,12)]:
+        if ((x-cx)/rx)**2+((z-cz)/rz)**2<=1: return n
     return -1
 
 
-def tile_group(name, protect_roads=False):
+def tile_group(name):
     groups[name]=bpy.data.groups.new(name)
     data['tiles'][name]=[]
     def add(key,x,z,r=0,s=1,sign='',solid=0):
-        # The normal road grid is a 64m lattice with 10.5m reserved corridors.
-        # Filter anchored building prefabs before they enter the tile or Blender group.
-        if protect_roads and key in data['anchors']:
-            anchor=data['anchors'][key]
-            local_x=anchor[1]*.5*s
-            local_z=anchor[0]*.5*s
-            c=abs(cos(r))
-            q=abs(sin(r))
-            half_x=c*local_x+q*local_z
-            half_z=q*local_x+c*local_z
-            road_lines=(-160,-96,-32,32)
-            overlap_x=any(abs(x-line)<half_x+5.25 for line in road_lines)
-            overlap_z=any(abs(z-line)<half_z+5.25 for line in road_lines)
-            if overlap_x or overlap_z:
-                data['world']['roadClearanceSkips']+=1
-                return False
         data['tiles'][name].append([key,x,z,r,s,sign,solid])
         instance(key,name,x,0,z,r,s)
-        return True
     return add
 
 
@@ -1742,29 +1668,34 @@ def coast(name,bridge):
             add('viaduct',-32,ix)
 
 
-def tile(name,town,center=False,rural=False,variation=0,river=False,highway_access=False):
-    add=tile_group(name,True)
+def tile(name,town,center=False,rural=False,variation=0,river=False):
+    add=tile_group(name)
     canal=(center and town in (0,5)) or river
     market=[('mart','7-ELEVEN'),('dojo','ยิม • IRON'),('arcade','คลังอุปกรณ์'),
             ('garage','อู่ช่างกล'),('inn','ครัวบ้านเรา'),('loft','ห้องพัก'),
             ('depot','โชว์รูม'),('hall','ร้านทอง'),('mini','แฟชั่น'),('dojo','สกิล'),
             ('loft','บ้าน'),('hall','ธนาคาร'),('garage','รับซื้อรถ'),('arcade','ห้าง')]
+    more=['ร้านอุปกรณ์ตกปลา','ร้านขายยา','ร้านเฟอร์นิเจอร์','ร้านอาหารหรู','ร้านเกม','ตลาดสด','ร้านตัดผม','ร้านเสื้อผ้า','ร้านอุปกรณ์','คาเฟ่','ห้องเช่า','ร้านซ่อมรถ']
     for iz in range(-2,2):
         for ix in range(-2,2):
             x,z=ix*64,iz*64
+            for side in (-1,1):
+                add('footpath',x+24.5*side,z,0 if side<0 else pi)
+                if not (canal and ix==0): add('footpath',x,z+24.5*side,pi/2 if side>0 else -pi/2)
+            if not center and not river:
+                if rural and ix!=0:
+                    add('rural_wood_house' if iz%2 else 'suburban_villa',x+11,z+9,pi/2,.77,'บ้าน')
+                    add('arcade120_'+str(town),x-15,z-9,-pi/2,.86,more[(ix+iz+variation)%12])
+                elif (ix+iz+variation)%4==0 and (ix*3+iz+variation+town)%4!=1 and (ix,iz)!=(1,-2):
+                    add('parklet',x,z,0,1)
+                    add('cat' if ix%2 else 'dog',x+2,z+2)
+                elif not rural and (ix*3+iz+variation+town)%4!=1 and (ix,iz)!=(1,-2):
+                    add('arcade120_'+str(town),x,z+16,0,1,more[(ix*4+iz+variation+town)%12])
             open_square=center and iz==0 and ix==0
             water=canal and ix==0
             add('junction',x-32,z-32)
-            if highway_access and ix==1 and iz in (-1,0,1):
-                if iz==-1:
-                    add('highway_ramp_up',x-32,z)
-                elif iz==0:
-                    add('highway_deck',x-32,z)
-                else:
-                    add('highway_ramp_up',x-32,z,pi)
-            else:
-                add('road',x-32,z)
-            add('road',x,z-32,pi/2)
+            add('road' if ix else 'express',x-32,z)
+            add('road' if iz else 'express',x,z-32,pi/2)
             add('riverwalk' if water else 'field' if rural else 'square',x,z)
             if water:
                 add('canal',x,z)
@@ -1773,19 +1704,17 @@ def tile(name,town,center=False,rural=False,variation=0,river=False,highway_acce
                 if town==5:
                     add('boat',x+6,z-10,0,.89)
             if not rural or open_square:
+                add('firebox',x-25.85,z+5,0,1,'',.17)
+                if (ix+iz)%3==0: add('signal',x+25.8,z-25.8,pi)
                 add('utility',x-26.41,z-21,0,1,'',.22)
                 add('lamp',x-25.87,z-8,0,1,'ซอย  {}'.format(11+iz+ix*4),.18)
             if center and ix==-1 and iz==0:
-                # Keep the campus facade behind the reserved street edge.
-                # The previous x+17 anchor intersected the west road keepout
-                # after its 90-degree rotation; x+12 clears it while retaining
-                # the existing portico/crossing layout.
-                add('college',x+12,z,pi/2,1,LABELS[town%4])
+                add('college',x+17,z,pi/2,1,LABELS[town%4])
                 add('portico',x+25.36,z,pi/2,1,'วิทยาลัยเทคนิค ริเวอร์ไซด์' if town==0 else LABELS[town%4])
                 add('crossing',x+32,z,pi/2)
                 add('skygarden',x-15,z-10,pi/2,.83+town*.043)
-                add('tree',x+24,z+12.16,0,.83,'',.71)
-                add('tree',x+24,z-12.16,0,.94,'',.71)
+                add('tree',x+21.7,z+12.16,0,.83,'',.71)
+                add('tree',x+21.7,z-12.16,0,.94,'',.71)
                 add('dojo',x+18,z-19,pi/2,1,'ยิม • IRON')
                 add('mart',x+18,z+19,pi/2,1,'7-ELEVEN')
             elif not water and not open_square and (not rural or ix==0):
@@ -1798,6 +1727,11 @@ def tile(name,town,center=False,rural=False,variation=0,river=False,highway_acce
                     continue
                 for j in range(4):
                     k,sign=market[(start+j)%len(market)]
+                    if center and ix==1 and iz==-1:
+                        sign=['ร้านตัดผม','ร้านเกม','ร้านเพชร','สวนชุมชน'][j]
+                    if center and ix==-2 and iz==-2 and j<2:
+                        sign=['เรือนจำ','ค่ายทหาร'][j]
+                        k=['remand','army_post'][j]
                     if not center and j==2:
                         sign='กาแฟสด' if variation==1 else sign
                         k=['riverside_market','western_campus','chinatown_shophouse','industrial_warehouse','rural_wood_house','riverside_stilt_house','suburban_villa','fishing_harbor_hall'][town]
@@ -1806,17 +1740,20 @@ def tile(name,town,center=False,rural=False,variation=0,river=False,highway_acce
                 if not rural:
                     add(['hall','garage','inn','loft','arcade','tower','dojo','depot'][town],x-16,z-9,-pi/2,1,'ครัวบ้านเรา')
                     add('loft' if town%2 else 'mini',x-16,z+11,-pi/2,1,'แฟชั่น')
-                    # Fill selected inner-city plots with compact low-rise shops.
-                    # The placement sits between existing rows and clear of the 64m road grid.
-                    if variation==0 and ix in (-1,0) and iz in (-1,1):
-                        add('urban_infill_shop',x+2,z+(20 if iz>0 else -20),0,.65,'ร้านค้าชุมชน')
             elif water:
                 for j in range(-1,2):
                     add(['hall','mini','inn'][j+1],x+20,z+j*15,-pi/2,.9,['ร้านทอง','แฟชั่น','ครัวบ้านเรา'][j+1])
             for j in range(3 if not rural else 6):
                 tx=(-16 if water or open_square else -24) if not rural else rand.uniform(-18,15)
                 add('tree',x+tx,z-21+j*(16 if not rural else 8),rand.random()*pi,.81+.33*rand.random(),'',.72)
+            if not rural and not center and not water and (ix*3+iz+variation+town)%4==1:
+                add('skyline',x,z+4,0,.71+rand.random()*.57,'',7)
             if open_square:
+                add('gacha_machine',-17,12,-pi/2,.78,'กาชาปอง',.5)
+                add('slot_machine',-17,14,-pi/2,.78,'อาร์เคด',.5)
+                add('cat',-18,5)
+                add('dog',-20,10)
+                add('teak_seat',-15.8,7.3,-pi/2,1,'ม้านั่งริมน้ำ')
                 add(LANDMARKS[town],-20,-21,0,1,'',2.61)
                 add('mascot',-17,-10,0,.76,'',.38)
                 add('staff_kiosk',-23,16,pi/2,.54,'WELCOME')
@@ -1839,8 +1776,8 @@ def tile(name,town,center=False,rural=False,variation=0,river=False,highway_acce
                 add('skywalk',x-32,z)
             if center and ix==1 and iz==0:
                 add('police_hq',x+2,z-12,-pi/2,.75,'สถานีตำรวจ')
-                add('school_main_building',x+2,z+6,-pi/2,.68,'โรงพยาบาล')
-                add('ad',x+5,z+18,-pi/2,1,'เรียนช่างกล • สร้างอนาคต')
+                add('clinic',x+2,z+6,-pi/2,.68,'โรงพยาบาล')
+                add('ad',x+5,z+18,-pi/2,1,'RIVERSIDE BANK • ธนาคารริมน้ำ')
             if rural and ix==1 and town==5:
                 add('cliff',x,z,0,1.64,'',8)
 
@@ -1848,16 +1785,31 @@ def tile(name,town,center=False,rural=False,variation=0,river=False,highway_acce
 def train_routes():
     # Routes share track pieces. Every node uses world coordinates at rail centre.
     segments=set()
+    data['legs']=[]
+    data['stairsOffset']=7.2
+    data['lines']=[]
     for n,(x,z) in enumerate(data['sites']):
         a,b=x-12,z-4
-        stops=[[a,b],[a,b-512],[a+512,b-512],[a+512,b]]
+        # Cross-town and south-west branch, all bends above junctions.
+        bend=96+64*(n%3)
+        stops=[[a,b],[a,b-512],[a+512,b-512],[a+512,b],[a-256,b+256],[a-512,b+128]]
         data['rail'].append(stops)
         data['spawns'].append([[x,z],[x+512,z],[x,z-512]])
-        for i,start in enumerate(stops):
-            end=stops[(i+1)%4]
-            for j in range(16):
-                segments.add((int(start[0]+(end[0]-start[0])*(j+.5)/16),
-                              int(start[1]+(end[1]-start[1])*(j+.5)/16),start[1]==end[1]))
+        data['lines'].append([[0,1,2,3],[0,4,5]])
+        legs=[]
+        paths=[[stops[0],stops[1]],
+               [stops[1],[a,b-512-bend],[a+512,b-512-bend],stops[2]],
+               [stops[2],stops[3]],
+               [stops[0],[a,b+bend],[a-256,b+bend],stops[4]],
+               [stops[4],[a-256,b+352],[a-512,b+352],stops[5]]]
+        for linepath in paths:
+            legs.append(linepath)
+            for left,right in zip(linepath,linepath[1:]):
+                count=int((abs(right[0]-left[0])+abs(right[1]-left[1]))/32)
+                for j in range(count):
+                    segments.add((int(left[0]+(right[0]-left[0])*(j+.5)/count),
+                                  int(left[1]+(right[1]-left[1])*(j+.5)/count),left[1]==right[1]))
+        data['legs'].append(legs)
     data['express']=[]
     for n in range(7):
         a,b=data['rail'][n][0]
@@ -1867,7 +1819,7 @@ def train_routes():
         elif a==c:
             path=[[a,b],[c,d]]
         else:
-            path=[[a,b],[a,d],[c,d]]
+            path=[[a,b],[a,d-32],[c,d-32],[c,d]]
         data['express'].append(path)
         for start,end in zip(path,path[1:]):
             length=int((abs(end[0]-start[0])+abs(end[1]-start[1]))/32)
@@ -1884,12 +1836,13 @@ def theme_park_tile(name):
     def place(key,x,z,r=0,scale=1,sign='',solid=0):
         placements.append([key,x,z,r,scale,sign,solid])
         instance(key,name,x,0,z,r,scale)
-    place('field',0,0,0,4,'',0)
+    place('field',-32,-32,0,4.745,'',0)
     place('road',-32,0,0,1,'',0)
     place('road',32,0,pi/2,1,'',0)
     place('park_gate',0,-82,0,1,'WONDER ISLAND • สวนสนุก',.2)
     place('ferris_wheel',-62,-5,0,1,'ชิงช้าสวรรค์',.1)
     place('roller_coaster',55,-12,0,1,'รถไฟเหาะ',.1)
+    place('kart',-23,42,0,1,'โกคาร์ท',.1)
     place('carousel',0,70,0,1,'ม้าหมุน',.1)
     place('park_board',0,-42,0,1,'แผนที่สวนสนุก',.1)
     for x in (-105,-70,-35,35,70,105):
@@ -1990,7 +1943,7 @@ def civic_tile(name,key,sign):
         for iz in range(-2,2):
             x,z=ix*64,iz*64
             add('junction',x-32,z-32)
-            add('road',x-32,z)
+            add('express',x-32,z)
             add('road',x,z-32,pi/2)
             add('field',x,z)
             if ix==iz==0:
@@ -2013,9 +1966,9 @@ def corridors():
                 break
             x+=int(dx>x)-int(dx<x)
             z+=int(dz>z)-int(dz<z)
-    for z,lo,hi in [(16,21,57),(38,12,66),(63,22,56)]:
+    for z,lo,hi in [(16,21,57),(38,-7,85),(63,22,56)]:
         run((lo,z),(hi,z),1)
-    for x,lo,hi in [(39,5,63),(31,16,38),(21,16,38),(57,16,38),(22,38,63),(56,38,63)]:
+    for x,lo,hi in [(39,-9,63),(31,16,38),(21,16,38),(57,16,38),(22,38,84),(56,38,84)]:
         run((x,lo),(x,hi),2)
     # Build inter-island toll entries from island/sea boundaries. One gate per crossing.
     for (gx,gz),axis in sorted(segments.items()):
@@ -2040,20 +1993,268 @@ def corridors():
     return segments
 
 
+def nightline():
+    global current
+    # Open cabins. Window openings, pillars and roof rails replace opaque inserts.
+    for key in ('taxi','sport','patrol','sedan','pickup'):
+        current=key
+        for ob in list(groups[key].objects):
+            if ob.data==mesh_bank['cabin']:
+                groups[key].objects.unlink(ob)
+        prefabs[key][:]=[p for p in prefabs[key] if p[0]!='cabin']
+        high=key=='pickup'
+        top=1.9 if high else 1.59
+        dz=.42 if high else -.12
+        color={'sport':'red','patrol':'navy','taxi':'yellow','sedan':'steelblue','pickup':'silver'}[key]
+        if key in ('sedan','pickup'):
+            trim(color,0,top,dz,1.51,.11,1.79)
+        for s in [-1,1]:
+            for front in [-1,1]:
+                line(color,(s*.88,.94,dz+front*(1.13 if high else 1.45)),(s*.68,top,dz+front*.83),.088)
+                trim('silver',s*.94,.88,dz+front*.43,.045,.043,.22)
+            line('black',(s*.87,.89,dz-.19),(s*.69,top,dz-.19),.097)
+            trim('steel',s*.88,.94,dz,.074,.066,2.36)
+            trim('rubber',s*.71,top-.03,dz,.061,.066,1.75)
+            trim('neon',s*.62,.77,-2.21,.43,.055,.08)
+        trim('black',0,1.01,dz+.76,1.53,.14,.29)
+    # Every stream tile can use the same inexpensive linked street furniture.
+    facade('clinic',19,4,'tilewhite','teal','tower')
+    trim('gymred',0,12.4,5.7,3,.91,.18)
+    trim('gymred',0,12.4,5.69,.91,3,.18)
+    facade('remand',12,2,'mortar','navy','garage')
+    for j in range(-9,10):
+        trim('steel',j*.54,5.38,5.08,.071,2.29,.09)
+    model('cell_gate')
+    for j in range(-14,15):
+        trim('steel',j*.32,2,0,.075,4,.08)
+    for y in (.16,1.42,3.88):
+        trim('silver',0,y,0,9.36,.11,.13)
+    model('kart')
+    part('pad','red',0,.26,0,1.13,.16,1.86)
+    part('pad','rubber',0,.47,-.27,.61,.51,.36,-.31)
+    part('bodywork','yellow',0,.38,.63,1.02,.27,.72)
+    line('steel',(0,.3,.49),(0,.74,.23),.051)
+    part('rim','black',0,.75,.22,.31,.07,.31,1.17)
+    for a in [-1,1]:
+        for b in [-1,1]:
+            part('rim','rubber',a*.56,.19,b*.61,.38,.23,.38,0,0,pi/2)
+            part('rim','silver',a*.56,.19,b*.61,.18,.25,.18,0,0,pi/2)
+    model('underpass')
+    for s in (-1,1):
+        trim('mortar',s*5.13,2.75,0,.38,5.5,49)
+        trim('yellow',s*4.90,.75,0,.05,.17,49)
+        for j in range(-3,4):
+            trim('tube',s*3.4,5.18,j*7,.21,.11,4)
+            trim('steel',s*4.86,2.76,j*7,.18,5.5,.56)
+    trim('mortar',0,5.56,0,10.73,.56,49)
+    for rise in (0,1,-1):
+        model('deck'+str(rise))
+        def deck(mat,x,y,z,w,h,d):
+            part('slab',mat,x,y+rise*z/8,z,w,h,d*math.sqrt(1+(rise/8)**2),-math.atan(rise/8))
+        deck('asphalt',0,-.21,0,10,.42,64.04)
+        for s in [-1,1]:
+            deck('cream',s*4.92,.28,0,.18,.56,64)
+            deck('yellow',s*.08,.03,0,.064,.022,64)
+            for j in range(8):
+                deck('pearl',s*2.49,.025,j*8-28,.12,.022,3.6)
+        if not rise:
+            for s in (-1,1):
+                trim('mortar',s*4.82,-4,13,.37,8,.89)
+                trim('tube',s*4.78,-.42,0,.09,.11,62)
+    model('ring_corner')
+    trim('asphalt',0,-.21,0,10,.42,10)
+    model('garden_spire')
+    for j in range(6):
+        w=10-.83*j
+        for s in [-1,1]:
+            trim('glass',s*w/2,j*7+3.5,0,.12,7,w)
+            trim('glass',0,j*7+3.5,s*w/2,w,7,.12)
+            trim('gold',s*w/2,j*7+3.5,s*w/2,.23,7,.23)
+        trim('cream',0,j*7+6.9,0,w+1,.27,w+1)
+        trim('tube' if j%2 else 'neon',0,j*7+6.63,0,w+.27,.09,w+.27)
+        for i in range(3):
+            orb('moss',-w*.36+i*w*.36,j*7+7.11,w*.49,1.3,.74,.77)
+    part('rod','silver',0,45,0,.17,6,.17)
+    orb('neon',0,48,0,.29,.29,.29)
+    current='train'
+    for s in [-1,1]:
+        for z in (-5.8,-.95,3.9):
+            trim('yellow',s*1.469,.35,z,.053,.078,1.51)
+        for z in (-6.4,-5.2,5.2,6.4):
+            part('rim','steel',s*.91,.09,z,.57,.21,.57,0,0,pi/2)
+        trim('blue',s*1.446,2.91,0,.046,.085,15.45)
+        trim('tube',s*1.431,3.25,0,.061,.046,15.3)
+
+
+def urban_assets():
+    global current
+    model('footpath')
+    part('slab','concrete',0,-.036,0,4.9,.13,54)
+    for j in range(18):
+        trim('pearl' if j%2 else 'red',-2.32,.075,3*j-25.5,.23,.15,2.99)
+        trim('steel',0,.032,3*j-27,4.51,.008,.025)
+    for z in (-18,18):
+        trim('black',-1.9,.038,z,.5,.026,.98)
+        for n in range(9):
+            trim('steel',-1.9,.058,z+n*.1-.4,.47,.032,.038)
+    model('firebox')
+    part('rod','red',0,.54,0,.32,1.06,.32)
+    orb('red',0,1.058,0,.32,.18,.32)
+    trim('steel',0,1.19,0,.27,.1,.105)
+    trim('cream',0,.62,.156,.18,.22,.021)
+    line('black',(.13,1.1,0),(.21,.26,0),.051)
+    model('parklet')
+    part('slab','grass',0,.05,0,9,.15,17)
+    for z in (-6,6):
+        trim('wood',0,.48,z,4,.13,.61)
+        for x in (-1.7,1.7):
+            trim('steel',x,.25,z,.1,.5,.43)
+            orb('fern',x,.81,z*.65,2.15,1.6,1.97)
+    for animal in ('cat','dog'):
+        model(animal)
+        cat=animal=='cat'
+        coat='ochre' if cat else 'wood'
+        orb(coat,0,.35,0,.31,.34,.69)
+        orb(coat,0,.56,.32,.34,.35,.34)
+        orb('cream',0,.515,.477,.21,.15,.14 if cat else .24)
+        line(coat,(0,.37,-.26),(0,.69,-.52),.053)
+        for side in (-1,1):
+            orb('black',side*.069,.603,.469,.04,.05,.042)
+            part('tuft',coat,side*.12,.72 if cat else .54,.318,.105,.215,.115)
+            for leg in (-1,1):
+                part('rod',coat,side*.102,.16,leg*.21,.081,.31,.094)
+    for i in range(4):
+        model('fish'+str(i))
+        col=['gold','teal','red','silver'][i]
+        orb(col,0,0,0,.16,.24,.53)
+        orb(col,0,0,-.28,.06,.31,.135)
+        for side in (-1,1):
+            orb('black',.055*side,.04,.15,.042,.042,.042)
+    for key,color,kind in [('rescue120','red',0),('waste120','jade',1),('cargo120','navy',2),('tow120','yellow',3),('medic120','pearl',4),('army120','moss',5)]:
+        variant('pickup',key,{'steelblue':color,'blue':color,'yellow':color,'silver':color})
+        if kind!=3:
+            trim(color,0,1.55,-1.24,1.92,1.34,1.98)
+            for k in (-1,1):
+                trim('tube',k*.966,1.25,-1.24,.032,.105,1.96)
+                for j in range(4):
+                    trim('steel',k*.97,1.65,-1.95+j*.461,.042,1.06,.06)
+                if kind==4:
+                    trim('red',k*.996,1.74,-1.2,.05,.61,.21)
+                    trim('red',k*.996,1.74,-1.2,.055,.21,.61)
+            if kind==0:
+                for k in (-1,1): trim('silver',k*.33,2.32,-.6,.075,.11,3.35)
+                for j in range(9): trim('silver',0,2.32,-2+j*.35,.68,.061,.05)
+        else:
+            line('steel',(0,.71,-.42),(0,2.24,-2.23),.204)
+            line('black',(0,2.24,-2.23),(0,.66,-2.23),.053)
+        if kind in (0,3,4):
+            trim('lamp',0,2,1,1.16,.15,.21)
+    for i in range(8):
+        col=['teal','wood','china','steelblue','jade','ochre','purple','navy'][i]
+        w=8.6+.43*i
+        storefront('arcade120_'+str(i),'tilewhite',col,w,5.55+i%3,8.4)
+        for k in (-1,1):
+            for j in range(5):
+                trim(col,k*(1.55+j*.51),2.02,4.25,.06,3.81,.2)
+            trim('gold',k*1.1,1.32,4.41,.07,.8,.06)
+            trim('wood',k*2.51,.45,4.54,2,.77,.53)
+            for j in range(4): orb('fern',k*(1.8+j*.48),.91,4.54,.59,.63,.48)
+        for j in range(12):
+            trim('pearl' if j%2 else col,(j-5.5)*w/12,3.85,4.69,w/12,.12,1.42,.21)
+        trim('neon',0,3.65,5.34,w,.075,.06)
+        for k in range(2):
+            trim('steel',k*1.8-1,6.01+i%3,-1.1,1.5,.93,1.23)
+    for i in range(3):
+        model('pulse_prop'+str(i))
+        col=['navy','china','teal'][i]
+        d=.42+i*.18
+        part('pad',col,0,0,d*.32,.135,.16,d)
+        trim('rubber',0,-.132,0,.092,.216,.124,-.2)
+        trim('steel',0,.102,d*.26,.112,.042,d*.7)
+        for k in (-1,1):
+            trim('neon',k*.069,0,d*.42,.014,.039,d*.52)
+            for j in range(3+i):
+                trim('silver',k*.072,.023,j*.04,.014,.093,.014,.23)
+        orb('tube',0,0,d*.82,.091,.096,.06)
+    model('uniform_skirt')
+    for j in range(20):
+        a=j*pi/10
+        trim('navy',.192*sin(a),-.16,.147*cos(a),.077,.355,.033,-.19,a,0)
+    model('timber_bundle')
+    for j in range(3):
+        part('rod','wood',0,.09 if j==2 else 0,0 if j==2 else j*.14-.07,.14,1.15,.14,0,0,pi/2)
+    for j in (-.33,.33): trim('gold',j,.034,0,.046,.275,.31)
+    for i in range(4):
+        current='room'+str(i)
+        trim('cream',0,4.1,0,12.24,.24,10.14)
+        trim('navy',0,3.61,4.94,12,.81,.18)
+        trim('tube',0,3.05,4.79,1.84,.09,.085)
+    model('slip')
+    for mat,x,y,w,h in [('asphalt',0,-.21,7,.42),('yellow',0,.01,.09,.02),('pearl',3.39,.23,.22,.49),('pearl',-3.39,.23,.22,.49)]:
+        part('slab',mat,x,y,0,w,h,64.5,-math.atan(.125))
+    model('merge')
+    trim('asphalt',0,-.212,0,8,.423,37)
+    for k in (-1,1):
+        trim('yellow',3.54*k,.011,0,.12,.023,32)
+    model('cap120')
+    trim('asphalt',0,-.212,0,9,.423,9)
+    current='deck0'
+    for k in (-1,1):
+        trim('mortar',k*5.83,-8,13,.64,16,.84)
+        trim('mortar',0,-.82,13,12.1,.79,.94)
+
+
+def ring_road():
+    data['ring']=[]
+    x,z=data['rail'][0][0]
+    z-=32
+    data['ringCenter']=[x,z]
+    def put(key,u,y,v,r=0):
+        data['ring'].append([key,x+u,y,z+v,r])
+        instance(key,None,x+u,y,z+v,r)
+    for side in (-1,1):
+        for j in range(-5,5):
+            u=(j+.5)*64
+            put('deck0',u,16.06,side*320,pi/2)
+            put('deck0',side*320,16.06,u)
+        for s in (-1,1): put('ring_corner',side*320,16.06,320*s)
+        # A dedicated pair of slip roads. Both start at a city street.
+        for j in range(2):
+            put('slip',side*(32+j*64),4.06+j*8,side*352,side*pi/2)
+        put('cap120',side*128,16.06,side*352)
+        put('merge',side*128,16.06,side*336)
+    put('underpass',128,0,96)
+
+
+def reserve(name,x,z):
+    # Strip only ground lots in the two access lanes, retaining the street grid.
+    rx,rz=data['ringCenter']
+    def lane(a,b):
+        return any(-10<(a+x-rx)*side<139 and abs(b+z-rz-side*352)<10 for side in (-1,1))
+    if not lane(0,0) and not any(lane(a,b) for k,a,b,*_ in data['tiles'][name]): return name
+    key='approach_{}_{}'.format(x,z)
+    put=tile_group(key)
+    for row in data['tiles'][name]:
+        if row[0] in ('square','road','express','junction','field','footpath','canal','riverwalk') or not lane(row[1],row[2]):
+            put(*row)
+    return key
+
+
 def world():
-    print('Building 20x20 districts',flush=True)
+    print('Building 120x120 zones',flush=True)
     for i,(gx,gz) in enumerate(SITES):
         data['sites'].append([(gx-40)*256+140,(gz-40)*256+164])
         tile('main{}'.format(i),i,True)
         for v in range(3):
             tile('zone{}v{}'.format(i,v),i,False,i in (4,5),v,False)
-        if i in (0,5):
+        if i in range(8):
             tile('river{}v0'.format(i),i,False,False,0,True)
     for n,j in [('water',0),('bridgeX',1),('bridgeZ',2),('bridgeCross',3)]:
         coast(n,j)
     train_routes()
     for ob in list(scene.objects):
         scene.objects.unlink(ob)
+    ring_road()
     segments=corridors()
     for j,g in enumerate(data['gates']):
         instance('toll',None,g[0],0,g[1],pi/2 if g[2]==1 else 0)
@@ -2064,22 +2265,19 @@ def world():
         special[x+1,z+1]='themepark{}'.format(idx)
     for label,key,title in [('sports','sport_park','สนามกีฬา'),('airport','aircraft','สนามบินริเวอร์ไซด์')]:
         civic_tile(label,key,title)
-    # One dedicated Riverside interchange zone: feeder street -> rising ramp ->
-    # raised deck -> descending ramp. Its ramp occupies a separate street leg,
-    # not the ground-level main road.
-    tile('highway0',0,False,False,0,False,True)
-    special[SITES[0][0]+1,SITES[0][1]]='highway0'
     special[40,37]='sports'
     special[66,37]='airport'
-    # 400 editable district groups, each containing 16 streaming cells.
-    data['world'].update(districtColumns=20,districtRows=20,cellsPerAxis=4)
+    # 900 linked districts of sixteen cells each.
+    data['world'].update(districtColumns=30,districtRows=30,cellsPerAxis=4)
     data['districts']=[]
-    for j in range(400):
-        key='D{:02d}_{:02d}'.format(j%20,j//20)
+    for j in range(900):
+        key='D{:02d}_{:02d}'.format(j%30,j//30)
         groups[key]=bpy.data.groups.new(key)
         data['districts'].append(dict(name=key,cells=[]))
-    for gz in range(80):
-        for gx in range(80):
+    data['infill']={}
+    for gz in range(-20,100):
+        if gz%10==0: print('Row',gz+20,flush=True)
+        for gx in range(-20,100):
             site=district(gx,gz)
             x,z=(gx-40)*256+160,(gz-40)*256+160
             if site<0:
@@ -2088,22 +2286,43 @@ def world():
             else:
                 sx,sz=SITES[site]
                 name='main{}'.format(site) if (gx-sx,gz-sz) in [(0,0),(2,0),(0,-2)] else 'zone{}v{}'.format(site,(gx*7+gz*11)%3)
-                if site in (0,5) and gx==sx and not name.startswith('main'):
+                if (gx==sx and site in (0,5) or gx-sx in (-3,3)) and not name.startswith('main'):
                     name='river{}v0'.format(site)
                 if gx==39 and 35<=gz<38:
                     name='main{}'.format(38-gz)
                 name=special.get((gx,gz),name)
-            block=data['districts'][(gz//4)*20+gx//4]
+            name=reserve(name,x,z)
+            block=data['districts'][((gz+20)//4)*30+(gx+20)//4]
             block['cells'].append(len(data['zones']))
             instance(name,block['name'],x,0,z)
+            if name.startswith('zone'):
+                rng=random.Random(279+(gz+20)*120+gx+20)
+                options=[(a,b) for a in range(-2,2) for b in range(-2,2)
+                         if (a,b)!=(1,-2) and not any(k=='skyline' and dx==64*a and dz==64*b+4 for k,dx,dz,*rest in data['tiles'][name])]
+                items=[]
+                for a,b in rng.sample(options,3):
+                    key=rng.choice(['garden_spire','skyline']) if site not in (4,5) and not any(k in ('parklet','arcade120_'+str(site)) and dx==64*a and abs(dz-64*b)<24 for k,dx,dz,*_ in data['tiles'][name]) else 'tree'
+                    dx,dz=a*64+rng.randint(-2,2),b*64+rng.randint(-14,14)
+                    scale=round(rng.uniform(.58,1.18),3)
+                    items.append([key,dx,dz,0,scale,'',.8 if key=='tree' else 7])
+                    instance(key,block['name'],x+dx,0,z+dz,0,scale)
+                data['infill'][str(len(data['zones']))]=items
             data['zones'].append([name,x,z,site])
 
+    # Only the initial district is visible by default. The others are editable linked groups.
+    for j in [14*30+14,14*30+15,15*30+14,15*30+15]:
+        ob=bpy.data.objects.new('Central District',None)
+        ob.dupli_type='GROUP'
+        ob.dupli_group=groups[data['districts'][j]['name']]
+        scene.objects.link(ob)
+    groups['Metro']=bpy.data.groups.new('Metro')
     for a,b,horizontal in data['tracks']:
-        instance('track',None,a,0,b,pi/2 if horizontal else 0)
+        instance('track','Metro',a,0,b,pi/2 if horizontal else 0)
+    instance('Metro',None,0,0,0)
     for i,stops in enumerate(data['rail']):
         for a,b in stops:
             instance('platform',None,a-4,0,b)
-            instance('stair',None,a-4,0,b+17.8)
+            instance('stair',None,a-7.2,0,b+17.8)
     for i in range(4):
         x,z=data['sites'][0]
         data['courses'].append([x-19,z-4-i*256])
@@ -2136,6 +2355,7 @@ def world():
     for key in ['cap','satchel']:
         for ob in groups[key].objects:
             library.objects.link(ob)
+    print('Write scene',flush=True)
     bpy.data.libraries.write(os.path.join(OUT,'SchoolOfRock279.blend'),
                              set([scene,library,bpy.context.screen,bpy.context.window_manager]+list(groups.values())),fake_user=True,compress=True)
 
@@ -2177,7 +2397,7 @@ def export_citykit():
     png=bytes([137,80,78,71,13,10,26,10])+chunk(b'IHDR',pack('>IIBBBBB',128,128,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(bytes(pattern)))+chunk(b'IEND',b'')
     doc.update(images=[dict(bufferView=store_bytes(png),mimeType='image/png')],textures=[dict(source=0)])
     mesh_ids,mat_ids,shapes={},{},{}
-    for key in ['mart','dojo','arcade','depot','loft','ad','cart','tree','atm','viaduct','track','hub','stair','college','phone','post','skywalk','signal','aircraft','toll','mascot','thai_bus','bus_stop','park_gate','carousel','riverside_market','chinatown_temple','police_hq','bank','industrial_warehouse','fishing_harbor_hall','western_campus','sport_park','road','express','junction']+LANDMARKS:
+    for key in ['rescue120','waste120','cargo120','tow120','medic120','army120','slip','merge','firebox','cat','dog','footpath','arcade120_0','kart','clinic','remand','cell_gate','garden_spire','underpass','train','taxi','racer','pickup','sedan','deck0','deck1','deck-1','mart','dojo','arcade','depot','loft','ad','cart','tree','atm','viaduct','track','hub','stair','college','phone','post','skywalk','signal','aircraft','toll','mascot','thai_bus','bus_stop','park_gate','carousel','riverside_market','chinatown_temple','police_hq','bank','industrial_warehouse','fishing_harbor_hall','western_campus','sport_park','road','express','junction']+LANDMARKS:
         children=[]
         doc['scenes'][0]['nodes'].append(len(doc['nodes']))
         doc['nodes'].append(dict(name=key,children=children,translation=[len(doc['scenes'][0]['nodes'])*36,0,0]))
@@ -2226,10 +2446,13 @@ def main():
     city_service_props()
     city80_assets()
     campus_front()
+    boulevard()
+    nightline()
+    urban_assets()
     export_citykit()
     world()
-    assert len(data['zones'])==6400
-    assert len(data['districts'])==400 and all(len(b['cells'])==16 for b in data['districts'])
+    assert len(data['zones'])==14400
+    assert len(data['districts'])==900 and all(len(b['cells'])==16 for b in data['districts'])
     assert all(len(k[2])%3==0 for k in data['meshes'].values())
     raw = json.dumps(data,separators=(',',':'),sort_keys=True,allow_nan=False).encode('utf8')
     with open(os.path.join(PUBLIC,'sor279.bin'),'wb') as f:
@@ -2244,4 +2467,5 @@ if __name__=='__main__':
     except Exception:
         import traceback
         traceback.print_exc()
+        with open(os.path.join(OUT,'error.log'),'w') as failure: failure.write(traceback.format_exc())
         raise

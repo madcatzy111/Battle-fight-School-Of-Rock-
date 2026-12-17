@@ -10,24 +10,18 @@
     <meta name="theme-color" content="#101924" />
   </head>
   <body>
-    <section id="loading" hidden>
-      <img id="loadingArtwork" src="./art/cover.webp" alt="" fetchpriority="high" />
+    <section id="loading">
       <div>
-        <span id="loadingStatus">RIVERSIDE CITY　 /　กำลังเตรียมพื้นที่ 3D</span>
+        RIVERSIDE CITY　 /　กำลังเตรียมพื้นที่ 3D
         <div class="loadingline"></div>
-        <small id="loadingHint">กำลังโหลดข้อมูลเมืองและโมเดล 3D…</small>
       </div>
     </section>
     <canvas id="scene" aria-label="เมืองโรงเรียนช่างกล"></canvas>
     <section id="start">
       <div id="entry">
-        <div class="eyebrow"><i>⚡</i> RIVERSIDE　/　05</div>
+        <div class="eyebrow"><i>⚡</i> CITY 120　/　0.9.0</div>
         <h1>BATTLE <em>FIGHT</em><strong>SCHOOL OF ROCK</strong></h1>
-        <div class="account-links">
-          <button id="signin" type="button">เข้าสู่ระบบ / สมัครสมาชิก</button>
-          <a id="shopLink" href="./shop.html">ร้านค้าออนไลน์</a>
-          <a id="adminLink" href="./admin.html" hidden>ศูนย์ผู้ดูแลเกม</a>
-        </div>
+        <div class="access"><button id="signin" type="button">เข้าสู่ระบบ / สมัครสมาชิก</button><button type="button" id="logout" hidden>ออกจากระบบ</button></div>
         <form id="enroll">
           <label for="nickname">ชื่อตัวละคร</label>
           <div class="input">
@@ -43,17 +37,18 @@
             ><button type="button" id="skin">สีผิว 1</button
             ><button type="button" id="face">ใบหน้า 1</button>
           </div>
-          <label>เลือกสถาบัน</label>
+          <div class="path120">
+            <select id="gender" aria-label="ตัวละคร"><option>ชาย</option><option>หญิง</option></select>
+            <select id="trade" aria-label="สายอาชีพ"><option>ช่างกล</option><option>ช่างไฟฟ้า</option><option>ช่างซ่อมบำรุง</option><option>ช่างก่อสร้าง</option><option>ช่างไม้</option><option>ช่างเหล็ก</option><option>ช่างหนัง</option><option>ออกแบบแฟชั่น</option></select>
+          </div><label id="schoolTip">เลือกสถาบัน • ยืนยันถาวรเมื่อเริ่มเล่น</label>
           <div id="colleges"></div>
           <label id="netlabel"
-            ><input id="online" type="checkbox" checked /> ออนไลน์กับเพื่อน
-            <small>P2P สาธารณะ</small></label
+            ><input id="online" type="checkbox" /> ออนไลน์กับเพื่อน
+            <small>WebSocket</small></label
           >
-          <p id="privacy">ใช้ PeerJS เชื่อมต่ออัตโนมัติ ผู้เล่นอื่นอาจเห็น IP ของคุณ ใช้ชื่อเล่นเท่านั้น</p>
-          <button id="go">เข้าสู่ระบบก่อน</button>
+          <p id="privacy" hidden>ห้องออนไลน์ • ใช้ชื่อเล่นเท่านั้น</p>
+          <button id="go" disabled>กำลังโหลดเมือง…</button>
         </form>
-        <p id="worldStatus" aria-live="polite">หน้าเข้าสู่ระบบพร้อมใช้งาน — กำลังโหลดเมืองเบื้องหลัง…</p>
-        <button id="retryWorld" type="button" hidden>ลองโหลดแผนที่อีกครั้ง</button>
       </div>
       <div id="credit"></div>
     </section>
@@ -77,7 +72,7 @@
       <div id="rain" hidden></div>
       <div id="reticle" hidden></div>
       <div id="impact" hidden></div>
-      <button id="shoot">พลัง</button>
+      <button id="eventsBtn">★ กิจกรรม</button><div id="dash"><b id="km"></b> KM/H<progress id="tank" max="100"></progress></div><button id="roster">TAB</button><button id="shoot">ใช้</button>
       <aside id="way"></aside>
       <div id="marker"></div>
       <button id="mapbtn" class="pane">
@@ -94,15 +89,16 @@
       <button id="use"><kbd>E</kbd> <span></span></button>
       <div id="moves">
         <button id="run">วิ่ง</button><button id="jump">โดด</button> <button id="kick">เตะ</button
-        ><button id="punch">ต่อย</button><button id="specialBtn" hidden>ท่าไม้ตาย</button>
+        ><button id="punch">ต่อย</button>
       </div>
       <div id="keys">
-        WASD เดิน　Shift วิ่ง　Space กระโดด　J / K คอมโบ　E โต้ตอบ　M แผนที่　Tab เมนู　F แชท　Q กระเป๋า　C
+        WASD เดิน　Shift วิ่ง　Space กระโดด　J / K คอมโบ　E โต้ตอบ　M แผนที่　Tab ผู้เล่น　P ชีวิตในเมือง　F แชท　Q กระเป๋า　C
         กำบัง　R พลัง
       </div>
     </section>
     <dialog id="chat">
       <header>แชทสาธารณะ<button id="chatClose">ซ่อน</button></header>
+      <button type="button" id="voice" hidden aria-pressed="false">เปิดไมค์และฟัง • ระยะ 25 ม.</button>
       <section id="log"></section>
       <form id="talk">
         <input
@@ -114,31 +110,24 @@
       </form>
     </dialog>
     <dialog id="account">
-      <header>บัญชีผู้เล่นออนไลน์ <button id="accountClose" type="button">✕</button></header>
+      <header><span id="scope">บัญชีในเครื่อง</span> <button id="accountClose">✕</button></header>
       <form id="loginform">
-        <p id="accountStatus">เข้าสู่ระบบหรือสมัครสมาชิกด้วยอีเมล</p>
-        <input
-          id="accountEmail"
-          type="email"
-          placeholder="อีเมล"
-          autocomplete="email"
-          maxlength="254"
-          required
-        />
+        <p>
+          <span id="authTip">ใช้ชื่อหรืออีเมลในเบราว์เซอร์นี้เท่านั้น • ตั้งรหัสเฉพาะเกมอย่างน้อย 8 ตัว</span>
+        </p>
+        <input id="accountName" placeholder="อีเมลหรือชื่อบัญชี" autocomplete="username" maxlength="254" autocapitalize="none" required />
         <input
           id="secret"
           type="password"
-          minlength="8"
           maxlength="100"
-          placeholder="รหัสผ่านอย่างน้อย 8 ตัวอักษร"
-          autocomplete="current-password"
+          placeholder="รหัสผ่านอย่างน้อย 8 ตัว"
+          autocomplete="off"
           required
         />
-        <p id="accountError" aria-live="polite"></p>
-        <button class="action" id="loginSubmit" type="submit">เข้าสู่ระบบ</button>
-        <button id="register" type="submit">สมัครสมาชิก</button>
-        <button type="button" id="recover">ลืมรหัสผ่าน</button>
-        <button type="button" id="accountLogout" hidden>ออกจากระบบ</button>
+        <p role="status" id="accountError"></p>
+        <button type="submit" id="loginBtn" class="action">เข้าสู่ระบบ</button> <button type="submit" id="register">สมัครสมาชิก</button
+        ><button type="button" id="recover">ลืมรหัส</button>
+        <p id="recovery"></p>
       </form>
     </dialog>
     <dialog id="wheel">
@@ -151,60 +140,6 @@
       <nav id="tabs"></nav>
       <div id="content"></div>
     </dialog>
-    <script>
-      (() => {
-        function showBootFailure(message) {
-          const loading = document.getElementById('loading');
-          const start = document.getElementById('start');
-          if (!loading || !start) return;
-          // Never replace the entry screen with a full-screen error layer.
-          // Keep login and navigation visible; report the failure in the existing status area.
-          start.hidden = false;
-          loading.hidden = true;
-          loading.style.pointerEvents = 'none';
-          const status = document.getElementById('accountStatus');
-          const detail = document.getElementById('accountError');
-          if (status) status.textContent = 'ระบบเกมโหลดไม่ครบ สามารถลองเข้าสู่ระบบหรือโหลดใหม่ได้';
-          if (detail) detail.textContent = String(message || 'โหลดไฟล์เกมไม่สำเร็จ').slice(0, 220);
-          const retry = document.getElementById('retryWorld');
-          if (retry) {
-            retry.hidden = false;
-            retry.textContent = 'โหลดเกมอีกครั้ง';
-            retry.onclick = () => location.reload();
-          }
-        }
-        window.addEventListener('error', (event) => {
-          if (event.error || event.target?.tagName === 'SCRIPT') {
-            showBootFailure(event.message || 'ไฟล์ JavaScript ของเกมโหลดไม่สำเร็จ');
-          }
-        }, true);
-      })();
-    </script>
-    <script>
-      // Show the account form immediately; the map and 3D renderer load separately.
-      (() => {
-        const dialog = document.getElementById('account');
-        if (!dialog || dialog.open) return;
-        try {
-          dialog.showModal();
-        } catch {
-          dialog.setAttribute('open', '');
-        }
-      })();
-    </script>
-    <script>
-      // Prevent a native form navigation if the game module has not finished binding yet.
-      (() => {
-        const form = document.getElementById('loginform');
-        if (!form) return;
-        form.addEventListener('submit', (event) => {
-          if (typeof form.onsubmit === 'function') return;
-          event.preventDefault();
-          const status = document.getElementById('accountStatus');
-          if (status) status.textContent = 'กำลังเริ่มระบบเข้าสู่ระบบ กรุณารอสักครู่แล้วลองอีกครั้ง';
-        });
-      })();
-    </script>
-    <script type="module" src="./src/game/main.js"></script>
+    <script type="module" src="/src/game/main.js"></script>
   </body>
 </html>

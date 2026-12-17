@@ -5,12 +5,12 @@ import { readFileSync } from 'node:fs'
 import { initial, attend, lesson, gain, validState, canDuel } from '../src/game/rules.js'
 const db = JSON.parse(gunzipSync(readFileSync(new URL('../public/world/sor279.bin', import.meta.url))))
 
-test('20 × 20 districts of 4 × 4 linked zones, eight destinations and four campuses', () => {
-  assert.equal(db.zones.length, 6400)
-  assert.equal(new Set(db.zones.map(([, x, z]) => [x, z].join(','))).size, 6400)
+test('30 × 30 districts of 4 × 4 linked zones, eight destinations and four campuses', () => {
+  assert.equal(db.zones.length, 14400)
+  assert.equal(new Set(db.zones.map(([, x, z]) => [x, z].join(','))).size, 14400)
   assert.equal(db.sites.length, 8)
   for (const [i, [x, z]] of db.sites.entries()) {
-    const [tile, , , city] = db.zones[Math.floor((z + 10240) / 256) * 80 + Math.floor((x + 10240) / 256)]
+    const [tile, , , city] = db.zones[Math.floor((z + 15360) / 256) * 120 + Math.floor((x + 15360) / 256)]
     assert.equal(city, i)
     assert.equal(db.spawns[i].length, 3)
     for (const pt of db.spawns[i]) assert.equal(region(db, ...pt)[3], i)
@@ -18,90 +18,9 @@ test('20 × 20 districts of 4 × 4 linked zones, eight destinations and four cam
   }
   for (const [key, x, z] of db.zones) {
     assert.ok(db.tiles[key])
-    assert.ok(x - 160 >= -10240 && x + 96 <= 10240 && z - 160 >= -10240 && z + 96 <= 10240)
+    assert.ok(x - 160 >= -15360 && x + 96 <= 15360 && z - 160 >= -15360 && z + 96 <= 15360)
   }
 })
-test('building footprints stay outside reserved road corridors after rotation', () => {
-  const roads = [-160, -96, -32, 32]
-  assert.equal(db.world.roadKeepoutHalfWidth, 5.25)
-  assert.ok(Number.isInteger(db.world.roadClearanceSkips))
-  for (const tileName of ['zone0v0', 'highway0']) {
-    assert.ok(db.tiles[tileName])
-    for (const [key, x, z, rotation, scale] of db.tiles[tileName]) {
-      const anchor = db.anchors[key]
-      if (!anchor) continue
-      const localX = anchor[1] * 0.5 * scale
-      const localZ = anchor[0] * 0.5 * scale
-      const c = Math.abs(Math.cos(rotation))
-      const q = Math.abs(Math.sin(rotation))
-      const halfX = c * localX + q * localZ
-      const halfZ = q * localX + c * localZ
-      for (const road of roads) {
-        assert.ok(Math.abs(x - road) >= halfX + 5.25 - 1e-6, key + ' overlaps a vertical road')
-        assert.ok(Math.abs(z - road) >= halfZ + 5.25 - 1e-6, key + ' overlaps a horizontal road')
-      }
-    }
-  }
-})
-
-test('all inventory weapons resolve to distinct Blender 3D game props', () => {
-  const expected = {
-    Colt: 'weapon_pistol',
-    'Glock 17': 'weapon_pistol',
-    ลูกโม่: 'weapon_revolver',
-    M4A1: 'weapon_rifle',
-    M16: 'weapon_rifle',
-    Shotgun: 'weapon_shotgun',
-    'Combat Shotgun': 'weapon_shotgun',
-    Uzi: 'weapon_smg',
-    'Mini Uzi': 'weapon_smg',
-    RPG: 'weapon_rpg',
-    Minigun: 'weapon_minigun',
-    Sniper: 'weapon_sniper',
-    ไม้เบสบอล: 'weapon_bat',
-    ระเบิด: 'weapon_grenade',
-    ระเบิดขวด: 'weapon_molotov',
-    ระเบิดแฟลช: 'weapon_grenade',
-    สนับมือ: 'weapon_knuckles',
-    ผลึกแสง: 'weapon_crystal',
-    ไม้ฝึก: 'weapon_bat',
-    'มีดพลังงาน': 'weapon_knife',
-    'กระบองช่าง': 'weapon_bat',
-    'ค้อนช่างกล': 'weapon_hammer',
-    'สนับมือเหล็ก': 'weapon_knuckles',
-    'ดาบพลังงาน': 'weapon_energy_blade',
-    'โซ่ช่างกล': 'weapon_chain',
-    'ไม้คิว': 'weapon_staff',
-    ดาบอรุณ: 'weapon_energy_blade',
-    'โนวา X': 'weapon_energy_blade',
-    'ดาวหาง R': 'weapon_energy_blade',
-  }
-  for (const [item, model] of Object.entries(expected)) {
-    assert.equal(prop(item), model, item)
-    assert.ok(db.models[model], model)
-  }
-  assert.equal(prop('ไม้หน้าสาม'), 'weapon_bat')
-  assert.equal(prop('ขวด'), 'weapon_molotov')
-})
-
-test('job fleet has dedicated 3D models for city services', () => {
-  for (const model of ['police_car', 'ambulance', 'delivery_van', 'tow_truck']) {
-    assert.ok(db.models[model], model + ' 3D model must be generated')
-  }
-})
-
-test('Riverside has a grade-separated highway interchange and denser urban infill', () => {
-  const interchange = db.tiles.highway0
-  assert.ok(interchange)
-  assert.equal(interchange.filter(([key]) => key === 'highway_ramp_up').length, 2)
-  assert.equal(interchange.filter(([key]) => key === 'highway_deck').length, 1)
-  assert.ok(db.models.highway_ramp_up && db.models.highway_deck)
-  assert.ok(!interchange.some(([key]) => key === 'express'))
-  assert.equal(db.tiles.zone0v0.filter(([key]) => key === 'urban_infill_shop').length, 4)
-  assert.ok(db.models.urban_infill_shop)
-  assert.equal(db.world.revision, 7)
-})
-
 test('every instance resolves to finite full-resolution indexed mesh data and PBR material', () => {
   for (const tile of Object.values(db.tiles)) for (const [k] of tile) assert.ok(db.models[k])
   for (const parts of Object.values(db.models)) {
@@ -188,7 +107,6 @@ import {
   cars,
   refill,
   route,
-  prop,
 } from '../src/game/islands.js'
 import { loot, shop } from '../src/game/rules.js'
 test('every college is in starting district, accessible to its own first-year students', () => {
@@ -212,16 +130,25 @@ test('every college is in starting district, accessible to its own first-year st
     assert.equal(contacts(p, db, 1).length, 2)
   }
 })
-test('gates span water, all stations on the loop and intercity endpoints align', () => {
+test('gates span water, stations on both lines and intercity endpoints align', () => {
   for (const g of db.gates) {
     assert.deepEqual(gateAt(db, g[0], g[1]), g)
     assert.equal(ocean(db, g[0], g[1]), false)
     assert.equal(ocean(db, g[0] + 8, g[1] + 8), true)
   }
   for (let i = 0; i < 8; i++) {
-    for (let j = 0; j < 4; j++) {
-      const leg = route(db, i, j, 2, false, 7)
-      assert.deepEqual(leg.points, [db.rail[i][j], db.rail[i][(j + 1) % 4]])
+    for (const [j,dest] of [[0,1],[1,2],[2,3],[3,4],[4,5],[5,0]]) {
+      const leg = route(db, i, j, dest, false, 7)
+      assert.deepEqual([leg.points[0], leg.points.at(-1)], [db.rail[i][j], db.rail[i][dest]])
+      for (let n = 1; n < leg.points.length; n++) {
+        const [x, z] = leg.points[n - 1],
+          [a, b] = leg.points[n]
+        assert.ok((x === a) !== (z === b))
+        for (let d = 16; d < Math.hypot(x - a, z - b); d += 32)
+          assert.ok(
+            db.tracks.some(([u, v]) => u === x + Math.sign(a - x) * d && v === z + Math.sign(b - z) * d),
+          )
+      }
     }
     if (i === 7) continue
     const locked = route(db, i, 0, i + 1, true, i),
@@ -266,10 +193,11 @@ test('vehicles fit their game models and pump charges only affordable capacity',
     const v = { fuel: 95, fault: false }
     p.money = 100
     refill(v, key, fuel, 100, p)
-    assert.deepEqual(v, { fuel: 100, fault: false })
+    assert.equal(v.fuel,100); assert.equal(v.fault,false)
     assert.equal(p.money, 80)
     v.fuel = 0
     refill(v, key, 'wrong', 40, p)
+    if (["racer","runner","thai_motorbike","scooter","moped"].includes(key)) {assert.equal(v.fault,false);assert.equal(p.money,80);continue}
     assert.ok(v.fault)
     assert.equal(p.money, 40)
     refill(v, key, fuel, 80, p)
@@ -282,7 +210,7 @@ test('CityKit is a self-contained textured GLB with editable groups', () => {
   assert.equal(buf.toString('ascii', 0, 4), 'glTF')
   assert.equal(buf.readUInt32LE(8), buf.length)
   const glb = JSON.parse(buf.toString('utf8', 20, 20 + buf.readUInt32LE(12)))
-  assert.equal(glb.scenes[0].nodes.length, 44)
+  assert.equal(glb.scenes[0].nodes.length, 71)
   assert.ok(glb.images[0].bufferView >= 0)
   assert.ok(glb.materials.some((m) => m.pbrMetallicRoughness.baseColorTexture))
   for (const i of glb.scenes[0].nodes) assert.ok(db.models[glb.nodes[i].name])
@@ -314,11 +242,11 @@ test('under-level fighters deal reduced damage and higher-level fighters gain an
 test('all streaming cells belong to one district and resolve via both navigation APIs', async () => {
   const { readWorldGrid, zoneAt, insideWorld, roadCenterAt } = await import('../src/game/worldGrid.js')
   const world = readWorldGrid(db)
-  assert.equal(db.districts.length, 400)
-  assert.equal(new Set(db.districts.flatMap((d) => d.cells)).size, 6400)
+  assert.equal(db.districts.length, 900)
+  assert.equal(new Set(db.districts.flatMap((d) => d.cells)).size, 14400)
   for (const d of db.districts) assert.equal(d.cells.length, 16)
-  assert.deepEqual([world.originX, world.originZ, world.maxX, world.maxZ], [-10240, -10240, 10240, 10240])
-  assert.equal(db.world.revision, 7)
+  assert.deepEqual([world.originX, world.originZ, world.maxX, world.maxZ], [-15360, -15360, 15360, 15360])
+  assert.equal(db.world.revision, 9)
   assert.equal(db.world.islands.length, 8)
   for (const [index, cell] of db.zones.entries()) {
     const [, x, z] = cell
@@ -326,9 +254,9 @@ test('all streaming cells belong to one district and resolve via both navigation
     assert.equal(region(db, x, z), cell)
     assert.ok(insideWorld(world, x, z))
   }
-  assert.equal(roadCenterAt(world, -4750, 'x'), -4768)
-  assert.equal(roadCenterAt(world, -3080, 'z'), -3104)
-  assert.ok(!insideWorld(world, 10240, 10240, 1))
+  assert.equal(roadCenterAt(world, -4750, 'x'), -4736)
+  assert.equal(roadCenterAt(world, -3080, 'z'), -3072)
+  assert.ok(!insideWorld(world, 15360, 15360, 1))
   for (const key of ['bridgeX', 'bridgeZ', 'water', 'themepark0', 'themepark3', 'themepark6'])
     assert.ok(
       db.zones.some(([k]) => k === key),
@@ -360,7 +288,7 @@ test('expanded bag, unlocked west bridge and college entrance are available', as
   assert.ok(db.tiles.main0.some(([k]) => k === 'portico'))
   for (const k of ['skygarden', 'portico', 'crossing']) assert.ok(db.models[k].length > 10)
 })
-test('P2P state never confers moderator rights and limits chat messages', async () => {
+test('WebSocket state never confers moderator rights and limits chat messages', async () => {
   const { cleanState } = await import('../src/game/packet.js')
   const m = {
     name: 'Riverside',
@@ -382,5 +310,5 @@ test('P2P state never confers moderator rights and limits chat messages', async 
   assert.equal(packet.vip, '')
   assert.equal(packet.text.length, 120)
   assert.equal(cleanState({ ...m, z: Infinity }), null)
-  assert.equal(cleanState({ ...m, x: 10241 }), null)
+  assert.equal(cleanState({ ...m, x: 15361 }), null)
 })

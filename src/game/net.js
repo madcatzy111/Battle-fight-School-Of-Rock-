@@ -1,136 +1,83 @@
-import { accessToken } from './account.js'
-
-export function lobby(onData, notice, getPosition = () => ({ x: 0, z: 0 })) {
-  let socket = null
-  let id = ''
-  let status = 'กำลังเชื่อมต่อเซิร์ฟเวอร์'
-  let attempts = 0
-  let retry = null
-  let refreshTimer = null
-  let closed = false
-  let authenticated = false
-
-  const endpoint = import.meta.env.VITE_MMO_SERVER_URL || 'https://battle-fight-mmo.madcatzy111.workers.dev'
+import {voice} from './voice.js'
+export function lobby(onData, notice, apply, session) {
+  const url =
+    import.meta.env.VITE_GAME_WS ||
+    (location.protocol === 'https:'
+      ? 'wss://' + location.host + '/live'
+      : 'ws://' + location.hostname + ':9011/live')
+  let ws,
+    retry = 0
   const api = {
-    get status() { return status },
-    get id() { return id },
-    send(state) {
-      if (!authenticated || socket?.readyState !== WebSocket.OPEN || socket.bufferedAmount > 32768) return
-      try { socket.send(JSON.stringify({ type: 'input', state })) } catch {}
+    id: '',
+    role: 'Player',
+    list: [],
+    status: 'กำลังเชื่อมต่อ',
+    send(msg) {
+      if (ws?.readyState === 1 && ws.bufferedAmount < 32768) ws.send(JSON.stringify(msg))
     },
-    close() {
-      closed = true
-      clearTimeout(retry)
-      clearInterval(refreshTimer)
-      socket?.close(1000, 'Client closed')
+    login(node) {
+      if (!api.client) return notice('ยังไม่ได้ตั้งค่า Google Client ID ที่เซิร์ฟเวอร์')
+      const init = () => {
+        const g = window.google.accounts.id
+        g.initialize({
+          client_id: api.client,
+          nonce: api.nonce,
+          callback: (r) => api.send({ auth: r.credential }),
+        })
+        g.renderButton(node, { theme: 'outline', size: 'medium' })
+      }
+      if (window.google?.accounts) return init()
+      const js = document.createElement('script')
+      js.src = 'https://accounts.google.com/gsi/client'
+      js.onload = init
+      js.onerror = () => notice('โหลดระบบยืนยันบัญชีไม่สำเร็จ')
+      document.head.append(js)
     },
   }
-
-  function scheduleReconnect(message) {
-    authenticated = false
-    id = ''
-    clearInterval(refreshTimer)
-    status = 'ออฟไลน์ · กำลังเชื่อมใหม่'
-    if (message) notice(message)
-    if (closed || retry || attempts >= 12) {
-      if (attempts >= 12) {
-        status = 'ออฟไลน์'
-        notice('เชื่อมต่อ MMO Server ไม่สำเร็จ กรุณาลองใหม่ภายหลัง')
-      }
-      return
-    }
-    const delay = Math.min(15000, 1000 * (2 ** attempts)) + Math.random() * 350
-    attempts++
-    retry = setTimeout(() => {
-      retry = null
-      connect()
-    }, delay)
-  }
-
-  async function connect() {
-    if (closed) return
-    if (!endpoint) {
-      status = 'ยังไม่ได้ตั้งค่า MMO Server'
-      notice('เซิร์ฟเวอร์ออนไลน์ยังไม่พร้อมใช้งาน • ต้องตั้งค่า VITE_MMO_SERVER_URL')
-      return
-    }
-    try {
-      const token = await accessToken()
-      if (!token) {
-        status = 'กรุณาเข้าสู่ระบบ'
-        notice('เข้าสู่ระบบก่อนเชื่อมต่อเมืองออนไลน์')
-        return
-      }
-      const base = new URL(endpoint)
-      base.protocol = base.protocol === 'https:' ? 'wss:' : base.protocol === 'http:' ? 'ws:' : base.protocol
-      base.pathname = '/ws'
-      base.search = ''
-      const position = getPosition() || { x: 0, z: 0 }
-      const shard = Math.floor((Number(position.x) || 0) / 2048) + '_' + Math.floor((Number(position.z) || 0) / 2048)
-      base.searchParams.set('shard', shard)
-      status = 'กำลังเชื่อมต่อ MMO Server'
-      socket = new WebSocket(base.toString())
-      socket.addEventListener('open', () => {
-        socket.send(JSON.stringify({ type: 'auth', token, spawn: position }))
-      })
-      socket.addEventListener('message', (event) => {
-        let packet
-        try { packet = JSON.parse(event.data) } catch { return }
-        if (packet.type === 'auth_required') return
-        if (packet.type === 'auth_error') {
-          notice(packet.message || 'ยืนยันตัวตนไม่สำเร็จ')
-          socket.close(4003, 'Authentication failed')
-          return
-        }
-        if (packet.type === 'auth_ok') {
-          id = String(packet.id || '')
-          authenticated = !!id
-          attempts = 0
-          status = 'MMO Server · ออนไลน์'
-          clearInterval(refreshTimer)
-          refreshTimer = setInterval(async () => {
-            if (socket?.readyState !== WebSocket.OPEN || !authenticated) return
-            try {
-              const nextToken = await accessToken()
-              if (nextToken) socket.send(JSON.stringify({ type: 'refresh', token: nextToken }))
-            } catch {}
-          }, 45000)
-          for (const player of packet.players || []) {
-            if (player?.id && player.state) onData(String(player.id), player.state)
+  api.audio=buf=>{if(ws?.readyState===1 && ws.bufferedAmount<12288)ws.send(buf)}
+  const proximity=voice(api,notice)
+  function connect() {
+    ws = new WebSocket(url)
+    ws.binaryType='arraybuffer'
+    ws.onmessage = async (e) => {
+      if(e.data instanceof ArrayBuffer)return proximity.play(e.data)
+      const packet = JSON.parse(e.data)
+      if(packet.requireSession){
+        const conn=ws
+        try{
+          if(url.startsWith('wss://') || ['localhost','127.0.0.1'].includes(new URL(url).hostname)){
+            const token=await session?.()
+            if(token && conn===ws)return api.send({session:token})
           }
-          notice('เชื่อมต่อเซิร์ฟเวอร์กลางแล้ว')
-          return
+        }catch{}
+        notice('เซิร์ฟเวอร์ต้องการบัญชี Supabase ที่ยืนยันแล้ว')
+        return conn.close(4001)
+      }
+      if(packet.list)Object.assign(api,{event:packet.event,accounts:packet.accounts,ipBan:packet.ipBan})
+      if (packet.id) {
+        Object.assign(api, {
+          id: packet.id,
+          role: packet.role,
+          status: 'Online #' + packet.id + ' ' + packet.role,
+        })
+        if (packet.nonce) {
+          api.nonce = packet.nonce
+          api.client = packet.client
         }
-        if (packet.type === 'self' && packet.state) {
-          onData('__self__', packet.state)
-          return
-        }
-        if ((packet.type === 'state' || packet.type === 'joined') && packet.from && packet.state) {
-          onData(String(packet.from), packet.state)
-          return
-        }
-        if (packet.type === 'left' && packet.from) {
-          onData(String(packet.from), null)
-          return
-        }
-        if (packet.type === 'combat') {
-          notice((packet.critical ? 'CRITICAL HIT! ' : 'HIT! ') + '-' + packet.damage + ' • COMBO ' + packet.chain)
-        }
-      })
-      socket.addEventListener('close', (event) => {
-        authenticated = false
-        clearInterval(refreshTimer)
-        if (closed || event.code === 1000) return
-        scheduleReconnect(event.code === 4003 ? 'การยืนยันบัญชีไม่ผ่าน' : '')
-      })
-      socket.addEventListener('error', () => {
-        status = 'เครือข่าย MMO ขัดข้อง'
-      })
-    } catch (error) {
-      scheduleReconnect(error?.message || 'เชื่อมต่อ MMO Server ไม่สำเร็จ')
+        retry = 0
+      }
+      if (packet.list) api.list = packet.list
+      if (packet.notice) notice(packet.notice)
+      if (packet.msg) onData(packet.from, packet.msg)
+      if (packet.effect) apply(packet.effect)
+    }
+    ws.onclose = (e) => {
+      proximity.reset()
+      Object.assign(api, { status: 'ออฟไลน์', role: 'Player', list: [], id: '', client: null })
+      if (e.code !== 4001 && retry++ < 5) setTimeout(connect, 1500 * retry)
+      else notice('ออกจากเซิร์ฟเวอร์ • เล่นต่อในเครื่อง')
     }
   }
-
   connect()
   return api
 }

@@ -1,4 +1,4 @@
-import { Group, PointLight } from 'three'
+import { Group, PointLight, Mesh, BoxGeometry, MeshStandardMaterial } from 'three'
 import { clamp } from './rules.js'
 import { route, stationName } from './islands.js'
 import { pose } from './view.js'
@@ -12,7 +12,7 @@ export function spaces({ view, db, p, train, notice, getPlayer, menu, saveGame }
   scene.add(interior, cabin)
   cabin.add(view.mesh('carriage'))
   cabin.visible = false
-  const st = db.rail.flatMap((line, i) => line.map(([x, z], j) => ({ x: x - 4, z: z + 23.8, i, j })))
+  const st = db.rail.flatMap((line, i) => line.map(([x, z], j) => ({ x: x - db.stairsOffset, z: z + 23.8, i, j })))
   let door = null,
     journey = null,
     yaw = 0,
@@ -32,16 +32,45 @@ export function spaces({ view, db, p, train, notice, getPlayer, menu, saveGame }
     interior.add(o)
     return o
   }
+  const glass=new Mesh(new BoxGeometry(2.02,2.94,.035), new MeshStandardMaterial({color:0x8fddff,roughness:.16,transparent:true,opacity:.28,depthWrite:false}))
+  glass.position.set(0,1.52,4.96)
+  const exitBoard=view.sign('EXIT  •  ทางออก')
+  exitBoard.position.set(0,3.52,4.8)
+  exitBoard.rotation.y=Math.PI
+  exitBoard.scale.setScalar(.6)
+  const attendants=['#137aaa','#eb6d37'].map((color,i)=>{
+    const person=view.human(color,'#362633',{face:i,style:i,gender:i})
+    person.root.position.set(i?2.35:-1.7,0,i?.32:-2.7)
+    person.root.removeFromParent()
+    return person
+  })
   function furnish() {
     interior.clear()
     const id = door.name.length + Math.abs(Math.round(door.x)) + Math.abs(Math.round(door.z))
     part('room' + (id % 4), 0, 0)
+    interior.add(glass,exitBoard)
+    if(!door.private && door.type!=='holding') for(const npc of attendants) interior.add(npc.root)
     const sign = view.sign(door.name)
     sign.position.set(0, 3, -4.51)
     interior.add(sign)
     light.position.set(0, 3.55, 0)
     interior.add(light)
-    if (door.private && door.floor === 2) {
+    if (door.type === 'holding' || door.name === 'เรือนจำ') {
+      part('cell_gate', 0, 1.9)
+      part('teak_seat', -2, -2)
+      part('bed', 3, -2)
+      const guard = attendants[0]
+      guard.cap.visible = true
+      guard.root.position.set(-1.7, 0, 0.7)
+      pose(guard, 0, 0)
+      interior.add(guard.root)
+
+    } else if (door.name === 'โรงพยาบาล') {
+      part('bed', -3, -2)
+      part('bed', 3, -2)
+      part('till', 0, 0.1)
+      part('rack', -4, -3.7)
+    } else if (door.private && door.floor === 2) {
       part('dining', 0, -1.91)
       part('cooler', -4.39, -3.65)
       part('till', 3, -2.14)
@@ -54,6 +83,8 @@ export function spaces({ view, db, p, train, notice, getPlayer, menu, saveGame }
       part('rack', 3, -3)
       part('sofa', -3, -3)
     } else if (door.private) {
+      for (const i of p.furniture?.[[Math.round(door.x * 10), Math.round(door.z * 10)].join(',')] || [])
+        part(['sofa', 'rack', 'cooler'][i], [-2.7, 0, 2.7][i], -2.16, 0, 0.63)
       const side = p.decor % 2 ? 1 : -1
       part('bed', side * 3.4, -2.62)
       part('sofa', -side * 3.68, -0.5, (side * Math.PI) / 2)
@@ -102,19 +133,28 @@ export function spaces({ view, db, p, train, notice, getPlayer, menu, saveGame }
     }
   }
   function enter(o) {
-    door = o
+    door = { ...o,x:Number.isFinite(o.x)?o.x:p.x,z:Number.isFinite(o.z)?o.z:p.z }
+    scene.userData.shop=door
+    const angle=door.rotation||0
+    interior.rotation.y=angle
+    interior.scale.x=clamp((door.width||12)/12,.69,1.25)
+    interior.scale.z=clamp((door.depth||10)/10,.7,1.25)
+    attendants[0].cap.visible=false
+    attendants[0].root.position.set(-1.7,0,-2.7)
     door.floor = 1
     ox = 0
     oz = 3.4
     vertical = 0
     yaw = 0
     walk = 0
-    interior.position.set(p.x, 145, p.z)
+    interior.position.set(door.cx??p.x,.14,door.cz??p.z)
+    interior.updateMatrixWorld(true)
     furnish()
     notice('เดินในอาคาร • E ใช้บริการ • กลับประตูเพื่อออก')
   }
   function exit() {
     door = null
+    delete scene.userData.shop
     interior.clear()
     journey = null
     cabin.visible = false
@@ -137,13 +177,13 @@ export function spaces({ view, db, p, train, notice, getPlayer, menu, saveGame }
     yaw = 0
     p.x = q.x
     p.z = q.z
-    notice('เดินหน้าขึ้นบันได • E ขึ้นชานชาลา')
+    notice('เดินหน้าขึ้นบันได • ซื้อตั๋วบนชานชาลา')
   }
   function board(express, target, open) {
     const { i, j } = station
     const plan = route(db, i, j, target, express, open)
     if (!plan) return 'เริ่มข้ามเกาะที่สถานีกลางเมือง'
-    journey = { plan, express, target, segment: 1, wait: 0, along: 0 }
+    journey = { plan, express, target, from:j, segment: 1, wait: 0, along: 0 }
     cabin.visible = true
     train.visible = false
     ox = oz = 0
@@ -158,7 +198,7 @@ export function spaces({ view, db, p, train, notice, getPlayer, menu, saveGame }
       const dest = plan.town + (plan.town > station.prev ? 1 : -1)
       if (dest < 0 || dest > 7 || plan.locked) board(false, 1, p.open)
       else board(true, dest, p.open)
-    } else board(false, target, p.open)
+    } else board(false, journey.from, p.open)
   }
   function leaveTrain() {
     if (!journey?.wait) return
@@ -206,7 +246,7 @@ export function spaces({ view, db, p, train, notice, getPlayer, menu, saveGame }
   }
   function railPanel(row, info, panel) {
     if (!station) return
-    info(stationName(db, station.i, station.j) + ' • รอบเมือง ฿8 • ข้ามเกาะ ฿25 • รวมค่าโดยสารจนกว่าจะลง')
+    info(stationName(db, station.i, station.j) + ' • สายเมือง ฿8 • ข้ามเกาะ ฿25 • รวมค่าโดยสารจนกว่าจะลง')
     function ticket(express, dest) {
       const price = express ? 25 : 8
       if (p.money < price) return 'เงินไม่พอ'
@@ -214,9 +254,9 @@ export function spaces({ view, db, p, train, notice, getPlayer, menu, saveGame }
       panel.close()
       board(express, dest, p.open)
     }
-    for (let j = 0; j < 4; j++)
+    for (let j = 0; j < db.rail[station.i].length; j++)
       if (station.j !== j)
-        row(stationName(db, station.i, j), 'สายวงแหวน', () => {
+        row(stationName(db, station.i, j), j>=4?'สายท่าเรือ':'สายตลาด', () => {
           return ticket(false, j)
         })
     if (station.j === 0)
@@ -237,6 +277,7 @@ export function spaces({ view, db, p, train, notice, getPlayer, menu, saveGame }
     const [dx, dz] = input
     const player = me()
     if (door) {
+      attendants.forEach((npc,i)=>{pose(npc,t,i?.2:0); if(i)npc.root.position.z=.32+.8*Math.sin(t*.64)})
       const nx = clamp(ox + (dx * Math.cos(yaw) + dz * Math.sin(yaw)) * dt * 3.23, -5.1, 5.1)
       const nz = clamp(oz + (dz * Math.cos(yaw) - dx * Math.sin(yaw)) * dt * 3.23, -4.1, 4.42)
       if (
@@ -254,13 +295,13 @@ export function spaces({ view, db, p, train, notice, getPlayer, menu, saveGame }
       }
       player.root.visible = true
       pose(player, t, Math.min(1, Math.hypot(dx, dz)))
-      player.root.position.set(p.x + ox, 145, p.z + oz)
+      player.root.position.set(ox,0,oz)
       if (dx || dz) player.root.rotation.y = Math.atan2(dx, dz) + yaw
       if (sleep) {
         sleep = Math.max(0, sleep - dt)
         player.root.rotation.set(Math.PI / 2, 0, 0)
-        player.root.position.set(p.x + (p.decor % 2 ? 3.4 : -3.4), 146, p.z - 3.49)
-        cam.position.set(p.x + 2, 149, p.z + 2)
+        player.root.position.set(p.decor%2?3.4:-3.4,1,-3.49)
+        cam.position.set(2,3.75,2)
         cam.lookAt(player.root.position)
         if (!sleep) {
           player.root.rotation.x = 0
@@ -269,12 +310,18 @@ export function spaces({ view, db, p, train, notice, getPlayer, menu, saveGame }
       } else {
         const d = Math.min(4.2, Math.max(1.28, 4.75 - oz))
         cam.position.set(
-          p.x + clamp(ox + Math.sin(yaw) * d, -5.65, 5.65),
-          147.5 + vertical,
-          p.z + clamp(oz + Math.cos(yaw) * d, -4.72, 4.78),
+          clamp(ox + Math.sin(yaw) * d, -5.65, 5.65),
+          2.5 + vertical,
+          clamp(oz + Math.cos(yaw) * d, -4.72, 4.78),
         )
-        cam.lookAt(p.x + ox, 146.1, p.z + oz)
+
       }
+      // Both the player and the camera share the same room transform.
+      const toStreet=(v)=>interior.localToWorld(v)
+      toStreet(player.root.position)
+      toStreet(cam.position)
+      player.root.rotation.y=(dx||dz ? Math.atan2(dx,dz)+yaw : Math.PI+yaw)+interior.rotation.y
+      cam.lookAt(player.root.position.x,player.root.position.y+1.11,player.root.position.z)
       return
     }
     player.root.visible = false
@@ -303,7 +350,7 @@ export function spaces({ view, db, p, train, notice, getPlayer, menu, saveGame }
           if (trip.segment === trip.plan.points.length) {
             trip.wait = trip.target === trip.plan.station || trip.express ? 12 : 5
             const { town: i, station: j } = trip.plan
-            station = { i, j, prev: station.i, x: p.x - 4, z: p.z + 23.8 }
+            station = { i, j, prev: station.i, x: p.x - db.stairsOffset, z: p.z + 23.8 }
             p.lastTown = i
             notice(stationName(db, i, j) + ' • E ลงรถหรือรอไปต่อ')
           }
@@ -329,7 +376,7 @@ export function spaces({ view, db, p, train, notice, getPlayer, menu, saveGame }
       cam.position.set(p.x, 1.65 + height, p.z)
       cam.rotation.set(vertical, yaw, 0, 'YXZ')
       train.visible = true
-      train.position.set(station.x + 4, 7.83, station.z - 23.8)
+      train.position.set(station.x + db.stairsOffset, 7.83, station.z - 23.8)
     }
   }
   return {

@@ -1,5 +1,10 @@
 node_modules/
 dist/
-blender/2_79/output/*.blend1
-__pycache__/
+standalone/
 *.tsbuildinfo
+.env
+.env.*
+__pycache__/
+*.blend*
+BattleFight-*.html
+*.zip
