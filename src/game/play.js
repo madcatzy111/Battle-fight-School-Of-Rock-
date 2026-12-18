@@ -255,6 +255,25 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     notice(`${p.level > before ? 'เลเวลอัป!  ' : ''}+${xp} EXP  •  +฿${cash}`)
     saveGame()
   }
+  const resourceVisuals = new Map()
+  const resourceNames = { tree: 'ต้นไม้', ore: 'แร่', fish: 'จุดตกปลา', fruit: 'ผลไม้', crop: 'พืชผล' }
+  async function loadResourceNodes() {
+    if (!account?.characterId || resourceVisuals.size) return
+    try {
+      const result = await inventoryControl({ action: 'resource_list', character_id: account.characterId })
+      for (const node of result.nodes || []) {
+        const modelKey = node.resource_type === 'tree' ? 'tree' : 'drop'
+        const mesh = view.mesh(modelKey)
+        mesh.position.set(Number(node.x), 0.02, Number(node.z))
+        if (node.resource_type !== 'tree') mesh.scale.setScalar(node.resource_type === 'ore' ? 1.8 : 1.15)
+        scene.add(mesh)
+        resourceVisuals.set(node.node_id, { ...node, mesh })
+      }
+    } catch (error) {
+      console.warn('[BATTLE FIGHT] resource nodes unavailable:', error)
+    }
+  }
+  void loadResourceNodes()
   const addModel = (k) => {
     const ob = view.mesh(k)
     scene.add(ob)
@@ -1681,6 +1700,34 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       add(traffic.position, 4, 'ชิงรถ ' + cars[trafficKey][0], () => steal(traffic, trafficKey))
     for (const n of guides) if (!quest && !match) add(n, 3.5, n.q.id + ' • ' + n.q.title, () => accept(n))
     for (const n of civilians) add(n, 3.7, 'พูดคุย • ' + n.name, () => { void openNpcConversation(n) })
+    for (const node of resourceVisuals.values()) {
+      if (!node.mesh.visible) continue
+      const d = distance(node.mesh.position)
+      if (d < 5.5) {
+        const label = (resourceNames[node.resource_type] || 'ทรัพยากร') + ' • ' + node.item_id
+        opts.push({
+          d,
+          label: 'เก็บ ' + label,
+          run: async () => {
+            if (!account?.characterId) return notice('ต้องเข้าสู่ระบบเพื่อเก็บทรัพยากรออนไลน์')
+            try {
+              await saveCharacter(account, JSON.parse(JSON.stringify(p)), db.schools)
+              const result = await inventoryControl({
+                action: 'gather', character_id: account.characterId,
+                node_id: node.node_id, request_id: crypto.randomUUID(),
+              })
+              node.mesh.visible = false
+              node.respawn_at = new Date(Date.now() + Number(result.respawn_seconds || node.respawn_seconds) * 1000).toISOString()
+              notice('เก็บ ' + result.item_id + ' × ' + result.quantity + ' สำเร็จ')
+              saveGame()
+            } catch (error) {
+              notice(error?.message || 'เก็บทรัพยากรไม่สำเร็จ')
+            }
+          },
+        })
+      }
+    }
+
     for (const o of drops)
       add(o, 2, 'เก็บ ' + o.name, () => {
         const message = acquire(p, o.name)
@@ -2690,6 +2737,28 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
         ['fishing_rod', 'คันเบ็ด', 'ไม้แปรรูป 2 + แท่งเหล็ก 1'],
         ['repair_kit', 'ชุดซ่อม', 'ไม้แปรรูป 1 + แท่งเหล็ก 1'],
       ]
+      info('จุดทรัพยากร 3D • เข้าใกล้ไม่เกิน 6 เมตร แล้วกด E หรือปุ่มใช้งานเพื่อเก็บ')
+      const resourceRefresh = el('button', 'โหลดจุดทรัพยากร')
+      resourceRefresh.onclick = async () => {
+        resourceRefresh.disabled = true
+        try {
+          const result = await inventoryControl({ action: 'resource_list', character_id: account.characterId })
+          for (const node of result.nodes || []) {
+            if (resourceVisuals.has(node.node_id)) continue
+            const mesh = view.mesh(node.resource_type === 'tree' ? 'tree' : 'drop')
+            mesh.position.set(Number(node.x), 0.02, Number(node.z))
+            if (node.resource_type !== 'tree') mesh.scale.setScalar(node.resource_type === 'ore' ? 1.8 : 1.15)
+            scene.add(mesh)
+            resourceVisuals.set(node.node_id, { ...node, mesh })
+          }
+          const nearby = [...resourceVisuals.values()].filter((node) => distance(node.mesh.position) < 25)
+          info(nearby.length ? 'ใกล้ตัว: ' + nearby.map((node) => (resourceNames[node.resource_type] || 'ทรัพยากร') + ' ' + Math.ceil(distance(node.mesh.position)) + ' ม.').join(' • ') : 'ยังไม่มีจุดทรัพยากรใกล้ตำแหน่งนี้')
+        } catch (error) {
+          info('โหลดจุดทรัพยากรไม่สำเร็จ: ' + (error?.message || 'เซิร์ฟเวอร์ไม่พร้อม'))
+        } finally {
+          resourceRefresh.disabled = false
+        }
+      }
       info('สูตรคราฟต์ • ระบบจะหักวัตถุดิบและเพิ่มของผ่านเซิร์ฟเวอร์แบบ Atomic')
       for (const [recipeId, label, needs] of recipes) {
         const craftRow = el('div', '')
