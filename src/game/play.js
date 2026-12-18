@@ -33,6 +33,10 @@ import { uniforms, pose } from './view.js'
 import { bind } from './controls.js'
 import { lobby } from './net.js'
 import { sound } from './sound.js'
+import {
+  createSocialState, startNpcConversation, dialogueChoices, chooseDialogue,
+  relationshipTier, availableTopics, requestNpcPhoneCall,
+} from './npc-social.js'
 import { advanceCombo, comboDamage, criticalDamage, isCriticalCombo, specialMove, WEAPON_PROFILES, ENEMY_ARCHETYPES } from './combat.js'
 import { CAREER_JOBS, CAREER_BY_ID, careerCategoryLabel, careerPayout } from './careers.js'
 import {
@@ -74,6 +78,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
   const p = migrate(Object.assign(initial(profile), save, profile)),
     panel = $('panel'),
     audio = sound()
+  p.npcRelationships ||= {}
   const peers = new Map(),
     cam = view.camera,
     scene = view.scene
@@ -598,6 +603,10 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       }
       n.phase = j
       n.flee = 0
+      n.socialSlot = j
+      n.socialId = 'npc_' + i + '_' + j
+      n.socialKind = j < 2 ? 'classmate' : 'citizen'
+      n.school = p.school
       civilians.push(n)
     }
     for (let j = 0; j < 4; j++) {
@@ -1379,6 +1388,22 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     }
 
     for (const n of civilians) {
+      if (n.summonTarget && t < n.summonUntil) {
+        const dx = p.x - n.x, dz = p.z - n.z, d = hypot(dx, dz)
+        if (d > 2.65) {
+          n.x += (dx / Math.max(0.001, d)) * dt * 2.75
+          n.z += (dz / Math.max(0.001, d)) * dt * 2.75
+          n.root.position.set(n.x, 0, n.z)
+          n.root.rotation.y = atan2(dx, dz)
+          pose(n, t, 0.82)
+        } else {
+          n.summonTarget = false
+          n.root.rotation.y = atan2(p.x - n.x, p.z - n.z)
+          pose(n, t, 0)
+        }
+        continue
+      }
+      if (n.summonTarget && t >= n.summonUntil) n.summonTarget = false
       const fleeing = t < n.flee
       n.z = n.spawnZ + sin(t * 0.52 + n.phase) * 2.46 + (fleeing ? 5 : 0)
       n.root.position.z = n.z
@@ -1440,6 +1465,121 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     }
     covering = false
     rooms.enter(o)
+  }
+  const npcNames = ['พลอย', 'อ้น', 'เจ', 'มิน', 'ตาล']
+  const npcTiers = {
+    stranger: 'คนแปลกหน้า', acquaintance: 'คนรู้จัก', friend: 'เพื่อน',
+    close_friend: 'เพื่อนสนิท', trusted: 'คนที่ไว้ใจ',
+  }
+  function persistNpcState(npcId, state) {
+    p.npcRelationships[npcId] = createSocialState(state)
+    saveGame()
+  }
+  async function openNpcConversation(npc) {
+    const npcId = npc.socialId || ('npc_' + city() + '_' + Math.max(0, npc.socialSlot || 0))
+    let state = createSocialState({ ...(p.npcRelationships[npcId] || {}), npcId })
+    if (account?.characterId) {
+      try {
+        const result = await gameControl({ action: 'npc_social_start', character_id: account.characterId, npc_id: npcId })
+        state = createSocialState(result.state || state)
+      } catch (error) {
+        notice(error?.message || 'เชื่อมต่อข้อมูลความสัมพันธ์ไม่สำเร็จ')
+        return
+      }
+    } else {
+      state = startNpcConversation(state, npcId).state
+    }
+    persistNpcState(npcId, state)
+    let currentTopic = 'introduction'
+    const dialog = $('npcDialog')
+    const render = (reply) => {
+      const tier = relationshipTier(state.relationship)
+      $('npcTitle').textContent = npc.name
+      $('npcRelationshipBar').style.width = state.relationship + '%'
+      $('npcTier').textContent = (npcTiers[tier.id] || tier.label) + ' · ' + state.relationship + '/100'
+      $('npcTopics').replaceChildren()
+      for (const topic of availableTopics(state)) {
+        const button = document.createElement('button')
+        button.type = 'button'
+        button.textContent = topic.label
+        button.className = topic.id === currentTopic ? 'active' : ''
+        button.onclick = () => { currentTopic = topic.id; render() }
+        $('npcTopics').append(button)
+      }
+      $('npcLine').textContent = reply || (state.relationship >= 45
+        ? 'ดีใจที่ได้คุยกันอีกนะ มีอะไรอยากเล่าให้ฟังไหม?'
+        : state.relationship >= 20
+          ? 'เริ่มคุ้นหน้ากันแล้ว มีเรื่องอะไรอยากคุยไหม?'
+          : 'สวัสดี เราเพิ่งเจอกันครั้งแรก ยินดีที่ได้รู้จัก')
+      $('npcChoices').replaceChildren()
+      for (const choice of dialogueChoices(state, currentTopic)) {
+        const button = document.createElement('button')
+        button.type = 'button'
+        button.textContent = choice.text
+        button.onclick = async () => {
+          button.disabled = true
+          try {
+            let result
+            if (account?.characterId) {
+              result = await gameControl({
+                action: 'npc_social_choice', character_id: account.characterId,
+                npc_id: npcId, topic_id: currentTopic, choice_id: choice.id,
+              })
+              state = createSocialState(result.state || state)
+            } else {
+              result = chooseDialogue(state, currentTopic, choice.id)
+              if (!result.ok) throw new Error(result.reason)
+              state = result.state
+            }
+            persistNpcState(npcId, state)
+            const delta = Number(result.delta || 0)
+            const replyText = delta > 0
+              ? 'NPC ยิ้มและดูเป็นกันเองมากขึ้น ความสัมพันธ์ +' + delta
+              : 'NPC ดูไม่ค่อยพอใจ ความสัมพันธ์ ' + delta
+            render(replyText)
+          } catch (error) {
+            button.disabled = false
+            notice(error?.message || 'ส่งบทสนทนาไม่สำเร็จ')
+          }
+        }
+        $('npcChoices').append(button)
+      }
+    }
+    render()
+    if (!dialog.open) dialog.showModal()
+  }
+  async function summonClassmate(npcId) {
+    const state = createSocialState(p.npcRelationships[npcId] || {})
+    const match = /^npc_([0-7])_([0-1])$/.exec(npcId)
+    if (!match) return notice('โทรเรียกได้เฉพาะเพื่อนร่วมสถาบัน')
+    try {
+      if (account?.characterId) {
+        await gameControl({ action: 'npc_summon', character_id: account.characterId, npc_id: npcId })
+      } else {
+        const result = requestNpcPhoneCall({
+          npc: { id: npcId, kind: 'classmate' }, state, hasPhone: true, now: Date.now(),
+        })
+        if (!result.ok) return notice(result.reason)
+      }
+      let npc = civilians.find((entry) => entry.socialId === npcId)
+      const slot = Number(match[2])
+      if (!npc) {
+        npc = actor(npcNames[slot], ['#38888a', '#c75a40'][slot], p.x + 18, p.z + 18, 'npc', 120)
+        npc.socialSlot = slot
+        npc.socialId = npcId
+        npc.socialKind = 'classmate'
+        npc.school = p.school
+        npc.phase = slot
+        npc.flee = 0
+        civilians.push(npc)
+      }
+      npc.summonTarget = true
+      npc.summonUntil = t + 45
+      panel.close()
+      notice('กำลังโทรหา ' + npc.name + ' • เพื่อนกำลังเดินทางมาหา')
+    } catch (error) {
+      notice(error?.message || 'โทรเรียกเพื่อนไม่สำเร็จ')
+    }
   }
   function interact() {
     if (jailed()) return
@@ -1506,6 +1646,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     if (traffic.visible)
       add(traffic.position, 4, 'ชิงรถ ' + cars[trafficKey][0], () => steal(traffic, trafficKey))
     for (const n of guides) if (!quest && !match) add(n, 3.5, n.q.id + ' • ' + n.q.title, () => accept(n))
+    for (const n of civilians) add(n, 3.7, 'พูดคุย • ' + n.name, () => { void openNpcConversation(n) })
     for (const o of drops)
       add(o, 2, 'เก็บ ' + o.name, () => {
         const message = acquire(p, o.name)
@@ -2799,6 +2940,20 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
           })
     }
     if (index === 9) {
+      info('โทรศัพท์ • เรียกเพื่อนร่วมสถาบันที่สนิทกันระดับเพื่อนขึ้นไป')
+      const friends = Object.entries(p.npcRelationships || {}).filter(([id, state]) =>
+        /^npc_[0-7]_[0-1]$/.test(id) && Number(state.relationship || 0) >= 45
+      )
+      if (!friends.length) info('ยังไม่มีรายชื่อเพื่อนที่สนิทพอ • ลองพูดคุยและเลือกคำตอบที่ดี')
+      for (const [npcId, state] of friends) {
+        const slot = Number(npcId.split('_')[2])
+        const cityIndex = Number(npcId.split('_')[1])
+        const name = npcNames[slot] || 'เพื่อนร่วมสถาบัน'
+        row(name + ' • ' + state.relationship + '/100 • ' + (db.towns[cityIndex] || 'สถาบัน'), 'โทรเรียก', () => {
+          void summonClassmate(npcId)
+          return 'กำลังโทรเรียก ' + name
+        })
+      }
       info('ร้านทดลอง • เครดิตจำลอง ' + p.credits + ' ◆ • ไม่มีการเรียกเก็บเงินจริง')
       if (online) info('ทดสอบร้านพิเศษได้ในโหมดเล่นคนเดียว')
       else {
