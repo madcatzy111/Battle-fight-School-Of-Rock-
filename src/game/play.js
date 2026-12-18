@@ -2867,7 +2867,6 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
             const line = el('p', item.item_id + '  × ' + item.quantity)
             line.dataset.inventoryRow = '1'
           }
-          $('content').append(...$('content').querySelectorAll('[data-inventory-row]:not(:last-child)'))
         } catch (error) {
           info('โหลดกระเป๋าไม่สำเร็จ: ' + (error?.message || 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้'))
         }
