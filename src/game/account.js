@@ -337,3 +337,19 @@ export function login($, onChange) {
     }
   })()
 }
+
+export async function inventoryControl(payload) {
+  const client = await supabase()
+  const { data, error } = await client.functions.invoke('inventory-control', { body: payload })
+  if (error) {
+    try {
+      const body = await error.context?.json?.()
+      if (body?.error) throw new Error(body.error)
+    } catch (detail) {
+      if (detail instanceof Error && detail.message !== error.message) throw detail
+    }
+    throw error
+  }
+  if (data?.error) throw new Error(data.error)
+  return data
+}
