@@ -30,7 +30,7 @@ export function bind($, g) {
     KeyB: g.ultimate,
   }
   window.addEventListener('keydown', (e) => {
-    if (panel.open || $('chat').open || $('wheel').open || document.body.classList.contains('editing'))
+    if (panel.open || $('chat').open || $('wheel').open || $('npcDialog').open || document.body.classList.contains('editing'))
       return
     if (actions[e.code]) {
       e.preventDefault()
@@ -135,7 +135,7 @@ export function bind($, g) {
   screen.onwheel = (e) => g.zoom(e.deltaY * 0.006)
   screen.oncontextmenu = (e) => e.preventDefault()
   return () => {
-    if (panel.open || $('chat').open || $('wheel').open || document.body.classList.contains('editing'))
+    if (panel.open || $('chat').open || $('wheel').open || $('npcDialog').open || document.body.classList.contains('editing'))
       return [0, 0, false]
     const has = (a, b) => +(keys.has(a) || keys.has(b))
     return [
