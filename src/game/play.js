@@ -259,18 +259,38 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     saveGame()
   }
   const resourceVisuals = new Map()
+  function applyResourceRespawn(node) {
+    const respawnAt = node.respawn_at ? Date.parse(node.respawn_at) : 0
+    const waitMs = Number.isFinite(respawnAt) ? Math.max(0, respawnAt - Date.now()) : 0
+    node.mesh.visible = waitMs <= 0
+    if (waitMs > 0) {
+      window.setTimeout(() => {
+        const current = resourceVisuals.get(node.node_id)
+        if (current === node && current.respawn_at === node.respawn_at) current.mesh.visible = true
+      }, Math.min(waitMs + 30, 2147483647))
+    }
+  }
+  function addResourceNode(node) {
+    const existing = resourceVisuals.get(node.node_id)
+    if (existing) {
+      Object.assign(existing, node)
+      applyResourceRespawn(existing)
+      return existing
+    }
+    const mesh = view.mesh(node.resource_type === 'tree' ? 'tree' : 'drop')
+    mesh.position.set(Number(node.x), 0.02, Number(node.z))
+    if (node.resource_type !== 'tree') mesh.scale.setScalar(node.resource_type === 'ore' ? 1.8 : 1.15)
+    scene.add(mesh)
+    const visual = { ...node, mesh }
+    resourceVisuals.set(node.node_id, visual)
+    applyResourceRespawn(visual)
+    return visual
+  }
   async function loadResourceNodes() {
-    if (!account?.characterId || resourceVisuals.size) return
+    if (!account?.characterId) return
     try {
       const result = await inventoryControl({ action: 'resource_list', character_id: account.characterId })
-      for (const node of result.nodes || []) {
-        const modelKey = node.resource_type === 'tree' ? 'tree' : 'drop'
-        const mesh = view.mesh(modelKey)
-        mesh.position.set(Number(node.x), 0.02, Number(node.z))
-        if (node.resource_type !== 'tree') mesh.scale.setScalar(node.resource_type === 'ore' ? 1.8 : 1.15)
-        scene.add(mesh)
-        resourceVisuals.set(node.node_id, { ...node, mesh })
-      }
+      for (const node of result.nodes || []) addResourceNode(node)
     } catch (error) {
       console.warn('[BATTLE FIGHT] resource nodes unavailable:', error)
     }
@@ -1837,7 +1857,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
               node.mesh.visible = false
               const respawnSeconds = Number(result.respawn_seconds || node.respawn_seconds || 300)
               node.respawn_at = new Date(Date.now() + respawnSeconds * 1000).toISOString()
-              window.setTimeout(() => { node.mesh.visible = true }, respawnSeconds * 1000)
+              applyResourceRespawn(node)
               notice('เก็บ ' + result.item_id + ' × ' + result.quantity + ' สำเร็จ')
               saveGame()
             } catch (error) {
@@ -2847,6 +2867,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
             const line = el('p', item.item_id + '  × ' + item.quantity)
             line.dataset.inventoryRow = '1'
           }
+          $('content').append(...$('content').querySelectorAll('[data-inventory-row]:not(:last-child)'))
         } catch (error) {
           info('โหลดกระเป๋าไม่สำเร็จ: ' + (error?.message || 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้'))
         }
@@ -2863,14 +2884,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
         resourceRefresh.disabled = true
         try {
           const result = await inventoryControl({ action: 'resource_list', character_id: account.characterId })
-          for (const node of result.nodes || []) {
-            if (resourceVisuals.has(node.node_id)) continue
-            const mesh = view.mesh(node.resource_type === 'tree' ? 'tree' : 'drop')
-            mesh.position.set(Number(node.x), 0.02, Number(node.z))
-            if (node.resource_type !== 'tree') mesh.scale.setScalar(node.resource_type === 'ore' ? 1.8 : 1.15)
-            scene.add(mesh)
-            resourceVisuals.set(node.node_id, { ...node, mesh })
-          }
+          for (const node of result.nodes || []) addResourceNode(node)
           const nearby = [...resourceVisuals.values()].filter((node) => distance(node.mesh.position) < 25)
           info(nearby.length ? 'ใกล้ตัว: ' + nearby.map((node) => (RESOURCE_LABELS[node.resource_type] || 'ทรัพยากร') + ' ' + Math.ceil(resourceDistance(p, node)) + ' ม.').join(' • ') : 'ยังไม่มีจุดทรัพยากรใกล้ตำแหน่งนี้')
         } catch (error) {
