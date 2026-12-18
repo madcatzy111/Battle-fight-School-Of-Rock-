@@ -136,7 +136,7 @@ export function chooseDialogue(state, topicId, choiceId, now = Date.now()) {
 
 export function claimRelationshipGift(state) {
   const tier = relationshipTier(state.relationship);
-  const gift = NPC_GIFTS.find((entry) => entry.tier === tier);
+  const gift = NPC_GIFTS.find((entry) => entry.tier === tier.id);
   if (!gift) return { ok: false, reason: 'ความสัมพันธ์ยังไม่ถึงระดับรับของขวัญ' };
   if (state.claimedGifts.includes(gift.tier)) return { ok: false, reason: 'รับของขวัญระดับนี้ไปแล้ว' };
   const next = createSocialState(state);
