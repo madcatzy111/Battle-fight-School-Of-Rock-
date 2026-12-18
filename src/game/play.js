@@ -1717,7 +1717,9 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
                 node_id: node.node_id, request_id: crypto.randomUUID(),
               })
               node.mesh.visible = false
-              node.respawn_at = new Date(Date.now() + Number(result.respawn_seconds || node.respawn_seconds) * 1000).toISOString()
+              const respawnSeconds = Number(result.respawn_seconds || node.respawn_seconds || 300)
+              node.respawn_at = new Date(Date.now() + respawnSeconds * 1000).toISOString()
+              window.setTimeout(() => { node.mesh.visible = true }, respawnSeconds * 1000)
               notice('เก็บ ' + result.item_id + ' × ' + result.quantity + ' สำเร็จ')
               saveGame()
             } catch (error) {
