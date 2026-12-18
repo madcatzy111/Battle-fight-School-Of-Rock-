@@ -71,7 +71,7 @@ declare
  v_old public.inventory_action_receipts%rowtype; v_character uuid; v_recipe jsonb; v_need jsonb;
  v_output text; v_output_qty integer; v_item text; v_qty integer;
  v_row public.character_npc_relationships%rowtype; v_tier text; v_gift_item text;
- v_claimed jsonb; v_relationship integer; v_result jsonb;
+ v_claimed text[]; v_relationship integer; v_result jsonb;
 begin
  if p_request_id is null or p_action not in ('craft','claim_gift') then raise exception 'Invalid inventory action'; end if;
  select id into v_character from public.characters where id=p_character_id and user_id=p_user_id;
@@ -111,9 +111,9 @@ begin
   v_gift_item:=case v_tier when 'trusted' then 'personal_keepsake' when 'close_friend' then 'rare_material_bundle'
    when 'friend' then 'first_aid_kit' when 'acquaintance' then 'local_snack' else null end;
   if v_gift_item is null then raise exception 'Relationship too low'; end if;
-  v_claimed:=coalesce(v_row.claimed_gifts,'[]'::jsonb);
-  if v_claimed ? v_tier then raise exception 'Gift tier already claimed'; end if;
-  update public.character_npc_relationships set claimed_gifts=v_claimed||jsonb_build_array(v_tier),updated_at=now()
+  v_claimed:=coalesce(v_row.claimed_gifts,ARRAY[]::text[]);
+  if v_tier=any(v_claimed) then raise exception 'Gift tier already claimed'; end if;
+  update public.character_npc_relationships set claimed_gifts=array_append(v_claimed,v_tier),updated_at=now()
    where character_id=p_character_id and user_id=p_user_id and npc_id=p_npc_id;
   insert into public.character_inventory_items(user_id,character_id,item_id,quantity) values(p_user_id,p_character_id,v_gift_item,1)
    on conflict(character_id,item_id) do update set quantity=public.character_inventory_items.quantity+1,updated_at=now();
