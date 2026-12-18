@@ -40,6 +40,7 @@ import {
 import { advanceCombo, comboDamage, criticalDamage, isCriticalCombo, specialMove, WEAPON_PROFILES, ENEMY_ARCHETYPES } from './combat.js'
 import { CAREER_JOBS, CAREER_BY_ID, careerCategoryLabel, careerPayout } from './careers.js'
 import { RESOURCE_LABELS, canInteractWithResource, resourceDistance } from './resources.js'
+import { allyCombatProfile, allyCanAttack, allyCanHeal } from './ally-combat.js'
 import {
   attend,
   canDuel,
@@ -1404,7 +1405,11 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     for (const a of foes) {
       const companion = combatCompanions
         .filter((ally) => ally.combatAlly && t < ally.combatAllyUntil && ally.hp > 0)
-        .sort((left, right) => hypot(a.x - left.x, a.z - left.z) - hypot(a.x - right.x, a.z - right.z))[0]
+        .sort((left, right) => {
+          const leftScore = hypot(a.x - left.x, a.z - left.z) - (left.combatProfile?.id === 'guardian' ? 2.2 : 0)
+          const rightScore = hypot(a.x - right.x, a.z - right.z) - (right.combatProfile?.id === 'guardian' ? 2.2 : 0)
+          return leftScore - rightScore
+        })[0]
       const playerDistance = distance(a)
       const companionDistance = companion ? hypot(a.x - companion.x, a.z - companion.z) : Infinity
       if (safe() || (!quest && !match && playerDistance > 6 && companionDistance > 6)) {
@@ -1451,8 +1456,11 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
           gameControl({ action: 'npc_ally_assist', character_id: account.characterId, npc_id: n.socialId })
             .then((assist) => {
               if (!assist?.ok) throw new Error('เซิร์ฟเวอร์ยังไม่อนุญาตให้ช่วย')
-              n.hp = Math.max(100, Number(n.hp) || 0)
-              n.max = Math.max(100, Number(n.max) || 0)
+              n.combatProfile = allyCombatProfile(n)
+              n.max = n.combatProfile.maxHp
+              n.hp = n.max
+              n.nextAllyAttackAt = t
+              n.nextAllyHealAt = t + n.combatProfile.healCooldown
               n.combatAlly = true
               n.combatAllyUntil = t + Number(assist.duration_seconds || 25)
               if (!combatCompanions.includes(n)) combatCompanions.push(n)
@@ -1464,8 +1472,11 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
             })
             .finally(() => { n.assistRequestPending = false })
         } else {
-          n.hp = Math.max(100, Number(n.hp) || 0)
-          n.max = Math.max(100, Number(n.max) || 0)
+          n.combatProfile = allyCombatProfile(n)
+          n.max = n.combatProfile.maxHp
+          n.hp = n.max
+          n.nextAllyAttackAt = t
+          n.nextAllyHealAt = t + n.combatProfile.healCooldown
           n.combatAlly = true
           n.combatAllyUntil = t + 25
           if (!combatCompanions.includes(n)) combatCompanions.push(n)
@@ -1477,23 +1488,41 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
         const index = combatCompanions.indexOf(n)
         if (index >= 0) combatCompanions.splice(index, 1)
       }
-      if (n.combatAlly && t < n.combatAllyUntil && foes.length && !safe()) {
-        const target = foes
+      if (n.combatAlly && t < n.combatAllyUntil && !safe()) {
+        const combatProfile = n.combatProfile || (n.combatProfile = allyCombatProfile(n))
+        if (allyCanHeal(n, t, p.hp, p.maxHp)) {
+          const healed = Math.min(combatProfile.healAmount, p.maxHp - p.hp)
+          p.hp = Math.min(p.maxHp, p.hp + healed)
+          n.nextAllyHealAt = t + combatProfile.healCooldown
+          if (healed > 0) notice(n.name + ' ช่วยปฐมพยาบาล +' + healed + ' HP')
+        }
+        const enemyTarget = foes
           .filter((enemy) => enemy.hp > 0)
           .sort((left, right) => hypot(left.x - n.x, left.z - n.z) - hypot(right.x - n.x, right.z - n.z))[0]
-        if (target) {
-          const dx = target.x - n.x, dz = target.z - n.z, d = hypot(dx, dz)
+        if (enemyTarget) {
+          const dx = enemyTarget.x - n.x, dz = enemyTarget.z - n.z, d = hypot(dx, dz)
           n.root.rotation.y = atan2(dx, dz)
-          if (d > 1.55) {
-            n.x += (dx / Math.max(0.001, d)) * dt * 3.05
-            n.z += (dz / Math.max(0.001, d)) * dt * 3.05
+          if (d > combatProfile.attackRange) {
+            n.x += (dx / Math.max(0.001, d)) * dt * combatProfile.speed
+            n.z += (dz / Math.max(0.001, d)) * dt * combatProfile.speed
             n.root.position.set(n.x, 0, n.z)
             pose(n, t, 0.9)
-          } else if (t - n.hit > 1.25) {
-            n.hit = t
-            target.hp -= 11
+          } else if (allyCanAttack(n, t)) {
+            n.nextAllyAttackAt = t + combatProfile.attackCooldown
+            enemyTarget.hp -= combatProfile.damage
             pose(n, t, 0, 0)
-            if (target.hp <= 0) defeatCombatTarget(target)
+            if (enemyTarget.hp <= 0) defeatCombatTarget(enemyTarget)
+          } else {
+            pose(n, t, 0)
+          }
+        } else {
+          const dx = p.x - n.x, dz = p.z - n.z, d = hypot(dx, dz)
+          if (d > 2.8) {
+            n.x += (dx / Math.max(0.001, d)) * dt * combatProfile.speed
+            n.z += (dz / Math.max(0.001, d)) * dt * combatProfile.speed
+            n.root.position.set(n.x, 0, n.z)
+            n.root.rotation.y = atan2(dx, dz)
+            pose(n, t, 0.82)
           } else {
             pose(n, t, 0)
           }
