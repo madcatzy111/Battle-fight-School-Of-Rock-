@@ -40,7 +40,7 @@ import {
 import { advanceCombo, comboDamage, criticalDamage, isCriticalCombo, specialMove, WEAPON_PROFILES, ENEMY_ARCHETYPES } from './combat.js'
 import { CAREER_JOBS, CAREER_BY_ID, careerCategoryLabel, careerPayout } from './careers.js'
 import { RESOURCE_LABELS, canInteractWithResource, resourceDistance } from './resources.js'
-import { allyCombatProfile, allyCanAttack, allyCanHeal } from './ally-combat.js'
+import { allyCombatProfile, allyCanAttack, allyCanHeal, allyRecoveryHp, ALLY_RECOVERY_SECONDS, ALLY_ASSIST_COOLDOWN_SECONDS } from './ally-combat.js'
 import {
   attend,
   canDuel,
@@ -1452,8 +1452,8 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
             companion.hp = 0
             companion.combatAlly = false
             companion.allyKnockedOut = true
-            companion.allyRecoveryAt = t + 45
-            companion.assistRetryAt = Math.max(companion.assistRetryAt || 0, t + 180)
+            companion.allyRecoveryAt = t + ALLY_RECOVERY_SECONDS
+            companion.assistRetryAt = Math.max(companion.assistRetryAt || 0, t + ALLY_ASSIST_COOLDOWN_SECONDS)
             const allyIndex = combatCompanions.indexOf(companion)
             if (allyIndex >= 0) combatCompanions.splice(allyIndex, 1)
             notice(companion.name + ' หมดแรง • ต้องพักฟื้น 45 วินาที')
@@ -1475,7 +1475,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     for (const n of civilians) {
       if (n.allyKnockedOut && t >= (n.allyRecoveryAt || Infinity)) {
         n.allyKnockedOut = false
-        n.hp = Math.max(1, Math.ceil((n.max || 100) * 0.5))
+        n.hp = allyRecoveryHp(n.max)
         notice(n.name + ' พักฟื้นแล้ว • กลับมาช่วยได้เมื่อเพื่อนพร้อม')
       }
       if (
@@ -1494,14 +1494,14 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
               n.nextAllyHealAt = t + n.combatProfile.healCooldown
               n.combatAlly = true
               n.combatAllyUntil = t + Number(assist.duration_seconds || 25)
-              n.assistRetryAt = t + 180
+              n.assistRetryAt = t + ALLY_ASSIST_COOLDOWN_SECONDS
               n.allyKnockedOut = false
               if (!combatCompanions.includes(n)) combatCompanions.push(n)
               notice(n.name + ' เข้ามาช่วยต่อสู้แล้ว!')
             })
             .catch((error) => {
               const message = error?.message || ''
-              n.assistRetryAt = t + (message.includes('พักหลังช่วยเหลือครั้งก่อน') ? 180 : 20)
+              n.assistRetryAt = t + (message.includes('พักหลังช่วยเหลือครั้งก่อน') ? ALLY_ASSIST_COOLDOWN_SECONDS : 20)
               console.info('[BATTLE FIGHT] ally assist rejected:', message || error)
             })
             .finally(() => { n.assistRequestPending = false })
