@@ -1442,6 +1442,36 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     }
 
     for (const n of civilians) {
+      if (
+        n.assistEligible && !n.combatAlly && !n.assistRequestPending &&
+        foes.length && distance(n) < 6 && t >= (n.assistRetryAt || 0) && !safe()
+      ) {
+        if (account?.characterId) {
+          n.assistRequestPending = true
+          gameControl({ action: 'npc_ally_assist', character_id: account.characterId, npc_id: n.socialId })
+            .then((assist) => {
+              if (!assist?.ok) throw new Error('เซิร์ฟเวอร์ยังไม่อนุญาตให้ช่วย')
+              n.hp = Math.max(100, Number(n.hp) || 0)
+              n.max = Math.max(100, Number(n.max) || 0)
+              n.combatAlly = true
+              n.combatAllyUntil = t + Number(assist.duration_seconds || 25)
+              if (!combatCompanions.includes(n)) combatCompanions.push(n)
+              notice(n.name + ' เข้ามาช่วยต่อสู้แล้ว!')
+            })
+            .catch((error) => {
+              n.assistRetryAt = t + 8
+              console.info('[BATTLE FIGHT] ally assist rejected:', error?.message || error)
+            })
+            .finally(() => { n.assistRequestPending = false })
+        } else {
+          n.hp = Math.max(100, Number(n.hp) || 0)
+          n.max = Math.max(100, Number(n.max) || 0)
+          n.combatAlly = true
+          n.combatAllyUntil = t + 25
+          if (!combatCompanions.includes(n)) combatCompanions.push(n)
+          notice(n.name + ' เข้ามาช่วยต่อสู้แล้ว!')
+        }
+      }
       if (n.combatAlly && t >= n.combatAllyUntil) {
         n.combatAlly = false
         const index = combatCompanions.indexOf(n)
@@ -1659,23 +1689,14 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     const match = /^npc_([0-7])_([0-1])$/.exec(npcId)
     if (!match) return notice('โทรเรียกได้เฉพาะเพื่อนร่วมสถาบัน')
     try {
-      let assistApproved = false
+      const assistEligible = state.relationship >= 70
       if (account?.characterId) {
         await gameControl({ action: 'npc_summon', character_id: account.characterId, npc_id: npcId })
-        if (state.relationship >= 70) {
-          try {
-            const assist = await gameControl({ action: 'npc_ally_assist', character_id: account.characterId, npc_id: npcId })
-            assistApproved = !!assist?.ok
-          } catch (error) {
-            console.info('[BATTLE FIGHT] ally assist unavailable:', error?.message || error)
-          }
-        }
       } else {
         const result = requestNpcPhoneCall({
           npc: { id: npcId, kind: 'classmate' }, state, hasPhone: true, now: Date.now(),
         })
         if (!result.ok) return notice(result.reason)
-        assistApproved = state.relationship >= 70
       }
       let npc = civilians.find((entry) => entry.socialId === npcId)
       const slot = Number(match[2])
@@ -1691,16 +1712,12 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       }
       npc.summonTarget = true
       npc.summonUntil = t + 45
-      if (assistApproved) {
-        npc.hp = Math.max(100, Number(npc.hp) || 0)
-        npc.max = Math.max(100, Number(npc.max) || 0)
-        npc.combatAlly = true
-        npc.combatAllyUntil = t + 25
-        if (!combatCompanions.includes(npc)) combatCompanions.push(npc)
-      }
+      npc.assistEligible = assistEligible
+      npc.assistRequestPending = false
+      npc.assistRetryAt = 0
       panel.close()
-      notice(assistApproved
-        ? 'เพื่อนสนิทกำลังมาช่วย • พร้อมเข้าต่อสู้ 25 วินาที'
+      notice(assistEligible
+        ? 'กำลังโทรหา ' + npc.name + ' • เพื่อนสนิทพร้อมช่วยเมื่อมีการต่อสู้'
         : 'กำลังโทรหา ' + npc.name + ' • เพื่อนกำลังเดินทางมาหา')
     } catch (error) {
       notice(error?.message || 'โทรเรียกเพื่อนไม่สำเร็จ')
