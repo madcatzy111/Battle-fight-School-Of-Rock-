@@ -119,6 +119,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     noticeTimer,
     foes = [],
     civilians = [],
+    combatCompanions = [],
     drops = [],
     quest,
     job,
@@ -1401,14 +1402,38 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     }
     patrol(dt)
     for (const a of foes) {
-      if (safe() || (!quest && !match && distance(a) > 6)) {
+      const companion = combatCompanions
+        .filter((ally) => ally.combatAlly && t < ally.combatAllyUntil && ally.hp > 0)
+        .sort((left, right) => hypot(a.x - left.x, a.z - left.z) - hypot(a.x - right.x, a.z - right.z))[0]
+      const playerDistance = distance(a)
+      const companionDistance = companion ? hypot(a.x - companion.x, a.z - companion.z) : Infinity
+      if (safe() || (!quest && !match && playerDistance > 6 && companionDistance > 6)) {
         pose(a, t, 0)
         continue
       }
-      const d = chase(a, dt, 1.9 + (a.level || 1) * 0.036, 1.48)
-      if (d < 1.92 && t - a.hit > 1.87 && !(a.stun > t)) {
-        a.hit = t
-        hurt(2 + Math.min(6, (a.level || 1) * 0.52))
+      if (companion && companionDistance < playerDistance + 1.5) {
+        a.root.rotation.y = atan2(companion.x - a.x, companion.z - a.z)
+        if (companionDistance > 1.48 && !(a.stun > t)) {
+          a.x += ((companion.x - a.x) / Math.max(0.001, companionDistance)) * dt * (1.9 + (a.level || 1) * 0.036)
+          a.z += ((companion.z - a.z) / Math.max(0.001, companionDistance)) * dt * (1.9 + (a.level || 1) * 0.036)
+          a.root.position.set(a.x, 0, a.z)
+          pose(a, t, 0.81)
+        } else if (t - a.hit > 1.87 && !(a.stun > t)) {
+          a.hit = t
+          companion.hp -= 5 + Math.min(4, (a.level || 1) * 0.35)
+          pose(a, t, 0)
+          if (companion.hp <= 0) {
+            companion.combatAlly = false
+            combatCompanions.splice(combatCompanions.indexOf(companion), 1)
+            notice(companion.name + ' หมดแรง ต้องพักก่อน')
+          }
+        }
+      } else {
+        const d = chase(a, dt, 1.9 + (a.level || 1) * 0.036, 1.48)
+        if (d < 1.92 && t - a.hit > 1.87 && !(a.stun > t)) {
+          a.hit = t
+          hurt(2 + Math.min(6, (a.level || 1) * 0.52))
+        }
       }
     }
     for (const a of guides) {
@@ -1417,6 +1442,34 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     }
 
     for (const n of civilians) {
+      if (n.combatAlly && t >= n.combatAllyUntil) {
+        n.combatAlly = false
+        const index = combatCompanions.indexOf(n)
+        if (index >= 0) combatCompanions.splice(index, 1)
+      }
+      if (n.combatAlly && t < n.combatAllyUntil && foes.length && !safe()) {
+        const target = foes
+          .filter((enemy) => enemy.hp > 0)
+          .sort((left, right) => hypot(left.x - n.x, left.z - n.z) - hypot(right.x - n.x, right.z - n.z))[0]
+        if (target) {
+          const dx = target.x - n.x, dz = target.z - n.z, d = hypot(dx, dz)
+          n.root.rotation.y = atan2(dx, dz)
+          if (d > 1.55) {
+            n.x += (dx / Math.max(0.001, d)) * dt * 3.05
+            n.z += (dz / Math.max(0.001, d)) * dt * 3.05
+            n.root.position.set(n.x, 0, n.z)
+            pose(n, t, 0.9)
+          } else if (t - n.hit > 1.25) {
+            n.hit = t
+            target.hp -= 11
+            pose(n, t, 0, 0)
+            if (target.hp <= 0) defeatCombatTarget(target)
+          } else {
+            pose(n, t, 0)
+          }
+        }
+        continue
+      }
       if (n.summonTarget && t < n.summonUntil) {
         const dx = p.x - n.x, dz = p.z - n.z, d = hypot(dx, dz)
         if (d > 2.65) {
@@ -1606,13 +1659,23 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     const match = /^npc_([0-7])_([0-1])$/.exec(npcId)
     if (!match) return notice('โทรเรียกได้เฉพาะเพื่อนร่วมสถาบัน')
     try {
+      let assistApproved = false
       if (account?.characterId) {
         await gameControl({ action: 'npc_summon', character_id: account.characterId, npc_id: npcId })
+        if (state.relationship >= 70) {
+          try {
+            const assist = await gameControl({ action: 'npc_ally_assist', character_id: account.characterId, npc_id: npcId })
+            assistApproved = !!assist?.ok
+          } catch (error) {
+            console.info('[BATTLE FIGHT] ally assist unavailable:', error?.message || error)
+          }
+        }
       } else {
         const result = requestNpcPhoneCall({
           npc: { id: npcId, kind: 'classmate' }, state, hasPhone: true, now: Date.now(),
         })
         if (!result.ok) return notice(result.reason)
+        assistApproved = state.relationship >= 70
       }
       let npc = civilians.find((entry) => entry.socialId === npcId)
       const slot = Number(match[2])
@@ -1628,8 +1691,15 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       }
       npc.summonTarget = true
       npc.summonUntil = t + 45
+      if (assistApproved) {
+        npc.combatAlly = true
+        npc.combatAllyUntil = t + 25
+        if (!combatCompanions.includes(npc)) combatCompanions.push(npc)
+      }
       panel.close()
-      notice('กำลังโทรหา ' + npc.name + ' • เพื่อนกำลังเดินทางมาหา')
+      notice(assistApproved
+        ? 'เพื่อนสนิทกำลังมาช่วย • พร้อมเข้าต่อสู้ 25 วินาที'
+        : 'กำลังโทรหา ' + npc.name + ' • เพื่อนกำลังเดินทางมาหา')
     } catch (error) {
       notice(error?.message || 'โทรเรียกเพื่อนไม่สำเร็จ')
     }
