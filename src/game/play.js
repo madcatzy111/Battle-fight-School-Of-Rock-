@@ -264,9 +264,10 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     const waitMs = Number.isFinite(respawnAt) ? Math.max(0, respawnAt - Date.now()) : 0
     node.mesh.visible = waitMs <= 0
     if (waitMs > 0) {
+      const expectedRespawnAt = node.respawn_at
       window.setTimeout(() => {
         const current = resourceVisuals.get(node.node_id)
-        if (current === node && current.respawn_at === node.respawn_at) current.mesh.visible = true
+        if (current === node && current.respawn_at === expectedRespawnAt) current.mesh.visible = true
       }, Math.min(waitMs + 30, 2147483647))
     }
   }
