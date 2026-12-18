@@ -815,3 +815,30 @@ body {
 #retryWorld[hidden] {
   display: none !important;
 }
+
+
+.npc-dialog {
+  width: min(510px, 92vw);
+  border: 1px solid #f1c46b66;
+  border-radius: 18px;
+  background: linear-gradient(155deg, #17283a, #0b1422 78%);
+  box-shadow: 0 18px 65px #0009;
+}
+.npc-dialog header { align-items: center; }
+.npc-relationship { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px; margin: 12px 0; }
+.npc-meter { height: 10px; border-radius: 99px; overflow: hidden; background: #ffffff20; border: 1px solid #ffffff22; }
+#npcRelationshipBar { width: 0%; height: 100%; border-radius: inherit; background: linear-gradient(90deg,#d18c43,#f4d27c); transition: width .25s ease; }
+#npcTier { color: #f4d27c; font-size: 12px; white-space: nowrap; }
+#npcTopics { display: flex; gap: 6px; overflow-x: auto; flex-wrap: nowrap; padding: 3px 0 8px; margin: 6px 0 10px; }
+#npcTopics button { flex: 0 0 auto; font-size: 12px; background: #ffffff12; border: 1px solid #ffffff20; }
+#npcTopics button.active { background: #f2c46b; color: #17202b; }
+.npc-line { padding: 13px; border-radius: 12px; background: #ffffff0d; color: #edf3fa; line-height: 1.55; min-height: 54px; }
+.npc-choices { display: grid; gap: 8px; }
+.npc-choices button { text-align: left; white-space: normal; line-height: 1.4; border: 1px solid #ffffff24; background: #1b3148; padding: 12px; border-radius: 10px; }
+.npc-choices button:active { background: #2a4b68; }
+@media (max-width: 600px) {
+  .npc-dialog { padding: 13px; max-height: 84dvh; }
+  .npc-relationship { grid-template-columns: 1fr; gap: 5px; }
+  #npcTier { text-align: right; }
+  .npc-choices button { padding: 11px; font-size: 14px; }
+}
