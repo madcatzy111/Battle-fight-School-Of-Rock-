@@ -1449,9 +1449,14 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
           companion.hp -= 5 + Math.min(4, (a.level || 1) * 0.35)
           pose(a, t, 0)
           if (companion.hp <= 0) {
+            companion.hp = 0
             companion.combatAlly = false
-            combatCompanions.splice(combatCompanions.indexOf(companion), 1)
-            notice(companion.name + ' หมดแรง ต้องพักก่อน')
+            companion.allyKnockedOut = true
+            companion.allyRecoveryAt = t + 45
+            companion.assistRetryAt = Math.max(companion.assistRetryAt || 0, t + 180)
+            const allyIndex = combatCompanions.indexOf(companion)
+            if (allyIndex >= 0) combatCompanions.splice(allyIndex, 1)
+            notice(companion.name + ' หมดแรง • ต้องพักฟื้น 45 วินาที')
           }
         }
       } else {
@@ -1468,8 +1473,13 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     }
 
     for (const n of civilians) {
+      if (n.allyKnockedOut && t >= (n.allyRecoveryAt || Infinity)) {
+        n.allyKnockedOut = false
+        n.hp = Math.max(1, Math.ceil((n.max || 100) * 0.5))
+        notice(n.name + ' พักฟื้นแล้ว • กลับมาช่วยได้เมื่อเพื่อนพร้อม')
+      }
       if (
-        n.assistEligible && !n.combatAlly && !n.assistRequestPending &&
+        n.assistEligible && !n.allyKnockedOut && !n.combatAlly && !n.assistRequestPending &&
         foes.length && distance(n) < 6 && t >= (n.assistRetryAt || 0) && !safe()
       ) {
         if (account?.characterId) {
@@ -1484,12 +1494,15 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
               n.nextAllyHealAt = t + n.combatProfile.healCooldown
               n.combatAlly = true
               n.combatAllyUntil = t + Number(assist.duration_seconds || 25)
+              n.assistRetryAt = t + 180
+              n.allyKnockedOut = false
               if (!combatCompanions.includes(n)) combatCompanions.push(n)
               notice(n.name + ' เข้ามาช่วยต่อสู้แล้ว!')
             })
             .catch((error) => {
-              n.assistRetryAt = t + 8
-              console.info('[BATTLE FIGHT] ally assist rejected:', error?.message || error)
+              const message = error?.message || ''
+              n.assistRetryAt = t + (message.includes('พักหลังช่วยเหลือครั้งก่อน') ? 180 : 20)
+              console.info('[BATTLE FIGHT] ally assist rejected:', message || error)
             })
             .finally(() => { n.assistRequestPending = false })
         } else {
@@ -1500,6 +1513,8 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
           n.nextAllyHealAt = t + n.combatProfile.healCooldown
           n.combatAlly = true
           n.combatAllyUntil = t + 25
+          n.assistRetryAt = t + 180
+          n.allyKnockedOut = false
           if (!combatCompanions.includes(n)) combatCompanions.push(n)
           notice(n.name + ' เข้ามาช่วยต่อสู้แล้ว!')
         }
