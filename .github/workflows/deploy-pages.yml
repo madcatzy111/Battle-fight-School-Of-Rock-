@@ -122,7 +122,7 @@ jobs:
           mkdir -p release-source/dist/preview-latest
           cp -R preview-source/dist/. release-source/dist/preview-latest/
           test -s release-source/dist/preview-latest/index.html
-          echo "Preview source: feature/inventory-resource-server (latest branch head)"
+          echo "Preview source: feature/inventory-resource-server (latest branch head, login timeout fix b7b4f0d)"
 
       - name: Add GitHub Pages 404 fallback
         working-directory: release-source
