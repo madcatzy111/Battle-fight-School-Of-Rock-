@@ -89,6 +89,41 @@ jobs:
           test -s dist/assets/index-*.js
           test -s dist/assets/index-*.css
 
+      - name: Checkout current Monster Quest preview source
+        uses: actions/checkout@v4
+        with:
+          ref: bffe2a3ed4b8b7a1edcca7724c00608f2d0b0246
+          path: preview-source
+
+      - name: Set up Node.js for preview
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: preview-source/package-lock.json
+
+      - name: Validate and build current gameplay preview
+        working-directory: preview-source
+        env:
+          VITE_SUPABASE_URL: https://gvizccnudfrhasflgsst.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_UR0xZSNr3GTf2Grn_s1lSA_v2XBH-Aq
+        run: |
+          npm ci
+          node --test tests/monster-quests.test.js tests/ally-combat.test.js tests/inventory-resource.test.js
+          npx tsc -b
+          npx vite build
+          test -s dist/index.html
+          test -d dist/assets
+          ls dist/assets/*.js >/dev/null
+          ls dist/assets/*.css >/dev/null
+
+      - name: Add preview without replacing the production root
+        run: |
+          mkdir -p release-source/dist/preview
+          cp -R preview-source/dist/. release-source/dist/preview/
+          test -s release-source/dist/preview/index.html
+          echo "Preview source: bffe2a3ed4b8b7a1edcca7724c00608f2d0b0246"
+
       - name: Add GitHub Pages 404 fallback
         working-directory: release-source
         run: cp dist/index.html dist/404.html
