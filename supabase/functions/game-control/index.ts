@@ -56,6 +56,124 @@ Deno.serve(async (req: Request) => {
         target_user_id: target, action: command, payload, requested_by: user.id,
       }).select('id').single())
 
+    const npcIdMatch = /^npc_([0-7])_([0-4])$/.exec(String(body.npc_id || ''))
+    const npcSocialState = (row: any) => ({
+      npcId: row.npc_id,
+      relationship: Number(row.relationship || 0),
+      met: !!row.met,
+      conversationCount: Number(row.conversation_count || 0),
+      unlockedTopics: row.unlocked_topics || ['introduction'],
+      claimedGifts: row.claimed_gifts || [],
+      lastConversationAt: row.last_conversation_at ? new Date(row.last_conversation_at).getTime() : 0,
+      lastHelpAt: row.last_help_at ? new Date(row.last_help_at).getTime() : 0,
+    })
+    const socialChoices: Record<string, Record<string, number>> = {
+      introduction: { polite: 8, curious: 6, rude: -8 },
+      daily_life: { listen: 8, share: 6, dismiss: -7 },
+      city_news: { ask_more: 7, thank: 6, gossip: -10 },
+      school: { respect: 8, common: 7, provoke: -12 },
+      hobbies: { encourage: 9, invite: 8, mock: -10 },
+      personal_story: { empathize: 10, support: 9, interrupt: -12 },
+      plans: { team_up: 9, suggest: 8, cancel: -9 },
+      secrets: { keep_secret: 12, reassure: 10, expose: -18 },
+      promise: { loyal: 10, honest: 8, use: -15 },
+    }
+    const socialTopicMinimum: Record<string, number> = {
+      introduction: 0, daily_life: 0, city_news: 0, school: 20, hobbies: 20,
+      personal_story: 45, plans: 45, secrets: 70, promise: 90,
+    }
+    const socialTopics = Object.keys(socialTopicMinimum)
+    const getOwnedCharacter = async () => {
+      const id = typeof body.character_id === 'string' ? body.character_id : ''
+      if (!id) return null
+      return await must(admin.from('characters').select('id')
+        .eq('id', id).eq('user_id', user.id).maybeSingle())
+    }
+    const getNpcRelationship = async (characterId: string, npcId: string) =>
+      await must(admin.from('character_npc_relationships').select('*')
+        .eq('character_id', characterId).eq('user_id', user.id).eq('npc_id', npcId).maybeSingle())
+
+    if (action === 'npc_social_start') {
+      if (!npcIdMatch) return fail('ไม่พบ NPC ที่ต้องการสนทนา')
+      const character = await getOwnedCharacter()
+      if (!character) return fail('ไม่พบตัวละครของบัญชีนี้', 404)
+      const npcId = String(body.npc_id)
+      const slot = Number(npcIdMatch[2])
+      let row = await getNpcRelationship(character.id, npcId)
+      const defaults = {
+        character_id: character.id, user_id: user.id, npc_id: npcId,
+        npc_kind: slot < 2 ? 'classmate' : 'citizen',
+        relationship: 0, met: true, conversation_count: 1,
+        unlocked_topics: ['introduction', 'daily_life', 'city_news'],
+        claimed_gifts: [], last_conversation_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      }
+      if (!row) {
+        row = await must(admin.from('character_npc_relationships').insert(defaults).select('*').single())
+      } else {
+        row = await must(admin.from('character_npc_relationships').update({
+          met: true, conversation_count: Number(row.conversation_count || 0) + 1,
+          unlocked_topics: [...new Set([...(row.unlocked_topics || ['introduction']), 'daily_life', 'city_news'])],
+          last_conversation_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+        }).eq('character_id', character.id).eq('npc_id', npcId).select('*').single())
+      }
+      return json({ state: npcSocialState(row) })
+    }
+
+    if (action === 'npc_social_choice') {
+      if (!npcIdMatch) return fail('ไม่พบ NPC ที่ต้องการสนทนา')
+      const character = await getOwnedCharacter()
+      if (!character) return fail('ไม่พบตัวละครของบัญชีนี้', 404)
+      const npcId = String(body.npc_id)
+      const topicId = String(body.topic_id || '')
+      const choiceId = String(body.choice_id || '')
+      const delta = socialChoices[topicId]?.[choiceId]
+      if (delta === undefined) return fail('ตัวเลือกบทสนทนาไม่ถูกต้อง')
+      const row = await getNpcRelationship(character.id, npcId)
+      if (!row?.met) return fail('ต้องเริ่มทำความรู้จัก NPC ก่อน')
+      const unlocked = row.unlocked_topics || ['introduction']
+      if (!unlocked.includes(topicId) || Number(row.relationship || 0) < socialTopicMinimum[topicId]) {
+        return fail('หัวข้อนี้ยังไม่เปิดให้พูดคุย')
+      }
+      const score = Math.max(0, Math.min(100, Number(row.relationship || 0) + delta))
+      const unlockedTopics = [...new Set([...unlocked, ...socialTopics.filter((id) => score >= socialTopicMinimum[id])])]
+      const updated = await must(admin.from('character_npc_relationships').update({
+        relationship: score, unlocked_topics: unlockedTopics,
+        last_conversation_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+      }).eq('character_id', character.id).eq('npc_id', npcId).eq('user_id', user.id).select('*').single())
+      return json({ state: npcSocialState(updated), delta, tier: score >= 90 ? 'trusted' : score >= 70 ? 'close_friend' : score >= 45 ? 'friend' : score >= 20 ? 'acquaintance' : 'stranger' })
+    }
+
+    if (action === 'npc_summon') {
+      if (!npcIdMatch || Number(npcIdMatch[2]) >= 2) return fail('โทรเรียกได้เฉพาะเพื่อนร่วมสถาบัน')
+      const character = await getOwnedCharacter()
+      if (!character) return fail('ไม่พบตัวละครของบัญชีนี้', 404)
+      const row = await getNpcRelationship(character.id, String(body.npc_id))
+      if (!row?.met || Number(row.relationship || 0) < 45) return fail('ต้องสนิทกันระดับเพื่อนก่อน')
+      const now = Date.now()
+      const last = row.last_summoned_at ? new Date(row.last_summoned_at).getTime() : 0
+      if (now - last < 60000) return fail('เพื่อนยังติดธุระอยู่ ลองโทรหาใหม่ภายหลัง')
+      await must(admin.from('character_npc_relationships').update({
+        last_summoned_at: new Date(now).toISOString(), updated_at: new Date(now).toISOString(),
+      }).eq('character_id', character.id).eq('npc_id', String(body.npc_id)))
+      return json({ ok: true, eta_seconds: 20, npc_id: String(body.npc_id) })
+    }
+
+    if (action === 'npc_ally_assist') {
+      if (!npcIdMatch || Number(npcIdMatch[2]) >= 2) return fail('NPC นี้ไม่สามารถเข้าช่วยได้')
+      const character = await getOwnedCharacter()
+      if (!character) return fail('ไม่พบตัวละครของบัญชีนี้', 404)
+      const row = await getNpcRelationship(character.id, String(body.npc_id))
+      if (!row?.met || Number(row.relationship || 0) < 70) return fail('ต้องสนิทกันระดับเพื่อนสนิทก่อน')
+      const now = Date.now()
+      const last = row.last_help_at ? new Date(row.last_help_at).getTime() : 0
+      if (now - last < 180000) return fail('เพื่อนกำลังพักหลังช่วยเหลือครั้งก่อน')
+      await must(admin.from('character_npc_relationships').update({
+        last_help_at: new Date(now).toISOString(), updated_at: new Date(now).toISOString(),
+      }).eq('character_id', character.id).eq('npc_id', String(body.npc_id)))
+      return json({ ok: true, duration_seconds: 25, npc_id: String(body.npc_id) })
+    }
+
     if (action === 'player_presence') {
       const { data: activeBan, error: banError } = await admin.from('player_bans')
         .select('reason,expires_at').eq('user_id', user.id).is('lifted_at', null)
