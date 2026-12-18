@@ -1,6 +1,6 @@
 import { cityEditor } from './editor.js'
 import { readWorldGrid, zoneAt, insideWorld, roadCenterAt } from './worldGrid.js'
-import { roles, promote, recovery, saveCharacter, gameControl } from './account.js'
+import { roles, promote, recovery, saveCharacter, gameControl, inventoryControl } from './account.js'
 import { spaces } from './visits.js'
 import {
   isMarine,
@@ -39,6 +39,9 @@ import {
 } from './npc-social.js'
 import { advanceCombo, comboDamage, criticalDamage, isCriticalCombo, specialMove, WEAPON_PROFILES, ENEMY_ARCHETYPES } from './combat.js'
 import { CAREER_JOBS, CAREER_BY_ID, careerCategoryLabel, careerPayout } from './careers.js'
+import { MONSTER_STAGES, MONSTER_ENEMY_TYPES, getMonsterStage } from './monster-quests.js'
+import { RESOURCE_LABELS, canInteractWithResource, resourceDistance } from './resources.js'
+import { allyCombatProfile, allyCanAttack, allyCanHeal, allyRecoveryHp, ALLY_RECOVERY_SECONDS, ALLY_ASSIST_COOLDOWN_SECONDS } from './ally-combat.js'
 import {
   attend,
   canDuel,
@@ -73,12 +76,16 @@ const tabs = [
   'บริการ',
   'รถไฟ',
   'ผู้ดูแล',
+  'กระเป๋า/คราฟต์',
 ]
 export function play({ db, view, player, scooter, taxi, train, $, key, save, profile, account, online, sessionId }) {
   const p = migrate(Object.assign(initial(profile), save, profile)),
     panel = $('panel'),
     audio = sound()
   p.npcRelationships ||= {}
+  p.monsterProgress ||= { completed: [], unlockedStage: 1 }
+  p.monsterProgress.completed ||= []
+  p.monsterProgress.unlockedStage = Math.max(1, Math.min(8, Number(p.monsterProgress.unlockedStage) || 1))
   const peers = new Map(),
     cam = view.camera,
     scene = view.scene
@@ -117,8 +124,10 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     noticeTimer,
     foes = [],
     civilians = [],
+    combatCompanions = [],
     drops = [],
     quest,
+    monsterQuest,
     job,
     match
   let wanted = 0,
@@ -254,6 +263,45 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     notice(`${p.level > before ? 'เลเวลอัป!  ' : ''}+${xp} EXP  •  +฿${cash}`)
     saveGame()
   }
+  const resourceVisuals = new Map()
+  function applyResourceRespawn(node) {
+    const respawnAt = node.respawn_at ? Date.parse(node.respawn_at) : 0
+    const waitMs = Number.isFinite(respawnAt) ? Math.max(0, respawnAt - Date.now()) : 0
+    node.mesh.visible = waitMs <= 0
+    if (waitMs > 0) {
+      const expectedRespawnAt = node.respawn_at
+      window.setTimeout(() => {
+        const current = resourceVisuals.get(node.node_id)
+        if (current === node && current.respawn_at === expectedRespawnAt) current.mesh.visible = true
+      }, Math.min(waitMs + 30, 2147483647))
+    }
+  }
+  function addResourceNode(node) {
+    const existing = resourceVisuals.get(node.node_id)
+    if (existing) {
+      Object.assign(existing, node)
+      applyResourceRespawn(existing)
+      return existing
+    }
+    const mesh = view.mesh(node.resource_type === 'tree' ? 'tree' : 'drop')
+    mesh.position.set(Number(node.x), 0.02, Number(node.z))
+    if (node.resource_type !== 'tree') mesh.scale.setScalar(node.resource_type === 'ore' ? 1.8 : 1.15)
+    scene.add(mesh)
+    const visual = { ...node, mesh }
+    resourceVisuals.set(node.node_id, visual)
+    applyResourceRespawn(visual)
+    return visual
+  }
+  async function loadResourceNodes() {
+    if (!account?.characterId) return
+    try {
+      const result = await inventoryControl({ action: 'resource_list', character_id: account.characterId })
+      for (const node of result.nodes || []) addResourceNode(node)
+    } catch (error) {
+      console.warn('[BATTLE FIGHT] resource nodes unavailable:', error)
+    }
+  }
+  void loadResourceNodes()
   const addModel = (k) => {
     const ob = view.mesh(k)
     scene.add(ob)
@@ -1006,7 +1054,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     line('SYSTEM', p.name + ' เสียชีวิต', 'DEATH')
     clear(foes)
     clear(allies)
-    quest = match = job = null
+    quest = monsterQuest = match = job = null
     mode = 0
     release()
     p.hp = p.maxHp
@@ -1186,6 +1234,62 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       }
     }
   }
+  function spawnMonsterWave() {
+    if (!monsterQuest) return
+    const stage = getMonsterStage(monsterQuest.stageId)
+    if (!stage) return
+    const isBoss = monsterQuest.wave === 5
+    const members = isBoss
+      ? [{ id: stage.boss.id, name: stage.boss.name, hp: stage.boss.hp, level: stage.boss.level, color: '#34243d', boss: true }]
+      : stage.waves[monsterQuest.wave - 1].enemies.map((id) => ({ id, ...MONSTER_ENEMY_TYPES[id] }))
+    members.forEach((member, index) => {
+      const x = p.x + (index - (members.length - 1) * 0.5) * 2.35
+      const z = p.z - 5 - (index % 2) * 1.4
+      const enemy = actor(member.name, member.color || '#963c43', x, z, 'enemy', Math.round(member.hp * (isBoss ? 1 : stage.waves[monsterQuest.wave - 1].hpScale)))
+      enemy.level = member.level || 1
+      enemy.monsterQuestId = stage.id
+      enemy.monsterBoss = Boolean(member.boss)
+      if (enemy.monsterBoss) {
+        enemy.root.scale.multiplyScalar(1.24)
+        enemy.cap.visible = true
+      }
+      foes.push(enemy)
+    })
+    notice(isBoss ? 'BOSS • ' + stage.boss.name : stage.faction + ' • WAVE ' + monsterQuest.wave + ' / 4')
+  }
+  function startMonsterQuest(stageId) {
+    const stage = getMonsterStage(stageId)
+    if (!stage || stage.order > p.monsterProgress.unlockedStage)
+      return notice('เคลียร์ด่านก่อนหน้าเพื่อปลดล็อกแก๊งนี้')
+    if (jailed() || rooms.active || quest || monsterQuest || job || match || wanted || ride || swim || safe())
+      return notice('ออกมาบนถนนในเขตต่อสู้ และจบกิจกรรมเดิมก่อน')
+    clear(foes)
+    monsterQuest = { stageId: stage.id, wave: 1, startedAt: Date.now() }
+    panel.close()
+    spawnMonsterWave()
+    saveGame()
+  }
+  function finishMonsterWave() {
+    if (!monsterQuest || foes.length) return
+    if (monsterQuest.wave < 5) {
+      p.sp = 100
+      p.hp = clamp(p.hp + 30, 0, p.maxHp)
+      monsterQuest.wave++
+      spawnMonsterWave()
+      return
+    }
+    const stage = getMonsterStage(monsterQuest.stageId)
+    if (!stage) {
+      monsterQuest = null
+      return
+    }
+    if (!p.monsterProgress.completed.includes(stage.id)) p.monsterProgress.completed.push(stage.id)
+    p.monsterProgress.unlockedStage = Math.max(p.monsterProgress.unlockedStage, Math.min(8, stage.order + 1))
+    monsterQuest = null
+    collect(180, 500)
+    notice('ปราบ ' + stage.faction + ' สำเร็จ • ' + stage.clue)
+    saveGame()
+  }
   function finishQuestWave() {
     if (foes.length || !quest) return
     if (quest.wave < 5) {
@@ -1218,7 +1322,8 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     if (index >= 0) {
       foes.splice(index, 1)
       collect(16, 28)
-      finishQuestWave()
+      if (targetActor.monsterQuestId && monsterQuest?.stageId === targetActor.monsterQuestId) finishMonsterWave()
+      else finishQuestWave()
     }
   }
   function strike(kick) {
@@ -1381,14 +1486,47 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     }
     patrol(dt)
     for (const a of foes) {
-      if (safe() || (!quest && !match && distance(a) > 6)) {
+      const companion = combatCompanions
+        .filter((ally) => ally.combatAlly && t < ally.combatAllyUntil && ally.hp > 0)
+        .sort((left, right) => {
+          const leftScore = hypot(a.x - left.x, a.z - left.z) - (left.combatProfile?.id === 'guardian' ? 2.2 : 0)
+          const rightScore = hypot(a.x - right.x, a.z - right.z) - (right.combatProfile?.id === 'guardian' ? 2.2 : 0)
+          return leftScore - rightScore
+        })[0]
+      const playerDistance = distance(a)
+      const companionDistance = companion ? hypot(a.x - companion.x, a.z - companion.z) : Infinity
+      if (safe() || (!quest && !match && playerDistance > 6 && companionDistance > 6)) {
         pose(a, t, 0)
         continue
       }
-      const d = chase(a, dt, 1.9 + (a.level || 1) * 0.036, 1.48)
-      if (d < 1.92 && t - a.hit > 1.87 && !(a.stun > t)) {
-        a.hit = t
-        hurt(2 + Math.min(6, (a.level || 1) * 0.52))
+      if (companion && companionDistance < playerDistance + 1.5) {
+        a.root.rotation.y = atan2(companion.x - a.x, companion.z - a.z)
+        if (companionDistance > 1.48 && !(a.stun > t)) {
+          a.x += ((companion.x - a.x) / Math.max(0.001, companionDistance)) * dt * (1.9 + (a.level || 1) * 0.036)
+          a.z += ((companion.z - a.z) / Math.max(0.001, companionDistance)) * dt * (1.9 + (a.level || 1) * 0.036)
+          a.root.position.set(a.x, 0, a.z)
+          pose(a, t, 0.81)
+        } else if (t - a.hit > 1.87 && !(a.stun > t)) {
+          a.hit = t
+          companion.hp -= 5 + Math.min(4, (a.level || 1) * 0.35)
+          pose(a, t, 0)
+          if (companion.hp <= 0) {
+            companion.hp = 0
+            companion.combatAlly = false
+            companion.allyKnockedOut = true
+            companion.allyRecoveryAt = t + ALLY_RECOVERY_SECONDS
+            companion.assistRetryAt = Math.max(companion.assistRetryAt || 0, t + ALLY_ASSIST_COOLDOWN_SECONDS)
+            const allyIndex = combatCompanions.indexOf(companion)
+            if (allyIndex >= 0) combatCompanions.splice(allyIndex, 1)
+            notice(companion.name + ' หมดแรง • ต้องพักฟื้น 45 วินาที')
+          }
+        }
+      } else {
+        const d = chase(a, dt, 1.9 + (a.level || 1) * 0.036, 1.48)
+        if (d < 1.92 && t - a.hit > 1.87 && !(a.stun > t)) {
+          a.hit = t
+          hurt(2 + Math.min(6, (a.level || 1) * 0.52))
+        }
       }
     }
     for (const a of guides) {
@@ -1397,6 +1535,98 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     }
 
     for (const n of civilians) {
+      if (n.allyKnockedOut && t >= (n.allyRecoveryAt || Infinity)) {
+        n.allyKnockedOut = false
+        n.hp = allyRecoveryHp(n.max)
+        notice(n.name + ' พักฟื้นแล้ว • กลับมาช่วยได้เมื่อเพื่อนพร้อม')
+      }
+      if (
+        n.assistEligible && !n.allyKnockedOut && !n.combatAlly && !n.assistRequestPending &&
+        foes.length && distance(n) < 6 && t >= (n.assistRetryAt || 0) && !safe()
+      ) {
+        if (account?.characterId) {
+          n.assistRequestPending = true
+          gameControl({ action: 'npc_ally_assist', character_id: account.characterId, npc_id: n.socialId })
+            .then((assist) => {
+              if (!assist?.ok) throw new Error('เซิร์ฟเวอร์ยังไม่อนุญาตให้ช่วย')
+              n.combatProfile = allyCombatProfile(n)
+              n.max = n.combatProfile.maxHp
+              n.hp = n.max
+              n.nextAllyAttackAt = t
+              n.nextAllyHealAt = t + n.combatProfile.healCooldown
+              n.combatAlly = true
+              n.combatAllyUntil = t + Number(assist.duration_seconds || 25)
+              n.assistRetryAt = t + ALLY_ASSIST_COOLDOWN_SECONDS
+              n.allyKnockedOut = false
+              if (!combatCompanions.includes(n)) combatCompanions.push(n)
+              notice(n.name + ' เข้ามาช่วยต่อสู้แล้ว!')
+            })
+            .catch((error) => {
+              const message = error?.message || ''
+              n.assistRetryAt = t + (message.includes('พักหลังช่วยเหลือครั้งก่อน') ? ALLY_ASSIST_COOLDOWN_SECONDS : 20)
+              console.info('[BATTLE FIGHT] ally assist rejected:', message || error)
+            })
+            .finally(() => { n.assistRequestPending = false })
+        } else {
+          n.combatProfile = allyCombatProfile(n)
+          n.max = n.combatProfile.maxHp
+          n.hp = n.max
+          n.nextAllyAttackAt = t
+          n.nextAllyHealAt = t + n.combatProfile.healCooldown
+          n.combatAlly = true
+          n.combatAllyUntil = t + 25
+          n.assistRetryAt = t + ALLY_ASSIST_COOLDOWN_SECONDS
+          n.allyKnockedOut = false
+          if (!combatCompanions.includes(n)) combatCompanions.push(n)
+          notice(n.name + ' เข้ามาช่วยต่อสู้แล้ว!')
+        }
+      }
+      if (n.combatAlly && t >= n.combatAllyUntil) {
+        n.combatAlly = false
+        const index = combatCompanions.indexOf(n)
+        if (index >= 0) combatCompanions.splice(index, 1)
+      }
+      if (n.combatAlly && t < n.combatAllyUntil && !safe()) {
+        const combatProfile = n.combatProfile || (n.combatProfile = allyCombatProfile(n))
+        if (allyCanHeal(n, t, p.hp, p.maxHp)) {
+          const healed = Math.min(combatProfile.healAmount, p.maxHp - p.hp)
+          p.hp = Math.min(p.maxHp, p.hp + healed)
+          n.nextAllyHealAt = t + combatProfile.healCooldown
+          if (healed > 0) notice(n.name + ' ช่วยปฐมพยาบาล +' + healed + ' HP')
+        }
+        const enemyTarget = foes
+          .filter((enemy) => enemy.hp > 0)
+          .sort((left, right) => hypot(left.x - n.x, left.z - n.z) - hypot(right.x - n.x, right.z - n.z))[0]
+        if (enemyTarget) {
+          const dx = enemyTarget.x - n.x, dz = enemyTarget.z - n.z, d = hypot(dx, dz)
+          n.root.rotation.y = atan2(dx, dz)
+          if (d > combatProfile.attackRange) {
+            n.x += (dx / Math.max(0.001, d)) * dt * combatProfile.speed
+            n.z += (dz / Math.max(0.001, d)) * dt * combatProfile.speed
+            n.root.position.set(n.x, 0, n.z)
+            pose(n, t, 0.9)
+          } else if (allyCanAttack(n, t)) {
+            n.nextAllyAttackAt = t + combatProfile.attackCooldown
+            enemyTarget.hp -= combatProfile.damage
+            pose(n, t, 0, 0)
+            if (enemyTarget.hp <= 0) defeatCombatTarget(enemyTarget)
+          } else {
+            pose(n, t, 0)
+          }
+        } else {
+          const dx = p.x - n.x, dz = p.z - n.z, d = hypot(dx, dz)
+          if (d > 2.8) {
+            n.x += (dx / Math.max(0.001, d)) * dt * combatProfile.speed
+            n.z += (dz / Math.max(0.001, d)) * dt * combatProfile.speed
+            n.root.position.set(n.x, 0, n.z)
+            n.root.rotation.y = atan2(dx, dz)
+            pose(n, t, 0.82)
+          } else {
+            pose(n, t, 0)
+          }
+        }
+        continue
+      }
       if (n.summonTarget && t < n.summonUntil) {
         const dx = p.x - n.x, dz = p.z - n.z, d = hypot(dx, dz)
         if (d > 2.65) {
@@ -1554,6 +1784,29 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
         }
         $('npcChoices').append(button)
       }
+      if (account?.characterId && state.relationship >= 20) {
+        const giftButton = document.createElement('button')
+        giftButton.type = 'button'
+        giftButton.className = 'npc-gift'
+        giftButton.textContent = 'รับของขวัญตามระดับความสัมพันธ์'
+        giftButton.onclick = async () => {
+          giftButton.disabled = true
+          try {
+            const result = await inventoryControl({
+              action: 'claim_gift',
+              character_id: account.characterId,
+              npc_id: npcId,
+              request_id: crypto.randomUUID(),
+            })
+            notice('ได้รับของขวัญ: ' + result.item_id)
+            render('ขอบใจที่รับของขวัญนะ!')
+          } catch (error) {
+            giftButton.disabled = false
+            notice(error?.message || 'รับของขวัญไม่สำเร็จ')
+          }
+        }
+        $('npcChoices').append(giftButton)
+      }
     }
     render()
     if (!dialog.open) dialog.showModal()
@@ -1563,6 +1816,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     const match = /^npc_([0-7])_([0-1])$/.exec(npcId)
     if (!match) return notice('โทรเรียกได้เฉพาะเพื่อนร่วมสถาบัน')
     try {
+      const assistEligible = state.relationship >= 70
       if (account?.characterId) {
         await gameControl({ action: 'npc_summon', character_id: account.characterId, npc_id: npcId })
       } else {
@@ -1585,8 +1839,13 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       }
       npc.summonTarget = true
       npc.summonUntil = t + 45
+      npc.assistEligible = assistEligible
+      npc.assistRequestPending = false
+      npc.assistRetryAt = 0
       panel.close()
-      notice('กำลังโทรหา ' + npc.name + ' • เพื่อนกำลังเดินทางมาหา')
+      notice(assistEligible
+        ? 'กำลังโทรหา ' + npc.name + ' • เพื่อนสนิทพร้อมช่วยเมื่อมีการต่อสู้'
+        : 'กำลังโทรหา ' + npc.name + ' • เพื่อนกำลังเดินทางมาหา')
     } catch (error) {
       notice(error?.message || 'โทรเรียกเพื่อนไม่สำเร็จ')
     }
@@ -1657,6 +1916,36 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       add(traffic.position, 4, 'ชิงรถ ' + cars[trafficKey][0], () => steal(traffic, trafficKey))
     for (const n of guides) if (!quest && !match) add(n, 3.5, n.q.id + ' • ' + n.q.title, () => accept(n))
     for (const n of civilians) add(n, 3.7, 'พูดคุย • ' + n.name, () => { void openNpcConversation(n) })
+    for (const node of resourceVisuals.values()) {
+      if (!node.mesh.visible) continue
+      const d = resourceDistance(p, node)
+      if (canInteractWithResource(p, node)) {
+        const label = (RESOURCE_LABELS[node.resource_type] || 'ทรัพยากร') + ' • ' + node.item_id
+        opts.push({
+          d,
+          label: 'เก็บ ' + label,
+          run: async () => {
+            if (!account?.characterId) return notice('ต้องเข้าสู่ระบบเพื่อเก็บทรัพยากรออนไลน์')
+            try {
+              await saveCharacter(account, JSON.parse(JSON.stringify(p)), db.schools)
+              const result = await inventoryControl({
+                action: 'gather', character_id: account.characterId,
+                node_id: node.node_id, request_id: crypto.randomUUID(),
+              })
+              node.mesh.visible = false
+              const respawnSeconds = Number(result.respawn_seconds || node.respawn_seconds || 300)
+              node.respawn_at = new Date(Date.now() + respawnSeconds * 1000).toISOString()
+              applyResourceRespawn(node)
+              notice('เก็บ ' + result.item_id + ' × ' + result.quantity + ' สำเร็จ')
+              saveGame()
+            } catch (error) {
+              notice(error?.message || 'เก็บทรัพยากรไม่สำเร็จ')
+            }
+          },
+        })
+      }
+    }
+
     for (const o of drops)
       add(o, 2, 'เก็บ ' + o.name, () => {
         const message = acquire(p, o.name)
@@ -1966,7 +2255,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
   }
   function cancel() {
     mode = 0
-    quest = job = match = null
+    quest = monsterQuest = job = match = null
     clear(foes)
     clear(allies)
     ring.visible = false
@@ -2637,6 +2926,76 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
         crime()
       })
     }
+    if (index === 13) {
+      info('Inventory Server • ข้อมูลไอเทมของตัวละครนี้จากเซิร์ฟเวอร์')
+      const refreshInventory = async () => {
+        if (!account?.characterId) {
+          info('กรุณาเข้าสู่ระบบและเลือกตัวละครออนไลน์เพื่อใช้กระเป๋าเซิร์ฟเวอร์')
+          return
+        }
+        try {
+          const result = await inventoryControl({ action: 'inventory_list', character_id: account.characterId })
+          $('content').querySelectorAll('[data-inventory-row]').forEach((node) => node.remove())
+          const entries = result.items || []
+          if (!entries.length) {
+            const empty = el('p', 'กระเป๋ายังว่าง • ไปเก็บทรัพยากรจากพื้นที่ต่าง ๆ')
+            empty.dataset.inventoryRow = '1'
+          }
+          for (const item of entries) {
+            const line = el('p', item.item_id + '  × ' + item.quantity)
+            line.dataset.inventoryRow = '1'
+          }
+        } catch (error) {
+          info('โหลดกระเป๋าไม่สำเร็จ: ' + (error?.message || 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้'))
+        }
+      }
+      const recipes = [
+        ['wood_plank', 'ไม้แปรรูป', 'ไม้ 2 ชิ้น'],
+        ['iron_ingot', 'แท่งเหล็ก', 'แร่เหล็ก 3 ชิ้น'],
+        ['fishing_rod', 'คันเบ็ด', 'ไม้แปรรูป 2 + แท่งเหล็ก 1'],
+        ['repair_kit', 'ชุดซ่อม', 'ไม้แปรรูป 1 + แท่งเหล็ก 1'],
+      ]
+      info('จุดทรัพยากร 3D • เข้าใกล้ไม่เกิน 6 เมตร แล้วกด E หรือปุ่มใช้งานเพื่อเก็บ')
+      const resourceRefresh = el('button', 'โหลดจุดทรัพยากร')
+      resourceRefresh.onclick = async () => {
+        resourceRefresh.disabled = true
+        try {
+          const result = await inventoryControl({ action: 'resource_list', character_id: account.characterId })
+          for (const node of result.nodes || []) addResourceNode(node)
+          const nearby = [...resourceVisuals.values()].filter((node) => distance(node.mesh.position) < 25)
+          info(nearby.length ? 'ใกล้ตัว: ' + nearby.map((node) => (RESOURCE_LABELS[node.resource_type] || 'ทรัพยากร') + ' ' + Math.ceil(resourceDistance(p, node)) + ' ม.').join(' • ') : 'ยังไม่มีจุดทรัพยากรใกล้ตำแหน่งนี้')
+        } catch (error) {
+          info('โหลดจุดทรัพยากรไม่สำเร็จ: ' + (error?.message || 'เซิร์ฟเวอร์ไม่พร้อม'))
+        } finally {
+          resourceRefresh.disabled = false
+        }
+      }
+      info('สูตรคราฟต์ • ระบบจะหักวัตถุดิบและเพิ่มของผ่านเซิร์ฟเวอร์แบบ Atomic')
+      for (const [recipeId, label, needs] of recipes) {
+        const craftRow = el('div', '')
+        craftRow.className = 'row'
+        el('span', label + ' • ' + needs, craftRow)
+        const craftButton = el('button', 'คราฟต์', craftRow)
+        craftButton.onclick = async () => {
+          if (!account?.characterId) return notice('ต้องเข้าสู่ระบบก่อน')
+          craftButton.disabled = true
+          try {
+            const result = await inventoryControl({
+              action: 'craft', character_id: account.characterId,
+              recipe_id: recipeId, request_id: crypto.randomUUID(),
+            })
+            notice('คราฟต์สำเร็จ: ' + result.item_id)
+            menu(13)
+          } catch (error) {
+            craftButton.disabled = false
+            notice(error?.message || 'คราฟต์ไม่สำเร็จ')
+          }
+        }
+      }
+      const refreshButton = el('button', 'รีเฟรชกระเป๋า')
+      refreshButton.onclick = refreshInventory
+      void refreshInventory()
+    }
     function setWaypoint(o) {
       waypoint = o
       panel.close()
@@ -3066,7 +3425,26 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       row('ผู้เล่นออนไลน์ ' + peers.size, 'ดูรายชื่อ', () => {})
       for (const a of peers.values())
         info(a.name + ' • ' + db.schools[a.info.school] + ' • ' + Math.ceil(distance(a)) + ' ม.')
-    }
+      info('MONSTER QUEST • แก๊งมนุษย์ 8 กลุ่ม • 4 Wave และบอสประจำกลุ่ม')
+      if (monsterQuest) {
+        const activeStage = getMonsterStage(monsterQuest.stageId)
+        info('กำลังต่อสู้: ' + activeStage.faction + ' • ' + (monsterQuest.wave <= 4 ? 'Wave ' + monsterQuest.wave + '/4' : 'BOSS'))
+        row('ยกเลิก Monster Quest', 'ยกเลิก', () => {
+          clear(foes)
+          monsterQuest = null
+          return 'ยกเลิกภารกิจแก๊งแล้ว'
+        })
+      } else {
+        for (const stage of MONSTER_STAGES) {
+          const unlocked = stage.order <= p.monsterProgress.unlockedStage
+          const completed = p.monsterProgress.completed.includes(stage.id)
+          row(stage.order + '. ' + stage.faction + (completed ? ' ✓' : ''), unlocked ? 'เริ่ม' : 'ล็อก', () => {
+            if (!unlocked) return 'ต้องผ่านด่านก่อนหน้า'
+            startMonsterQuest(stage.id)
+          })
+          info(stage.district + ' • บอส: ' + stage.boss.name)
+        }
+      }    }
     if (index === 7) {
       info('โลกอิสระเปิด PvP ต่างสถาบัน • โหมดทดลองใช้บอตเมื่อผู้เล่นไม่ครบ')
       modes.slice(1).forEach((m, i) => row(m, 'ลงสนาม', () => begin(i + 1)))
