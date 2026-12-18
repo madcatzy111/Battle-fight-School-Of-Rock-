@@ -41,3 +41,10 @@ export function allyCanHeal(ally, nowSeconds, playerHp, playerMaxHp) {
     playerHp < playerMaxHp && nowSeconds >= (ally.nextAllyHealAt || 0) &&
     nowSeconds < (ally.combatAllyUntil || 0))
 }
+
+export const ALLY_RECOVERY_SECONDS = 45
+export const ALLY_ASSIST_COOLDOWN_SECONDS = 180
+
+export function allyRecoveryHp(maxHp) {
+  return Math.max(1, Math.ceil((Number(maxHp) || 100) * 0.5))
+}
