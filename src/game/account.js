@@ -174,6 +174,7 @@ export function login($, onChange) {
   let busy = false
   let client
   let lastId = ''
+  let syncInFlight = null
   let passwordRecovery = false
 
   const message = (text, isError = false) => {
@@ -197,19 +198,28 @@ export function login($, onChange) {
       onChange(null)
       return
     }
-    if (lastId === session.user.id) return
-    const account = await withTimeout(
-      accountFromSession(client, session),
-      15000,
-      'ตรวจสอบโปรไฟล์เกิน 15 วินาที กรุณาลองเข้าสู่ระบบอีกครั้ง',
-    )
-    lastId = session.user.id
-    $('signin').textContent = account.email
-    $('accountStatus').textContent = 'เข้าสู่ระบบแล้ว: ' + account.email
-    signout.hidden = false
-    onChange(account)
-    // The login dialog is shown immediately at page load; close it when a saved session is restored.
-    if (dialog.open && !passwordRecovery) dialog.close()
+    const userId = session.user.id
+    if (lastId === userId) return
+    if (syncInFlight?.userId === userId) return syncInFlight.promise
+    const promise = (async () => {
+      const account = await withTimeout(
+        accountFromSession(client, session),
+        15000,
+        'ตรวจสอบโปรไฟล์เกิน 15 วินาที กรุณาลองเข้าสู่ระบบอีกครั้ง',
+      )
+      lastId = userId
+      $('signin').textContent = account.email
+      $('accountStatus').textContent = 'เข้าสู่ระบบแล้ว: ' + account.email
+      signout.hidden = false
+      onChange(account)
+      if (dialog.open && !passwordRecovery) dialog.close()
+    })()
+    syncInFlight = { userId, promise }
+    try {
+      return await promise
+    } finally {
+      if (syncInFlight?.promise === promise) syncInFlight = null
+    }
   }
 
   $('signin').onclick = async () => {
@@ -223,7 +233,7 @@ export function login($, onChange) {
   signout.onclick = async () => {
     if (!client) return
     setBusy(true)
-    const { error: signoutError } = await client.auth.signOut()
+    const { error: signoutError } = await withTimeout(client.auth.signOut(), 15000, 'ออกจากระบบใช้เวลาเกิน 15 วินาที')
     setBusy(false)
     if (signoutError) return message(signoutError.message, true)
     message('ออกจากระบบแล้ว')
@@ -235,9 +245,11 @@ export function login($, onChange) {
     if (!email) return message('กรอกอีเมลก่อนขอรีเซ็ตรหัสผ่าน', true)
     setBusy(true)
     try {
-      const { error: resetError } = await client.auth.resetPasswordForEmail(email, {
-        redirectTo: window.location.href,
-      })
+      const { error: resetError } = await withTimeout(
+        client.auth.resetPasswordForEmail(email, { redirectTo: window.location.href }),
+        15000,
+        'ส่งอีเมลรีเซ็ตรหัสผ่านใช้เวลาเกิน 15 วินาที',
+      )
       if (resetError) throw resetError
       message('ส่งลิงก์ตั้งรหัสผ่านใหม่ไปที่อีเมลแล้ว')
     } catch (e) {
@@ -270,21 +282,29 @@ export function login($, onChange) {
     message('')
     try {
       if (passwordRecovery) {
-        const { error: updateError } = await client.auth.updateUser({ password })
+        const { error: updateError } = await withTimeout(
+          client.auth.updateUser({ password }),
+          15000,
+          'เปลี่ยนรหัสผ่านใช้เวลาเกิน 15 วินาที',
+        )
         if (updateError) throw updateError
         passwordRecovery = false
         $('accountEmail').disabled = false
         message('เปลี่ยนรหัสผ่านเรียบร้อยแล้ว')
         form.reset()
       } else if (isRegister) {
-        const { data, error: signupError } = await client.auth.signUp({
-          email,
-          password,
-          options: {
-            data: { display_name: email.split('@')[0].slice(0, 32) },
-            emailRedirectTo: window.location.href,
-          },
-        })
+        const { data, error: signupError } = await withTimeout(
+          client.auth.signUp({
+            email,
+            password,
+            options: {
+              data: { display_name: email.split('@')[0].slice(0, 32) },
+              emailRedirectTo: window.location.href,
+            },
+          }),
+          20000,
+          'สมัครสมาชิกใช้เวลาเกิน 20 วินาที กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่',
+        )
         if (signupError) throw signupError
         if (data.session) {
           await syncSession(data.session)
@@ -294,7 +314,11 @@ export function login($, onChange) {
           message('สมัครสมาชิกแล้ว กรุณาเปิดอีเมลเพื่อยืนยันบัญชีก่อนเข้าสู่ระบบ')
         }
       } else {
-        const { data, error: loginError } = await client.auth.signInWithPassword({ email, password })
+        const { data, error: loginError } = await withTimeout(
+          client.auth.signInWithPassword({ email, password }),
+          20000,
+          'เข้าสู่ระบบใช้เวลาเกิน 20 วินาที กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่',
+        )
         if (loginError) throw loginError
         await syncSession(data.session)
         dialog.close()
