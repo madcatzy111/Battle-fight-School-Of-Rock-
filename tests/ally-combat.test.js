@@ -26,3 +26,12 @@ test('ally cannot attack after assist duration ends', () => {
   assert.equal(allyCanAttack(ally, 9), true)
   assert.equal(allyCanAttack(ally, 10), false)
 })
+
+import { allyRecoveryHp, ALLY_RECOVERY_SECONDS, ALLY_ASSIST_COOLDOWN_SECONDS } from '../src/game/ally-combat.js'
+
+test('knocked-out ally recovers half health after the recovery interval', () => {
+  assert.equal(allyRecoveryHp(145), 73)
+  assert.equal(allyRecoveryHp(100), 50)
+  assert.equal(ALLY_RECOVERY_SECONDS, 45)
+  assert.equal(ALLY_ASSIST_COOLDOWN_SECONDS, 180)
+})
