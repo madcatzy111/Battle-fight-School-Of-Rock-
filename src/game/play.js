@@ -1,6 +1,6 @@
 import { cityEditor } from './editor.js'
 import { readWorldGrid, zoneAt, insideWorld, roadCenterAt } from './worldGrid.js'
-import { roles, promote, recovery, saveCharacter, gameControl } from './account.js'
+import { roles, promote, recovery, saveCharacter, gameControl, inventoryControl } from './account.js'
 import { spaces } from './visits.js'
 import {
   isMarine,
@@ -73,6 +73,7 @@ const tabs = [
   'บริการ',
   'รถไฟ',
   'ผู้ดูแล',
+  'กระเป๋า/คราฟต์',
 ]
 export function play({ db, view, player, scooter, taxi, train, $, key, save, profile, account, online, sessionId }) {
   const p = migrate(Object.assign(initial(profile), save, profile)),
@@ -1554,6 +1555,29 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
         }
         $('npcChoices').append(button)
       }
+      if (account?.characterId && state.relationship >= 20) {
+        const giftButton = document.createElement('button')
+        giftButton.type = 'button'
+        giftButton.className = 'npc-gift'
+        giftButton.textContent = 'รับของขวัญตามระดับความสัมพันธ์'
+        giftButton.onclick = async () => {
+          giftButton.disabled = true
+          try {
+            const result = await inventoryControl({
+              action: 'claim_gift',
+              character_id: account.characterId,
+              npc_id: npcId,
+              request_id: crypto.randomUUID(),
+            })
+            notice('ได้รับของขวัญ: ' + result.item_id)
+            render('ขอบใจที่รับของขวัญนะ!')
+          } catch (error) {
+            giftButton.disabled = false
+            notice(error?.message || 'รับของขวัญไม่สำเร็จ')
+          }
+        }
+        $('npcChoices').append(giftButton)
+      }
     }
     render()
     if (!dialog.open) dialog.showModal()
@@ -2636,6 +2660,61 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
         panel.close()
         crime()
       })
+    }
+    if (index === 13) {
+      info('Inventory Server • ข้อมูลไอเทมของตัวละครนี้จากเซิร์ฟเวอร์')
+      const refreshInventory = async () => {
+        if (!account?.characterId) {
+          info('กรุณาเข้าสู่ระบบและเลือกตัวละครออนไลน์เพื่อใช้กระเป๋าเซิร์ฟเวอร์')
+          return
+        }
+        try {
+          const result = await inventoryControl({ action: 'inventory_list', character_id: account.characterId })
+          $('content').querySelectorAll('[data-inventory-row]').forEach((node) => node.remove())
+          const entries = result.items || []
+          if (!entries.length) {
+            const empty = el('p', 'กระเป๋ายังว่าง • ไปเก็บทรัพยากรจากพื้นที่ต่าง ๆ')
+            empty.dataset.inventoryRow = '1'
+          }
+          for (const item of entries) {
+            const line = el('p', item.item_id + '  × ' + item.quantity)
+            line.dataset.inventoryRow = '1'
+          }
+        } catch (error) {
+          info('โหลดกระเป๋าไม่สำเร็จ: ' + (error?.message || 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้'))
+        }
+      }
+      const recipes = [
+        ['wood_plank', 'ไม้แปรรูป', 'ไม้ 2 ชิ้น'],
+        ['iron_ingot', 'แท่งเหล็ก', 'แร่เหล็ก 3 ชิ้น'],
+        ['fishing_rod', 'คันเบ็ด', 'ไม้แปรรูป 2 + แท่งเหล็ก 1'],
+        ['repair_kit', 'ชุดซ่อม', 'ไม้แปรรูป 1 + แท่งเหล็ก 1'],
+      ]
+      info('สูตรคราฟต์ • ระบบจะหักวัตถุดิบและเพิ่มของผ่านเซิร์ฟเวอร์แบบ Atomic')
+      for (const [recipeId, label, needs] of recipes) {
+        const craftRow = el('div', '')
+        craftRow.className = 'row'
+        el('span', label + ' • ' + needs, craftRow)
+        const craftButton = el('button', 'คราฟต์', craftRow)
+        craftButton.onclick = async () => {
+          if (!account?.characterId) return notice('ต้องเข้าสู่ระบบก่อน')
+          craftButton.disabled = true
+          try {
+            const result = await inventoryControl({
+              action: 'craft', character_id: account.characterId,
+              recipe_id: recipeId, request_id: crypto.randomUUID(),
+            })
+            notice('คราฟต์สำเร็จ: ' + result.item_id)
+            menu(13)
+          } catch (error) {
+            craftButton.disabled = false
+            notice(error?.message || 'คราฟต์ไม่สำเร็จ')
+          }
+        }
+      }
+      const refreshButton = el('button', 'รีเฟรชกระเป๋า')
+      refreshButton.onclick = refreshInventory
+      void refreshInventory()
     }
     function setWaypoint(o) {
       waypoint = o
