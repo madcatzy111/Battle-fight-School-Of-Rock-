@@ -93,6 +93,14 @@ Deno.serve(async (req: Request) => {
       await must(admin.from('character_npc_relationships').select('*')
         .eq('character_id', characterId).eq('user_id', user.id).eq('npc_id', npcId).maybeSingle())
 
+    if (action === 'npc_social_list') {
+      const character = await getOwnedCharacter()
+      if (!character) return fail('ไม่พบตัวละครของบัญชีนี้', 404)
+      const rows = await must(admin.from('character_npc_relationships').select('*')
+        .eq('character_id', character.id).eq('user_id', user.id).order('updated_at', { ascending: false }))
+      return json({ relationships: (rows || []).map(npcSocialState) })
+    }
+
     if (action === 'npc_social_start') {
       if (!npcIdMatch) return fail('ไม่พบ NPC ที่ต้องการสนทนา')
       const character = await getOwnedCharacter()
