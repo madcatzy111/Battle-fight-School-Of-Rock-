@@ -151,6 +151,16 @@
       <nav id="tabs"></nav>
       <div id="content"></div>
     </dialog>
+    <dialog id="npcDialog" class="npc-dialog">
+      <header><strong id="npcTitle">พูดคุยกับ NPC</strong><button id="npcClose" type="button">✕</button></header>
+      <section class="npc-relationship">
+        <div class="npc-meter"><div id="npcRelationshipBar"></div></div>
+        <small id="npcTier">คนแปลกหน้า · 0/100</small>
+      </section>
+      <nav id="npcTopics" aria-label="หัวข้อสนทนา"></nav>
+      <p id="npcLine" class="npc-line">สวัสดี ยินดีที่ได้รู้จัก</p>
+      <div id="npcChoices" class="npc-choices"></div>
+    </dialog>
     <script>
       (() => {
         function showBootFailure(message) {
