@@ -39,6 +39,7 @@ import {
 } from './npc-social.js'
 import { advanceCombo, comboDamage, criticalDamage, isCriticalCombo, specialMove, WEAPON_PROFILES, ENEMY_ARCHETYPES } from './combat.js'
 import { CAREER_JOBS, CAREER_BY_ID, careerCategoryLabel, careerPayout } from './careers.js'
+import { RESOURCE_LABELS, canInteractWithResource, resourceDistance } from './resources.js'
 import {
   attend,
   canDuel,
@@ -256,7 +257,6 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     saveGame()
   }
   const resourceVisuals = new Map()
-  const resourceNames = { tree: 'ต้นไม้', ore: 'แร่', fish: 'จุดตกปลา', fruit: 'ผลไม้', crop: 'พืชผล' }
   async function loadResourceNodes() {
     if (!account?.characterId || resourceVisuals.size) return
     try {
@@ -1702,9 +1702,9 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     for (const n of civilians) add(n, 3.7, 'พูดคุย • ' + n.name, () => { void openNpcConversation(n) })
     for (const node of resourceVisuals.values()) {
       if (!node.mesh.visible) continue
-      const d = distance(node.mesh.position)
-      if (d < 5.5) {
-        const label = (resourceNames[node.resource_type] || 'ทรัพยากร') + ' • ' + node.item_id
+      const d = resourceDistance(p, node)
+      if (canInteractWithResource(p, node)) {
+        const label = (RESOURCE_LABELS[node.resource_type] || 'ทรัพยากร') + ' • ' + node.item_id
         opts.push({
           d,
           label: 'เก็บ ' + label,
@@ -2754,7 +2754,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
             resourceVisuals.set(node.node_id, { ...node, mesh })
           }
           const nearby = [...resourceVisuals.values()].filter((node) => distance(node.mesh.position) < 25)
-          info(nearby.length ? 'ใกล้ตัว: ' + nearby.map((node) => (resourceNames[node.resource_type] || 'ทรัพยากร') + ' ' + Math.ceil(distance(node.mesh.position)) + ' ม.').join(' • ') : 'ยังไม่มีจุดทรัพยากรใกล้ตำแหน่งนี้')
+          info(nearby.length ? 'ใกล้ตัว: ' + nearby.map((node) => (RESOURCE_LABELS[node.resource_type] || 'ทรัพยากร') + ' ' + Math.ceil(resourceDistance(p, node)) + ' ม.').join(' • ') : 'ยังไม่มีจุดทรัพยากรใกล้ตำแหน่งนี้')
         } catch (error) {
           info('โหลดจุดทรัพยากรไม่สำเร็จ: ' + (error?.message || 'เซิร์ฟเวอร์ไม่พร้อม'))
         } finally {
