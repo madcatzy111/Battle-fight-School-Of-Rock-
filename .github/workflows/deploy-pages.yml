@@ -89,10 +89,10 @@ jobs:
           test -s dist/assets/index-*.js
           test -s dist/assets/index-*.css
 
-      - name: Checkout current Monster Quest preview source
+      - name: Checkout latest gameplay preview source
         uses: actions/checkout@v4
         with:
-          ref: bffe2a3ed4b8b7a1edcca7724c00608f2d0b0246
+          ref: feature/inventory-resource-server
           path: preview-source
 
       - name: Set up Node.js for preview
@@ -119,10 +119,10 @@ jobs:
 
       - name: Add preview without replacing the production root
         run: |
-          mkdir -p release-source/dist/preview
-          cp -R preview-source/dist/. release-source/dist/preview/
-          test -s release-source/dist/preview/index.html
-          echo "Preview source: bffe2a3ed4b8b7a1edcca7724c00608f2d0b0246"
+          mkdir -p release-source/dist/preview-latest
+          cp -R preview-source/dist/. release-source/dist/preview-latest/
+          test -s release-source/dist/preview-latest/index.html
+          echo "Preview source: feature/inventory-resource-server (latest branch head)"
 
       - name: Add GitHub Pages 404 fallback
         working-directory: release-source
