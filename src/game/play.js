@@ -197,6 +197,15 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       notice('บันทึกไม่ได้ โปรดตรวจพื้นที่จัดเก็บ')
     }
   }
+  if (account?.characterId) {
+    gameControl({ action: 'npc_social_list', character_id: account.characterId })
+      .then((result) => {
+        for (const state of result.relationships || []) {
+          if (state?.npcId) p.npcRelationships[state.npcId] = createSocialState(state)
+        }
+      })
+      .catch((error) => console.warn('NPC relationship sync unavailable:', error))
+  }
   const world = readWorldGrid(db)
   const city = () => db.zones[zoneAt(world, p.x, p.z).index][3]
   const safe = (o = p) =>
@@ -1492,6 +1501,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     persistNpcState(npcId, state)
     let currentTopic = 'introduction'
     const dialog = $('npcDialog')
+    $('npcClose').onclick = () => dialog.close()
     const render = (reply) => {
       const tier = relationshipTier(state.relationship)
       $('npcTitle').textContent = npc.name
@@ -3098,7 +3108,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
         editor.tick(t)
         return
       }
-      const pause = (panel.open || $('wheel').open || $('chat').open) && !net
+      const pause = (panel.open || $('wheel').open || $('chat').open || $('npcDialog').open) && !net
       if (pause) {
         audio.update(p.mute, 0, false, false)
         return
