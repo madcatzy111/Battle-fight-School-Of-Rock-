@@ -39,6 +39,7 @@ import {
 } from './npc-social.js'
 import { advanceCombo, comboDamage, criticalDamage, isCriticalCombo, specialMove, WEAPON_PROFILES, ENEMY_ARCHETYPES } from './combat.js'
 import { CAREER_JOBS, CAREER_BY_ID, careerCategoryLabel, careerPayout } from './careers.js'
+import { MONSTER_STAGES, MONSTER_ENEMY_TYPES, getMonsterStage } from './monster-quests.js'
 import { RESOURCE_LABELS, canInteractWithResource, resourceDistance } from './resources.js'
 import { allyCombatProfile, allyCanAttack, allyCanHeal, allyRecoveryHp, ALLY_RECOVERY_SECONDS, ALLY_ASSIST_COOLDOWN_SECONDS } from './ally-combat.js'
 import {
@@ -82,6 +83,9 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     panel = $('panel'),
     audio = sound()
   p.npcRelationships ||= {}
+  p.monsterProgress ||= { completed: [], unlockedStage: 1 }
+  p.monsterProgress.completed ||= []
+  p.monsterProgress.unlockedStage = Math.max(1, Math.min(8, Number(p.monsterProgress.unlockedStage) || 1))
   const peers = new Map(),
     cam = view.camera,
     scene = view.scene
@@ -123,6 +127,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     combatCompanions = [],
     drops = [],
     quest,
+    monsterQuest,
     job,
     match
   let wanted = 0,
@@ -1229,6 +1234,62 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       }
     }
   }
+  function spawnMonsterWave() {
+    if (!monsterQuest) return
+    const stage = getMonsterStage(monsterQuest.stageId)
+    if (!stage) return
+    const isBoss = monsterQuest.wave === 5
+    const members = isBoss
+      ? [{ id: stage.boss.id, name: stage.boss.name, hp: stage.boss.hp, level: stage.boss.level, color: '#34243d', boss: true }]
+      : stage.waves[monsterQuest.wave - 1].enemies.map((id) => ({ id, ...MONSTER_ENEMY_TYPES[id] }))
+    members.forEach((member, index) => {
+      const x = p.x + (index - (members.length - 1) * 0.5) * 2.35
+      const z = p.z - 5 - (index % 2) * 1.4
+      const enemy = actor(member.name, member.color || '#963c43', x, z, 'enemy', Math.round(member.hp * (isBoss ? 1 : stage.waves[monsterQuest.wave - 1].hpScale)))
+      enemy.level = member.level || 1
+      enemy.monsterQuestId = stage.id
+      enemy.monsterBoss = Boolean(member.boss)
+      if (enemy.monsterBoss) {
+        enemy.root.scale.multiplyScalar(1.24)
+        enemy.cap.visible = true
+      }
+      foes.push(enemy)
+    })
+    notice(isBoss ? 'BOSS • ' + stage.boss.name : stage.faction + ' • WAVE ' + monsterQuest.wave + ' / 4')
+  }
+  function startMonsterQuest(stageId) {
+    const stage = getMonsterStage(stageId)
+    if (!stage || stage.order > p.monsterProgress.unlockedStage)
+      return notice('เคลียร์ด่านก่อนหน้าเพื่อปลดล็อกแก๊งนี้')
+    if (jailed() || rooms.active || quest || monsterQuest || job || match || wanted || ride || swim || safe())
+      return notice('ออกมาบนถนนในเขตต่อสู้ และจบกิจกรรมเดิมก่อน')
+    clear(foes)
+    monsterQuest = { stageId: stage.id, wave: 1, startedAt: Date.now() }
+    panel.close()
+    spawnMonsterWave()
+    saveGame()
+  }
+  function finishMonsterWave() {
+    if (!monsterQuest || foes.length) return
+    if (monsterQuest.wave < 5) {
+      p.sp = 100
+      p.hp = clamp(p.hp + 30, 0, p.maxHp)
+      monsterQuest.wave++
+      spawnMonsterWave()
+      return
+    }
+    const stage = getMonsterStage(monsterQuest.stageId)
+    if (!stage) {
+      monsterQuest = null
+      return
+    }
+    if (!p.monsterProgress.completed.includes(stage.id)) p.monsterProgress.completed.push(stage.id)
+    p.monsterProgress.unlockedStage = Math.max(p.monsterProgress.unlockedStage, Math.min(8, stage.order + 1))
+    monsterQuest = null
+    collect(180, 500)
+    notice('ปราบ ' + stage.faction + ' สำเร็จ • ' + stage.clue)
+    saveGame()
+  }
   function finishQuestWave() {
     if (foes.length || !quest) return
     if (quest.wave < 5) {
@@ -1261,7 +1322,8 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     if (index >= 0) {
       foes.splice(index, 1)
       collect(16, 28)
-      finishQuestWave()
+      if (targetActor.monsterQuestId && monsterQuest?.stageId === targetActor.monsterQuestId) finishMonsterWave()
+      else finishQuestWave()
     }
   }
   function strike(kick) {
@@ -2193,7 +2255,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
   }
   function cancel() {
     mode = 0
-    quest = job = match = null
+    quest = monsterQuest = job = match = null
     clear(foes)
     clear(allies)
     ring.visible = false
@@ -3363,7 +3425,26 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       row('ผู้เล่นออนไลน์ ' + peers.size, 'ดูรายชื่อ', () => {})
       for (const a of peers.values())
         info(a.name + ' • ' + db.schools[a.info.school] + ' • ' + Math.ceil(distance(a)) + ' ม.')
-    }
+      info('MONSTER QUEST • แก๊งมนุษย์ 8 กลุ่ม • 4 Wave และบอสประจำกลุ่ม')
+      if (monsterQuest) {
+        const activeStage = getMonsterStage(monsterQuest.stageId)
+        info('กำลังต่อสู้: ' + activeStage.faction + ' • ' + (monsterQuest.wave <= 4 ? 'Wave ' + monsterQuest.wave + '/4' : 'BOSS'))
+        row('ยกเลิก Monster Quest', 'ยกเลิก', () => {
+          clear(foes)
+          monsterQuest = null
+          return 'ยกเลิกภารกิจแก๊งแล้ว'
+        })
+      } else {
+        for (const stage of MONSTER_STAGES) {
+          const unlocked = stage.order <= p.monsterProgress.unlockedStage
+          const completed = p.monsterProgress.completed.includes(stage.id)
+          row(stage.order + '. ' + stage.faction + (completed ? ' ✓' : ''), unlocked ? 'เริ่ม' : 'ล็อก', () => {
+            if (!unlocked) return 'ต้องผ่านด่านก่อนหน้า'
+            startMonsterQuest(stage.id)
+          })
+          info(stage.district + ' • บอส: ' + stage.boss.name)
+        }
+      }    }
     if (index === 7) {
       info('โลกอิสระเปิด PvP ต่างสถาบัน • โหมดทดลองใช้บอตเมื่อผู้เล่นไม่ครบ')
       modes.slice(1).forEach((m, i) => row(m, 'ลงสนาม', () => begin(i + 1)))
