@@ -1513,7 +1513,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
           n.nextAllyHealAt = t + n.combatProfile.healCooldown
           n.combatAlly = true
           n.combatAllyUntil = t + 25
-          n.assistRetryAt = t + 180
+          n.assistRetryAt = t + ALLY_ASSIST_COOLDOWN_SECONDS
           n.allyKnockedOut = false
           if (!combatCompanions.includes(n)) combatCompanions.push(n)
           notice(n.name + ' เข้ามาช่วยต่อสู้แล้ว!')
