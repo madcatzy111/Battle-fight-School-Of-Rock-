@@ -1054,7 +1054,7 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
     line('SYSTEM', p.name + ' เสียชีวิต', 'DEATH')
     clear(foes)
     clear(allies)
-    quest = match = job = null
+    quest = monsterQuest = match = job = null
     mode = 0
     release()
     p.hp = p.maxHp
