@@ -1692,6 +1692,8 @@ export function play({ db, view, player, scooter, taxi, train, $, key, save, pro
       npc.summonTarget = true
       npc.summonUntil = t + 45
       if (assistApproved) {
+        npc.hp = Math.max(100, Number(npc.hp) || 0)
+        npc.max = Math.max(100, Number(npc.max) || 0)
         npc.combatAlly = true
         npc.combatAllyUntil = t + 25
         if (!combatCompanions.includes(npc)) combatCompanions.push(npc)
